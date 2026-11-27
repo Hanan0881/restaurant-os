@@ -28,13 +28,13 @@ function speakAnnouncement(text: string) {
   if (!("speechSynthesis" in window)) return;
   const voices = window.speechSynthesis.getVoices();
   const englishVoices = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
-  const preferredFemaleVoice = englishVoices.find((voice) => /samantha|ava|allison|susan|zira|jenny|aria|libby|hazel|female|google uk english female|microsoft (aria|jenny)/i.test(voice.name));
-  const googleEnglishVoice = englishVoices.find((voice) => /google.*english/i.test(voice.name));
-  const voice = preferredFemaleVoice || googleEnglishVoice || englishVoices.find((item) => item.lang.toLowerCase() === "en-us") || englishVoices[0];
+  const preferredFemaleVoice = englishVoices.find((voice) => /samantha|ava|allison|susan|zira|jenny|aria|libby|hazel|female|google uk english female|microsoft (aria|jenny)|natural.*female|female.*natural/i.test(voice.name));
+  const googleFemaleVoice = englishVoices.find((voice) => /google.*(female|uk english)|female.*google/i.test(voice.name));
+  const voice = preferredFemaleVoice || googleFemaleVoice || englishVoices.find((item) => item.lang.toLowerCase() === "en-us") || englishVoices[0];
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = voice?.lang || "en-US";
-  utterance.rate = 0.94;
-  utterance.pitch = 1.14;
+  utterance.rate = 0.9;
+  utterance.pitch = 1.3;
   utterance.volume = 1;
   if (voice) utterance.voice = voice;
   window.speechSynthesis.speak(utterance);
