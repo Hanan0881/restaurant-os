@@ -341,7 +341,7 @@ export default function Dashboard() {
 
         <div className="shrink-0 space-y-4 border-t border-white/15 pt-5">
           <button
-  onClick={() => setActivePage("Settings")}
+  onClick={() => router.push("/settings")}
   className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
     activePage === "Settings"
       ? "active-nav-item bg-[#F1EAD5] text-[#3C4524] shadow-lg shadow-black/10"
@@ -354,11 +354,11 @@ export default function Dashboard() {
 
           <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-[#505A2B] p-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F1EAD5] font-bold text-[#3C4524]">
-              A
+              R
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white">Administrator</p>
-              <p className="text-xs text-[#F3F0E4]/75">Restaurant Owner</p>
+              <p className="text-sm font-semibold text-white">Restaurant Owner</p>
+              <p className="text-xs text-[#F3F0E4]/75">Administrator</p>
             </div>
             <span className="ml-auto text-[#F3F0E4]/70">&#8942;</span>
           </div>

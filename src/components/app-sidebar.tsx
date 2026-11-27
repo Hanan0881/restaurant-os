@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faArrowRightFromBracket, faBookOpen, faBoxesStacked, faChartLine, faClockRotateLeft, faGaugeHigh, faReceipt, faTable, faUsers, faUserGear, faUtensils, faBars, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightFromBracket, faBookOpen, faBoxesStacked, faChartLine, faClockRotateLeft, faGaugeHigh, faReceipt, faTable, faUsers, faUserGear, faUtensils, faBars, faXmark, faGear } from "@fortawesome/free-solid-svg-icons";
 import { faCashRegister } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
@@ -21,7 +21,8 @@ export type IconName =
   | "customers"
   | "analytics"
   | "staff"
-  | "activity";
+  | "activity"
+  | "settings";
 
 const navigation: { name: string; path: string; icon: IconName }[] = [
   { name: "Dashboard", path: "/", icon: "dashboard" },
@@ -36,6 +37,7 @@ const navigation: { name: string; path: string; icon: IconName }[] = [
   { name: "Analytics", path: "/analytics", icon: "analytics" },
   { name: "Staff Access", path: "/staff", icon: "staff" },
   { name: "Staff Activity", path: "/activity", icon: "activity" },
+  { name: "Settings", path: "/settings", icon: "settings" },
 ];
 
 const navigationIcons: Record<IconName, IconDefinition> = {
@@ -50,6 +52,7 @@ const navigationIcons: Record<IconName, IconDefinition> = {
   analytics: faChartLine,
   staff: faUserGear,
   activity: faClockRotateLeft,
+  settings: faGear,
 };
 
 export function NavIcon({ name }: { name: IconName }) {
@@ -60,6 +63,8 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
   const pathname = usePathname();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const accountTitle = role === "admin" ? "Restaurant Owner" : displayName?.trim() || email;
+  const accountRole = role === "admin" ? "Administrator" : roleLabels[role];
 
   async function handleLogout() {
     try {
@@ -116,7 +121,8 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
           ))}
         </nav>
         <div className="mt-4 border-t border-white/15 pt-4">
-          <p className="truncate text-sm font-semibold text-white">{displayName?.trim() || email}</p>
+          <p className="truncate text-sm font-semibold text-white">{accountTitle}</p>
+          <p className="truncate text-xs text-[#F3F0E4]/75">{accountRole}</p>
           <button onClick={handleLogout} className="mt-3 w-full rounded-xl border border-red-500/20 px-4 py-3 text-left text-sm font-medium text-red-300">Log out</button>
         </div>
       </aside>
@@ -165,14 +171,14 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
       <div className="shrink-0 space-y-4 border-t border-white/15 pt-5">
         <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-[#505A2B] p-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1EAD5] font-bold text-[#3C4524]">
-            {(displayName?.trim().charAt(0) || email.charAt(0) || "U").toUpperCase()}
+            {(accountTitle.charAt(0) || "U").toUpperCase()}
           </div>
 
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white">
-              {displayName?.trim() || roleLabels[role]}
+              {accountTitle}
             </p>
-            <p className="truncate text-xs text-[#F3F0E4]/75">{roleLabels[role]}</p>
+            <p className="truncate text-xs text-[#F3F0E4]/75">{accountRole}</p>
           </div>
         </div>
 
