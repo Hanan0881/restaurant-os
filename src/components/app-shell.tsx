@@ -113,7 +113,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setAccessError("");
         setAuthReady(false);
-        router.replace("/login");
+        if (!pathname.startsWith("/guest/")) router.replace("/login");
       }
     });
 
