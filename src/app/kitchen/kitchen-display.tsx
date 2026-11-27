@@ -13,6 +13,33 @@ type RowItem = { order_id: number; menu_item_id: number | null; item_name: strin
 type Station = { name: string; matcher: RegExp };
 const supabase = createClient();
 
+function tableLabel(tableNumber: string | null | undefined) {
+  const value = tableNumber?.trim();
+  if (!value) return "Takeaway / counter";
+  return /^table(?:\s|#|$)/i.test(value) ? value : `Table ${value}`;
+}
+
+function quantityWord(quantity: number) {
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  return words[quantity] || String(quantity);
+}
+
+function speakAnnouncement(text: string) {
+  if (!("speechSynthesis" in window)) return;
+  const voices = window.speechSynthesis.getVoices();
+  const englishVoices = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+  const preferredFemaleVoice = englishVoices.find((voice) => /samantha|ava|allison|susan|zira|jenny|aria|libby|hazel|female|google uk english female|microsoft (aria|jenny)/i.test(voice.name));
+  const googleEnglishVoice = englishVoices.find((voice) => /google.*english/i.test(voice.name));
+  const voice = preferredFemaleVoice || googleEnglishVoice || englishVoices.find((item) => item.lang.toLowerCase() === "en-us") || englishVoices[0];
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = voice?.lang || "en-US";
+  utterance.rate = 0.94;
+  utterance.pitch = 1.14;
+  utterance.volume = 1;
+  if (voice) utterance.voice = voice;
+  window.speechSynthesis.speak(utterance);
+}
+
 export default function KitchenDisplay() {
   const role = useAppRole();
   const [orders, setOrders] = useState<RowOrder[]>([]);
@@ -83,9 +110,7 @@ export default function KitchenDisplay() {
     setSpokenEnabled(enabled);
     window.localStorage.setItem("restaurant-kitchen-voice-announcements", enabled ? "on" : "off");
     if (enabled) {
-      const announcement = new SpeechSynthesisUtterance("Voice announcements on.");
-      announcement.lang = "en-US";
-      window.speechSynthesis.speak(announcement);
+      speakAnnouncement("Voice announcements are on.");
     } else {
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     }
@@ -105,10 +130,10 @@ export default function KitchenDisplay() {
       const raw = (orderRes.data || []) as RowOrder[];
       const visible = raw.filter((o) => ["Preparing", "Ready"].includes(o.status));
       const currentIds = new Set(visible.map((order) => order.id));
-    let incomingOrders: RowOrder[] = [];
+      let incomingOrders: RowOrder[] = [];
       if (hasLoadedOrdersRef.current) {
         const incoming = visible.filter((order) => !knownOrderIdsRef.current.has(order.id));
-      incomingOrders = incoming;
+        incomingOrders = incoming;
         if (incoming.length > 0) {
           setNewOrderCount((count) => count + incoming.length);
           const context = audioContextRef.current;
@@ -131,12 +156,12 @@ export default function KitchenDisplay() {
         for (const order of incomingOrders) {
           const tableName = loadedTables.find((table) => table.id === order.restaurant_table_id)?.table_number;
           const orderItems = loadedItems.filter((item) => item.order_id === order.id);
-          const itemSummary = orderItems.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
-          const tableSummary = tableName ? `Table ${tableName}` : "Counter order";
-          const message = `New order ${order.order_number}. ${tableSummary}.${itemSummary ? ` ${itemSummary}.` : ""}`;
-          const announcement = new SpeechSynthesisUtterance(message);
-          announcement.lang = "en-US";
-          window.speechSynthesis.speak(announcement);
+          const itemSummary = orderItems.map((item) => {
+            const itemName = item.item_name.replace(/\s*\((Small|Medium|Large|XL)\)/i, ", $1 size");
+            return item.quantity === 1 ? `one ${itemName}` : `${quantityWord(item.quantity)} orders of ${itemName}`;
+          }).join(", ");
+          const tableSummary = tableName ? tableLabel(tableName) : "Counter order";
+          speakAnnouncement(`${tableSummary}. New order: ${itemSummary || "items received"}.`);
         }
       }
       setError(""); setOrders(visible); setItems(((itemRes.data || []) as RowItem[]).filter((item) => visibleOrderIds.has(item.order_id)));
@@ -193,6 +218,6 @@ export default function KitchenDisplay() {
     <PageHeading title="Kitchen Display" subtitle="Approved orders, table numbers, and preparation timers." action={<div className="flex flex-wrap items-center gap-3"><div className="flex flex-col gap-2"><button type="button" onClick={() => void toggleNotificationSound()} aria-pressed={soundEnabled} aria-label={soundEnabled ? "Turn order notification sound off" : "Turn order notification sound on"} title={soundEnabled ? "Turn sound off" : "Turn sound on"} className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 transition hover:-translate-y-0.5 ${soundEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}><span className={`relative flex h-7 w-7 items-center justify-center rounded-lg ${soundEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={`h-5 w-5 ${soundEnabled ? "bell-ring" : ""}`}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />{!soundEnabled && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}</svg>{newOrderCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-400 px-1 text-[9px] font-black text-[#F7F3E8]">{newOrderCount}</span>}</span><span className="text-[11px] font-semibold">Sound {soundEnabled ? "On" : "Off"}</span></button><button type="button" onClick={toggleSpokenAnnouncements} aria-pressed={spokenEnabled} aria-label={spokenEnabled ? "Turn voice announcements off" : "Turn voice announcements on"} title={spokenEnabled ? "Turn voice announcements off" : "Turn voice announcements on"} className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 transition hover:-translate-y-0.5 ${spokenEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}><span className={`flex h-7 w-7 items-center justify-center rounded-lg ${spokenEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}><FontAwesomeIcon icon={spokenEnabled ? faVolumeHigh : faVolumeXmark} aria-hidden="true" className="h-4 w-4" /></span><span className="text-[11px] font-semibold">Voice {spokenEnabled ? "On" : "Off"}</span></button></div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-4 py-2 text-sm font-bold text-emerald-800">● Live · refreshes every 5 sec</span></div>} />
     {error && <p role="alert" className="my-4 rounded-xl bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
     <div className="mb-5 flex flex-wrap gap-2">{stations.map((station) => <div key={station.name} className="rounded-xl border border-[#596333]/30 bg-[#FCFAF2] px-4 py-3 text-sm"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-300" />{station.name}<span className="ml-2 text-xs text-[#6E6B58]">{stationItems(station).length} items</span></div>)}</div>
-    {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No approved orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Orders appear here after an administrator or waiter reviews and sends them to the kitchen.</p></div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{orders.map((order) => { const lines = items.filter((i) => i.order_id === order.id); const next = order.status === "Preparing" ? "Mark ready" : "Complete order"; return <article key={order.id} className={`rounded-3xl border p-5 shadow-lg ${order.status === "Ready" ? "border-emerald-300/40 bg-emerald-400/[.07]" : "border-[#596333]/30 bg-[#FCFAF2]"}`}><header className="flex items-start justify-between gap-2"><div><p className="text-xs uppercase tracking-[.18em] text-[#6E6B58]">{tables[order.restaurant_table_id || 0] ? `Table ${tables[order.restaurant_table_id || 0]}` : "Takeaway / counter"}</p><h2 className="mt-1 text-xl font-black">{order.order_number}</h2></div><div className="text-right"><span className="rounded-full bg-[#596333]/35 px-3 py-1 text-xs font-bold">{order.status}</span><p className="mt-2 font-mono text-lg font-black text-emerald-800">{elapsed(order.created_at)}</p></div></header><ul className="my-5 space-y-2 border-y border-white/10 py-4">{lines.map((line, i) => <li key={`${line.order_id}-${i}`} className="flex items-center gap-3"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#F7F3E8]">{images[line.menu_item_id || 0] ? <img src={images[line.menu_item_id || 0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xl">🍽️</div>}</div><div className="min-w-0 flex-1"><p className="font-bold">{line.quantity}× {line.item_name}</p><p className="mt-0.5 text-xs text-[#6E6B58]">{categories[line.menu_item_id || 0] || "Kitchen"}</p></div></li>)}</ul><div className="mb-4 h-2 overflow-hidden rounded-full bg-black/20"><div className={`h-full rounded-full transition-all ${order.status === "Preparing" ? "w-2/3 bg-sky-300" : "w-full bg-emerald-300"}`} /></div><button disabled={busy === order.id} onClick={() => void advance(order)} className="w-full rounded-2xl bg-[#748044] px-4 py-3 font-extrabold disabled:opacity-50">{busy === order.id ? "Updating…" : next}</button></article>; })}</div>}
+    {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No approved orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Orders appear here after an administrator or waiter reviews and sends them to the kitchen.</p></div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{orders.map((order) => { const lines = items.filter((i) => i.order_id === order.id); const next = order.status === "Preparing" ? "Mark ready" : "Complete order"; return <article key={order.id} className={`rounded-3xl border p-5 shadow-lg ${order.status === "Ready" ? "border-emerald-300/40 bg-emerald-400/[.07]" : "border-[#596333]/30 bg-[#FCFAF2]"}`}><header className="flex items-start justify-between gap-2"><div><p className="text-xs uppercase tracking-[.18em] text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h2 className="mt-1 text-xl font-black">{order.order_number}</h2></div><div className="text-right"><span className="rounded-full bg-[#596333]/35 px-3 py-1 text-xs font-bold">{order.status}</span><p className="mt-2 font-mono text-lg font-black text-emerald-800">{elapsed(order.created_at)}</p></div></header><ul className="my-5 space-y-2 border-y border-white/10 py-4">{lines.map((line, i) => <li key={`${line.order_id}-${i}`} className="flex items-center gap-3"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#F7F3E8]">{images[line.menu_item_id || 0] ? <img src={images[line.menu_item_id || 0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xl">🍽️</div>}</div><div className="min-w-0 flex-1"><p className="font-bold">{line.quantity}× {line.item_name}</p><p className="mt-0.5 text-xs text-[#6E6B58]">{categories[line.menu_item_id || 0] || "Kitchen"}</p></div></li>)}</ul><div className="mb-4 h-2 overflow-hidden rounded-full bg-black/20"><div className={`h-full rounded-full transition-all ${order.status === "Preparing" ? "w-2/3 bg-sky-300" : "w-full bg-emerald-300"}`} /></div><button disabled={busy === order.id} onClick={() => void advance(order)} className="w-full rounded-2xl bg-[#748044] px-4 py-3 font-extrabold disabled:opacity-50">{busy === order.id ? "Updating…" : next}</button></article>; })}</div>}
   </div></main>;
 }
