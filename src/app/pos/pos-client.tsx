@@ -1,0 +1,772 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faWifi, faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping } from "@fortawesome/free-solid-svg-icons";
+import { createClient } from "../../lib/supabase-browser";
+import PageHeading from "../../components/page-heading";
+import { useAppRole } from "../../components/app-role-context";
+
+const supabase = createClient();
+
+type Product = {
+  id: number;
+  name: string;
+  category: string;
+  price: number;
+  price_medium: number;
+  price_large: number;
+  price_xl: number;
+  description: string;
+  image_url: string | null;
+};
+
+type RestaurantTable = {
+  id: number;
+  table_number: string;
+  status: "Available" | "Occupied" | "Reserved";
+};
+
+type CartItem = {
+  product: Product;
+  quantity: number;
+  size: string | null;
+  unitPrice: number;
+};
+
+function sizeOptionsFor(product: Product) {
+  return [
+    { label: "Small", price: product.price },
+    { label: "Medium", price: product.price_medium },
+    { label: "Large", price: product.price_large },
+    { label: "XL", price: product.price_xl },
+  ].filter((size) => size.price > 0);
+}
+
+function hasSizePrices(product: Product) {
+  return sizeOptionsFor(product).length > 1;
+}
+
+const money = (amount: number) => `Rs ${amount.toLocaleString("en-PK", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})}`;
+
+
+export default function POSPage() {
+  const appRole = useAppRole();
+  const isWaiter = appRole === "waiter";
+  const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [selectedSizeProduct, setSelectedSizeProduct] = useState<Product | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const selectedSizeOptions = selectedSizeProduct ? sizeOptionsFor(selectedSizeProduct) : [];
+  const [category, setCategory] = useState("All");
+  const [search, setSearch] = useState("");
+  const [orderType, setOrderType] = useState("Dine In");
+  const [restaurantTables, setRestaurantTables] = useState<RestaurantTable[]>([]);
+  const [tableId, setTableId] = useState("");
+  const [tablesLoading, setTablesLoading] = useState(true);
+  const [payment, setPayment] = useState("Cash");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState<{
+    id: string;
+    total: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!confirmation) return;
+
+    const timer = window.setTimeout(() => {
+      setConfirmation(null);
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [confirmation]);
+
+  useEffect(() => {
+    async function loadMenu() {
+      const { data, error } = await supabase
+        .from("menu_items")
+        .select("*")
+        .eq("is_available", true)
+        .order("name");
+
+      if (error) {
+        setError(error.message);
+      } else {
+        setProducts(
+          (data || []).map((item) => ({
+            id: item.id,
+            name: item.name,
+            category: item.category || "Other",
+            price: Number(item.price),
+            price_medium: Number(item.price_medium ?? 0),
+            price_large: Number(item.price_large ?? 0),
+            price_xl: Number(item.price_xl ?? 0),
+            description: item.description || "",
+            image_url: item.image_url || (item.name?.toLowerCase() === "pizza" ? "https://qaxsytzaooeygymzgidt.supabase.co/storage/v1/object/public/product-images/Pizza%20.png" : null),
+          }))
+        );
+      }
+
+      setLoading(false);
+    }
+
+    loadMenu();
+  }, []);
+
+  useEffect(() => {
+    async function loadTables() {
+      const { data, error } = await supabase
+        .from("restaurant_tables")
+        .select("id, table_number, status")
+        .eq("status", "Available")
+        .order("table_number");
+
+      if (error) {
+        setError(`Could not load restaurant tables: ${error.message}`);
+      } else {
+        const availableTables = (data || []) as RestaurantTable[];
+        setRestaurantTables(availableTables);
+        setTableId((current) => current && availableTables.some((item) => String(item.id) === current)
+          ? current
+          : String(availableTables[0]?.id ?? ""));
+      }
+      setTablesLoading(false);
+    }
+
+    void loadTables();
+  }, []);
+
+  const categories = [
+    "All",
+    ...Array.from(new Set(products.map((p) => p.category))),
+  ];
+
+  const filteredProducts = products.filter((product) => {
+    const matchesCategory =
+      category === "All" || product.category === category;
+    const matchesSearch = product.name
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    return matchesCategory && matchesSearch;
+  });
+
+  const addToCart = (
+    product: Product,
+    size: string | null = null,
+    unitPrice: number = product.price
+  ) => {
+    setError("");
+    setConfirmation(null);
+
+    setCart((current) => {
+      const existing = current.find(
+        (item) => item.product.id === product.id && item.size === size
+      );
+
+      if (existing) {
+        return current.map((item) =>
+          item.product.id === product.id && item.size === size
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+
+      return [...current, { product, quantity: 1, size, unitPrice }];
+    });
+  };
+
+  const updateQuantity = (
+    id: number,
+    size: string | null,
+    change: number
+  ) => {
+    setCart((current) =>
+      current
+        .map((item) =>
+          item.product.id === id && item.size === size
+            ? { ...item, quantity: item.quantity + change }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const subtotal = cart.reduce(
+    (sum, item) => sum + item.unitPrice * item.quantity,
+    0
+  );
+
+  const tax = 0;
+  const total = subtotal;
+
+  const itemCount = cart.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const completeOrder = async () => {
+    if (cart.length === 0 || saving) return;
+    if (orderType === "Dine In" && !tableId) {
+      setError("Please create or mark a table as available before placing a dine-in order.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    if (isWaiter) {
+      const { data, error: waiterOrderError } = await supabase.rpc("create_waiter_dine_in_order", {
+        p_table_id: Number(tableId),
+        p_customer_name: customerName.trim() || "Walk-in Customer",
+        p_customer_phone: customerPhone.trim() || null,
+        p_items: cart.map((item) => ({
+          menu_item_id: item.product.id,
+          size: item.size,
+          quantity: item.quantity,
+        })),
+      });
+
+      const createdOrder = Array.isArray(data) ? data[0] : null;
+      if (waiterOrderError || !createdOrder) {
+        setError(waiterOrderError?.message || "Could not create the waiter order.");
+        setSaving(false);
+        return;
+      }
+
+      setRestaurantTables((current) => current.filter((item) => item.id !== Number(tableId)));
+      setTableId("");
+      setConfirmation({ id: createdOrder.order_number, total: Number(createdOrder.total_amount) });
+      setCart([]);
+      setCustomerName("");
+      setCustomerPhone("");
+      setSaving(false);
+      return;
+    }
+
+    const orderNumber = `POS-${Date.now()}`;
+    let customerId: number | null = null;
+
+    if (customerPhone.trim()) {
+      const { data: customer, error: customerError } = await supabase
+        .from("customers")
+        .upsert(
+          { full_name: customerName.trim() || "Walk-in Customer", phone: customerPhone.trim() },
+          { onConflict: "phone" }
+        )
+        .select("id")
+        .single();
+
+      if (customerError) {
+        setError(`Could not save customer details: ${customerError.message}`);
+        setSaving(false);
+        return;
+      }
+      customerId = customer.id;
+    }
+
+    const { data: order, error: orderError } = await supabase
+      .from("orders")
+      .insert({
+        order_number: orderNumber,
+        customer_name: customerName.trim() || "Walk-in Customer",
+        customer_phone: customerPhone.trim() || null,
+        customer_id: customerId,
+        order_type: orderType,
+        status: "Preparing",
+        payment_method: payment,
+        payment_status: "Paid",
+        restaurant_table_id: orderType === "Dine In" ? Number(tableId) : null,
+        subtotal,
+        tax,
+        discount: 0,
+        total_amount: total,
+      })
+      .select()
+      .single();
+
+    if (orderError) {
+      setError(orderError.message);
+      setSaving(false);
+      return;
+    }
+
+    const orderItems = cart.map((item) => ({
+      order_id: order.id,
+      menu_item_id: item.product.id,
+      item_name: item.size
+        ? item.product.name + " (" + item.size + ")"
+        : item.product.name,
+      quantity: item.quantity,
+      unit_price: item.unitPrice,
+      total_price: item.unitPrice * item.quantity,
+    }));
+
+    const { error: itemsError } = await supabase
+      .from("order_items")
+      .insert(orderItems);
+
+    if (itemsError) {
+      await supabase.from("orders").delete().eq("id", order.id);
+      setError(`Order items could not be saved: ${itemsError.message}`);
+      setSaving(false);
+      return;
+    }
+
+    if (orderType === "Dine In") {
+      setRestaurantTables((current) => current.filter((item) => item.id !== Number(tableId)));
+      setTableId("");
+    }
+
+    setConfirmation({
+      id: order.order_number,
+      total,
+    });
+
+    setCart([]);
+    setCustomerName("");
+    setCustomerPhone("");
+    setSaving(false);
+  };
+
+  return (
+    <main className="min-h-screen bg-[#F7F3E8] text-[#28291F]">
+      <header className="sticky top-[60px] z-30 border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0">
+        <div className="mx-auto max-w-[1600px]">
+          <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
+            <div className="flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-2.5 shadow-[0_0_22px_rgba(52,211,153,0.08)]">
+              <span className="relative flex h-3 w-3 items-center justify-center">
+                <span className="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/35" />
+                <span className="relative h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
+              </span>
+              <FontAwesomeIcon icon={faWifi} aria-hidden="true" className="h-4 w-4 text-emerald-800" />
+              <span className="text-xs font-semibold tracking-wide text-emerald-800">Online</span>
+            </div>
+          } />
+        </div>
+      </header>
+
+      <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-6 xl:p-6">
+        <section className="min-w-0">
+          {isWaiter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#99A269]/25 bg-[#596333]/15 p-4">
+            <p className="text-sm text-[#41412F]">Orders stay unpaid until the administrator records the customer’s payment.</p>
+            <Link href="/orders" className="rounded-lg border border-[#6E6B58]/20 px-4 py-2 text-sm font-semibold text-[#28291F] hover:bg-white/5">Track my orders</Link>
+          </div>}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
+            <div>
+              <h2 className="text-xl font-bold sm:text-2xl">Create New Order</h2>
+              <p className="mt-1 text-xs text-[#6E6B58]/65 sm:text-sm">
+                Select products to add them to your order.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#596333]/25 bg-[#FCFAF2] px-3 py-2 text-xs sm:px-4 sm:text-sm">
+              <span className="text-[#6E6B58]/65">Items: </span>
+              <span className="font-bold">{itemCount}</span>
+            </div>
+          </div>
+
+          <div className="mb-4 sm:mb-5">
+            <div className="flex items-center gap-3 rounded-xl border border-[#596333]/30 bg-[#FCFAF2] px-3 py-2.5 sm:px-4 sm:py-3">
+              <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" className="h-4 w-4 text-[#6E6B58]" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search food and drinks..."
+                className="w-full bg-transparent text-sm outline-none placeholder:text-[#6E6B58]/45"
+              />
+              {search && (
+                <button type="button" aria-label="Clear search" onClick={() => setSearch("")} className="text-[#6E6B58] text-xl leading-none hover:text-white">&#215;</button>
+              )}
+            </div>
+          </div>
+
+          <div className="pos-category-scroll mb-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:mb-5 lg:flex-wrap lg:overflow-visible">
+            {categories.map((item) => (
+              <button
+                key={item}
+                onClick={() => setCategory(item)}
+                className={`shrink-0 rounded-xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-sm font-medium transition ${
+                  category === item
+                    ? "bg-[#596333] text-white shadow-lg"
+                    : "border border-[#596333]/25 bg-[#FCFAF2] text-[#6E6B58]/80 hover:text-white"
+                }`}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] py-16 text-center">
+              Loading menu from database...
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
+              {filteredProducts.map((product) => (
+                <button
+                  key={product.id}
+                  onClick={() => hasSizePrices(product)
+                    ? setSelectedSizeProduct(product)
+                    : addToCart(product)}
+                  className="group overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
+                >
+                  <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
+                    {product.image_url ? (
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        className="absolute inset-0 block h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <FontAwesomeIcon icon={faBurger} aria-hidden="true" className="h-12 w-12 text-[#6E6B58]" />
+                    )}
+                  </div>
+
+                  <div className="flex min-h-[138px] flex-col p-3 sm:min-h-[150px] sm:p-4 lg:min-h-[160px]">
+                    <div className="mb-2 flex min-h-9 items-start justify-between gap-1.5 sm:min-h-10 sm:gap-2">
+                      <h3 className="text-sm font-semibold sm:text-base">{product.name}</h3>
+                      <span className="max-w-[48%] shrink-0 whitespace-normal break-words text-right text-[10px] font-bold leading-tight text-[#6E6B58] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
+                        {hasSizePrices(product)
+                          ? `${money(Math.min(...sizeOptionsFor(product).map((size) => size.price)))} - ${money(Math.max(...sizeOptionsFor(product).map((size) => size.price)))}`
+                          : money(product.price)}
+                      </span>
+                    </div>
+
+                    <p className="mb-4 line-clamp-2 min-h-8 text-xs text-[#6E6B58]/55">
+                      {product.description?.trim() || (hasSizePrices(product)
+                        ? `${product.name} · Choose your preferred size`
+                        : product.name)}
+                    </p>
+
+                    <div className="mt-auto flex items-center justify-between">
+                      <span className="text-xs text-[#6E6B58]/60">
+                        {product.category}
+                      </span>
+                      <span className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] group-hover:bg-[#99A269] group-hover:text-white">
+                        + Add
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!loading && filteredProducts.length === 0 && (
+            <div className="rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] py-16 text-center">
+              <p className="text-2xl font-semibold text-[#6E6B58]">Search</p>
+              <p className="mt-4 font-semibold">No products found</p>
+              <p className="mt-1 text-sm text-[#6E6B58]/60">
+                Add available items to Menu Management first.
+              </p>
+            </div>
+          )}
+        </section>
+
+        {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
+        <aside className={`${cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:static md:inset-auto md:bottom-auto md:top-auto md:max-h-none md:overflow-visible md:rounded-2xl md:shadow-none`}>
+          <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full items-center justify-between border-b border-[#596333]/25 p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold sm:text-lg">Current Order</h2>
+                <p className="mt-0.5 text-[11px] text-[#6E6B58]/60 sm:mt-1 sm:text-xs md:hidden">{itemCount ? `${itemCount} item${itemCount === 1 ? "" : "s"} · ${money(total)}` : "Your shopping cart is empty"}</p>
+                <p className="mt-1 hidden text-xs text-[#6E6B58]/60 md:block">Your shopping cart</p>
+              </div>
+              <span className="rounded-full bg-[#596333]/40 px-3 py-1.5 text-xs font-bold text-[#6E6B58] md:hidden">
+                {itemCount} items
+              </span>
+            </div>
+            <div className="ml-3 flex shrink-0 items-center gap-3">
+              <span aria-hidden="true" className="text-lg text-[#6E6B58] md:hidden">{cartOpen ? "⌄" : "⌃"}</span>
+              <span className="hidden rounded-full bg-[#596333]/40 px-3 py-1.5 text-xs font-bold text-[#6E6B58] md:block">{itemCount} items</span>
+            </div>
+          </button>
+
+          <div className={cartOpen ? "" : "hidden md:block"}>
+          <div className="border-b border-[#596333]/25 p-3 sm:p-5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">
+              Customer Name (Optional)
+            </p>
+            <input
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Walk-in Customer"
+              className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
+            />
+            <input
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              placeholder="Phone number (optional)"
+              className="mt-3 w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
+            />
+
+            {isWaiter ? (
+              <div className="mb-4 mt-5 rounded-lg border border-[#596333]/25 bg-[#F7F3E8]/70 px-3 py-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">Waiter order</p>
+                <p className="mt-1 text-sm font-semibold">Dine In · Payment due later</p>
+              </div>
+            ) : (
+              <>
+                <p className="mb-3 mt-5 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">Order Type</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {["Dine In", "Takeaway", "Delivery"].map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => setOrderType(type)}
+                      className={`rounded-lg border px-2 py-3 text-xs font-semibold ${
+                        orderType === type
+                          ? "border-[#99A269] bg-[#596333]/50 text-white"
+                          : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
+                      }`}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {orderType === "Dine In" && (
+              <div className="mt-4">
+                <label className="mb-2 block text-xs text-[#6E6B58]/65">
+                  Select Table
+                </label>
+                <select
+                  value={tableId}
+                  onChange={(e) => setTableId(e.target.value)}
+                  disabled={tablesLoading || restaurantTables.length === 0}
+                  className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
+                >
+                  {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available tables</option> : restaurantTables.map((item) => (
+                    <option key={item.id} value={item.id}>{item.table_number}</option>
+                  ))}
+                </select>
+                {!tablesLoading && restaurantTables.length === 0 && <p className="mt-2 text-xs text-amber-800">{isWaiter ? "Ask the administrator to add a table or mark one as available." : "Use Table Management to add a table or mark one as available."}</p>}
+              </div>
+            )}
+          </div>
+
+          <div className="max-h-[360px] min-h-[130px] space-y-4 overflow-y-auto p-5">
+            {cart.length === 0 ? (
+              <div className="relative isolate overflow-hidden rounded-2xl border border-[#6E6B58]/10 bg-gradient-to-br from-[#596333]/30 via-[#FCFAF2] to-[#F7F3E8] px-4 py-5 text-center sm:py-8">
+                <div aria-hidden="true" className="pointer-events-none absolute -bottom-8 -right-5 text-[#6C7541]/20">
+                  <FontAwesomeIcon icon={faBasketShopping} className="h-32 w-32 sm:h-40 sm:w-40" aria-hidden="true" />
+                </div>
+                <div aria-hidden="true" className="pointer-events-none absolute -left-8 -top-10 h-32 w-32 rounded-full bg-[#99A269]/10 blur-2xl" />
+                <div className="relative z-10">
+                  <FontAwesomeIcon icon={faCartShopping} role="img" aria-label="Shopping cart" className="mx-auto h-11 w-11 text-[#6C7541]" />
+                  <p className="mt-4 font-semibold text-white">Your cart is empty</p>
+                </div>
+              </div>
+            ) : (
+              cart.map((item) => (
+                <div
+                  key={item.product.id + "-" + (item.size ?? "standard")}
+                  className="flex items-center gap-3 border-b border-[#596333]/20 pb-4"
+                >
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#596333]/30">
+                    {item.product.image_url ? (
+                      <img
+                        src={item.product.image_url}
+                        alt={item.product.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs text-[#6E6B58]">
+                        No image
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">
+                      {item.product.name}{item.size ? " (" + item.size + ")" : ""}
+                    </p>
+                    <p className="mt-1 text-xs text-[#6E6B58]/65">
+                      {money(item.unitPrice)}
+                    </p>
+                    <div className="mt-2 flex items-center gap-3">
+                      <button
+                        onClick={() => updateQuantity(item.product.id, item.size, -1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F7F3E8] text-[#6E6B58]"
+                      >
+                        -
+                      </button>
+                      <span className="text-sm font-semibold">{item.quantity}</span>
+                      <button
+                        onClick={() => updateQuantity(item.product.id, item.size, 1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F7F3E8] text-[#6E6B58]"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-[#6E6B58]">
+                      {money(item.unitPrice * item.quantity)}
+                    </p>
+                    <button
+                      onClick={() =>
+                        setCart((current) =>
+                          current.filter((entry) => entry.product.id !== item.product.id || entry.size !== item.size)
+                        )
+                      }
+                      className="mt-3 text-xs text-red-400"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="space-y-4 border-t border-[#596333]/25 p-5">
+            {!isWaiter && <div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">
+                Payment Method
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {["Cash", "Card"].map((method) => (
+                  <button
+                    key={method}
+                    onClick={() => setPayment(method)}
+                    className={`rounded-lg border px-3 py-3 text-sm font-semibold ${
+                      payment === method
+                        ? "border-[#99A269] bg-[#596333]/40 text-white"
+                        : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
+                    }`}
+                  >
+                    {method}
+                  </button>
+                ))}
+              </div>
+            </div>}
+
+            <div className="space-y-3 border-t border-[#596333]/20 pt-4">
+              <div className="flex justify-between text-sm text-[#6E6B58]/70">
+                <span>Subtotal</span>
+                <span>{money(subtotal)}</span>
+              </div>
+              <div className="flex justify-between border-t border-[#596333]/20 pt-4">
+                <span className="font-semibold">Total Amount</span>
+                <span className="text-xl font-bold text-[#6E6B58]">{money(total)}</span>
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+                {error}
+              </div>
+            )}
+
+            <button
+              onClick={completeOrder}
+              disabled={cart.length === 0 || saving}
+              className="w-full rounded-xl bg-[#596333] py-4 text-sm font-bold text-white shadow-lg transition hover:bg-[#99A269] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+{saving ? "Saving Order..." : `${isWaiter ? "Send Order" : "Complete Order"} - ${money(total)}`}
+            </button>
+
+            <button
+              onClick={() => {
+                setCart([]);
+                setConfirmation(null);
+                setError("");
+              }}
+              disabled={cart.length === 0 || saving}
+              className="w-full rounded-xl border border-[#596333]/25 py-3 text-xs font-semibold text-[#6E6B58]/70 disabled:opacity-30"
+            >
+              Clear Cart
+            </button>
+
+            <p className="text-center text-[10px] text-[#6E6B58]/45">
+              Connected checkout - Orders saved to database
+            </p>
+          </div>
+          </div>
+        </aside>
+      </div>
+
+      {selectedSizeProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold">Choose a Size</h2>
+                <p className="mt-1 text-sm text-[#6E6B58]/65">
+                  {selectedSizeProduct.name}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedSizeProduct(null)}
+                className="rounded-lg bg-[#F7F3E8] px-3 py-2 text-[#6E6B58]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-3">
+              {selectedSizeOptions.map((size) => (
+                <button
+                  key={size.label}
+                  onClick={() => {
+                    addToCart(selectedSizeProduct, size.label, size.price);
+                    setSelectedSizeProduct(null);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl border border-[#596333]/40 bg-[#F7F3E8] p-4 text-left transition hover:border-[#99A269] hover:bg-[#596333]/40"
+                >
+                  <span className="font-semibold">{size.label}</span>
+                  <span className="font-bold text-[#6E6B58]">
+                    {money(size.price)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmation && (
+        <div
+          className="fixed right-5 top-5 z-50 flex items-center gap-3 rounded-xl border border-green-500/30 bg-[#FCFAF2] px-5 py-4 shadow-2xl"
+          style={{ animation: "toastSlideIn 300ms ease-out" }}
+        >
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-500/15 text-green-400">
+            <span className="text-xl font-bold">&#10003;</span>
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-white">{isWaiter ? "Order Sent to Kitchen" : "Order Completed"}</h3>
+            <p className="mt-1 text-xs text-[#6A695A]">
+              {isWaiter ? `Order ${confirmation.id} placed. Payment is due later.` : "Order placed successfully."}
+            </p>
+          </div>
+        </div>
+      )}
+      <style jsx global>{`
+        @keyframes toastSlideIn {
+          from {
+            opacity: 0;
+            transform: translateX(30px);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(0);
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
+
+
+

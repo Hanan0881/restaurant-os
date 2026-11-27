@@ -1,0 +1,100 @@
+﻿"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase-browser";
+
+const navigation = [
+  { name: "Dashboard", path: "/", icon: "▦" },
+  { name: "Orders", path: "/orders", icon: "▤" },
+  { name: "POS System", path: "/pos", icon: "▣" },
+  { name: "Menu", path: "/menu", icon: "☰" },
+  { name: "Inventory", path: "/inventory", icon: "◈" },
+  { name: "Tables", path: "/tables", icon: "▦" },
+  { name: "Customers", path: "/customers", icon: "♙" },
+  { name: "Analytics", path: "/analytics", icon: "▥" },
+];
+
+export default function AppSidebar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const supabase = createClient();
+
+  async function handleLogout() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+
+      if (error) {
+        alert("Logout failed: " + error.message);
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+
+      if (data.session) {
+        alert("A session is still active. Logout did not complete.");
+        return;
+      }
+
+      alert("Logout successful! Redirecting to login.");
+
+      window.location.replace("/login");
+    } catch (error) {
+      alert("Logout error: " + String(error));
+    }
+  }
+
+  return (
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-[#6F356B]/20 bg-[#241525] p-5">
+      <div className="mb-10 flex items-center gap-3">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#6F356B] text-2xl">🍽️</div>
+        <div>
+          <h1 className="text-lg font-bold text-[#F7EFF7]">Restaurant OS</h1>
+          <p className="text-xs text-[#D9A6D5]/70">Management System</p>
+        </div>
+      </div>
+
+      <p className="mb-4 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D9A6D5]/60">
+        Workspace
+      </p>
+
+      <nav className="flex-1 space-y-1">
+        {navigation.map((item) => {
+          const active = pathname === item.path;
+
+          return (
+            <Link
+              key={item.path}
+              href={item.path}
+              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
+                active
+                  ? "bg-[#6F356B] text-white shadow-lg shadow-[#6F356B]/30"
+                  : "text-[#D9A6D5]/75 hover:bg-[#352139] hover:text-[#F7EFF7]"
+              }`}
+            >
+              <span className="w-5 text-center text-lg">{item.icon}</span>
+              {item.name}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="space-y-4 border-t border-[#6F356B]/20 pt-5">
+        <div className="flex items-center gap-3 rounded-xl border border-[#6F356B]/20 bg-[#352139] p-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#6F356B] font-bold text-white">A</div>
+          <div>
+            <p className="text-sm font-semibold text-[#F7EFF7]">Administrator</p>
+            <p className="text-xs text-[#D9A6D5]/65">Restaurant Owner</p>
+          </div>
+        </div>
+
+        <button
+          onClick={handleLogout}
+          className="w-full rounded-xl border border-red-500/20 px-4 py-3 text-left text-sm font-medium text-red-300 transition hover:bg-red-500/10"
+        >
+          ↪ Logout
+        </button>
+      </div>
+    </aside>
+  );
+}

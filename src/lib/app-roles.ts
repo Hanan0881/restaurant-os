@@ -1,0 +1,26 @@
+export type AppRole = "admin" | "kitchen" | "waiter" | "cashier";
+
+export const roleHome: Record<AppRole, string> = {
+  admin: "/",
+  kitchen: "/orders",
+  waiter: "/pos",
+  cashier: "/orders",
+};
+
+export const roleLabels: Record<AppRole, string> = {
+  admin: "Administrator",
+  kitchen: "Kitchen & Inventory Staff",
+  waiter: "Waiter",
+  cashier: "Cashier",
+};
+
+const rolePaths: Record<AppRole, string[]> = {
+  admin: ["/", "/orders", "/pos", "/menu", "/recipes", "/inventory", "/tables", "/kitchen", "/customers", "/analytics", "/staff", "/activity", "/change-password"],
+  kitchen: ["/orders", "/kitchen", "/recipes", "/inventory", "/change-password"],
+  waiter: ["/pos", "/orders", "/tables", "/change-password"],
+  cashier: ["/orders", "/change-password"],
+};
+
+export function canAccessPath(role: AppRole, pathname: string) {
+  return rolePaths[role].includes(pathname);
+}

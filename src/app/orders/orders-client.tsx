@@ -1,0 +1,1336 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBell, faBellSlash } from "@fortawesome/free-solid-svg-icons";
+import { createClient } from "../../lib/supabase-browser";
+import PageHeading from "../../components/page-heading";
+import { useAppRole } from "../../components/app-role-context";
+import { withTimeout } from "@/lib/with-timeout";
+
+type OrderStatus = "Pending" | "Preparing" | "Ready" | "Completed" | "Cancelled";
+
+type MenuItem = {
+  id: number;
+  name: string;
+  price: number;
+  price_medium: number | null;
+  price_large: number | null;
+  price_xl: number | null;
+  category: string;
+};
+
+type RestaurantTable = {
+  id: number;
+  table_number: string;
+};
+
+type CartItem = {
+  menu_item_id: number;
+  item_name: string;
+  size: string | null;
+  quantity: number;
+  unit_price: number;
+};
+
+type RecipeTarget = {
+  menuItemId: number | null;
+  itemName: string;
+  variant: string;
+  hasRecipe: boolean;
+};
+
+function sizesFor(item: MenuItem | undefined) {
+  if (!item) return [];
+  return [
+    { label: "Small", price: Number(item.price) },
+    { label: "Medium", price: Number(item.price_medium || 0) },
+    { label: "Large", price: Number(item.price_large || 0) },
+    { label: "XL", price: Number(item.price_xl || 0) },
+  ].filter((size) => size.price > 0);
+}
+
+function menuItemOptionLabel(item: MenuItem) {
+  const prices = sizesFor(item).map((size) => size.price);
+  return prices.length > 1
+    ? `${item.name} - Rs. ${Math.min(...prices).toLocaleString()} to Rs. ${Math.max(...prices).toLocaleString()}`
+    : `${item.name} - Rs. ${Number(item.price).toLocaleString()}`;
+}
+
+type Order = {
+  id: number;
+  order_number: string;
+  customer: string;
+  items: string;
+  recipeTargets: RecipeTarget[];
+  total: number;
+  time: string;
+  status: OrderStatus;
+  type: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  inventoryDeducted: boolean;
+  isQrOrder: boolean;
+};
+
+const statuses = ["All", "Pending", "Preparing", "Ready", "Completed", "Cancelled"];
+const workflowStages: OrderStatus[] = ["Pending", "Preparing", "Ready", "Completed"];
+
+const statusColors: Record<string, string> = {
+  Pending: "bg-yellow-500/15 text-yellow-800",
+  Preparing: "bg-blue-500/15 text-blue-800",
+  Ready: "bg-purple-500/15 text-violet-800",
+  Completed: "bg-green-500/15 text-green-300",
+  Cancelled: "bg-red-500/15 text-red-300",
+};
+
+export default function OrdersPage() {
+  const supabase = createClient();
+  const appRole = useAppRole();
+  const isAdmin = appRole === "admin";
+  const isKitchen = appRole === "kitchen";
+  const isWaiter = appRole === "waiter";
+  const isCashier = appRole === "cashier";
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [lowStockItems, setLowStockItems] = useState<{ id: number; name: string; quantity: number; minimum: number; unit: string }[]>([]);
+  const [availableTables, setAvailableTables] = useState<RestaurantTable[]>([]);
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<Order | null>(null);
+  const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
+  const [pendingCancel, setPendingCancel] = useState<Order | null>(null);
+  const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null);
+  const [newOrderCount, setNewOrderCount] = useState(0);
+  const [latestNewOrder, setLatestNewOrder] = useState<{
+    orderNumber: string;
+    customer: string;
+  } | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const soundEnabledRef = useRef(false);
+  const orderStatusRevisionRef = useRef(0);
+  const loadingDataRef = useRef(false);
+  const loadAgainRef = useRef(false);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      const AudioContextClass = window.AudioContext;
+      const context = audioContextRef.current ?? new AudioContextClass();
+
+      audioContextRef.current = context;
+      void context.resume();
+
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, []);
+
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [orderType, setOrderType] = useState("Dine In");
+  const [selectedTableId, setSelectedTableId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [selectedMenuId, setSelectedMenuId] = useState("");
+  const [selectedMenuSize, setSelectedMenuSize] = useState("");
+  const [selectedQuantity, setSelectedQuantity] = useState("1");
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const selectedOrderMenuItem = menuItems.find((item) => item.id === Number(selectedMenuId));
+  const selectedOrderSizeOptions = sizesFor(selectedOrderMenuItem);
+
+  function playBellSound(context: AudioContext) {
+    [880, 1174].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const start = context.currentTime + index * 0.16;
+
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.15, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
+
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.42);
+    });
+  }
+
+  async function toggleNotificationSound() {
+    if (soundEnabledRef.current) {
+      soundEnabledRef.current = false;
+      setSoundEnabled(false);
+      return;
+    }
+
+    const AudioContextClass = window.AudioContext;
+    const context = audioContextRef.current ?? new AudioContextClass();
+
+    audioContextRef.current = context;
+    await context.resume();
+
+    soundEnabledRef.current = true;
+    setSoundEnabled(true);
+    playBellSound(context);
+  }
+
+  function playNotificationSound() {
+    const context = audioContextRef.current;
+
+    if (soundEnabledRef.current && context) {
+      playBellSound(context);
+    }
+  }
+
+  async function loadData(showSpinner = true) {
+    if (loadingDataRef.current) {
+      loadAgainRef.current = true;
+      return;
+    }
+    loadingDataRef.current = true;
+    try {
+      await loadDataRequest(showSpinner);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load orders from Supabase.");
+      setLoading(false);
+    } finally {
+      loadingDataRef.current = false;
+      if (loadAgainRef.current) {
+        loadAgainRef.current = false;
+        window.setTimeout(() => void loadData(false), 0);
+      }
+    }
+  }
+
+  async function loadDataRequest(showSpinner = true) {
+    const requestRevision = orderStatusRevisionRef.current;
+    if (showSpinner) setLoading(true);
+    setError("");
+
+    if (isCashier) {
+      const { data: cashierOrders, error: cashierOrderError } = await supabase
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (cashierOrderError) {
+        setError(cashierOrderError.message);
+        setLoading(false);
+        return;
+      }
+      const records = cashierOrders || [];
+      let cashierItems: { order_id: number; item_name: string; quantity: number }[] = [];
+      if (records.length) {
+        const { data, error: cashierItemError } = await supabase
+          .from("order_items")
+          .select("order_id, item_name, quantity")
+          .in("order_id", records.map((order) => order.id));
+        if (cashierItemError) {
+          setError(cashierItemError.message);
+          setLoading(false);
+          return;
+        }
+        cashierItems = (data || []) as typeof cashierItems;
+      }
+      setOrders(records.map((order) => {
+        const matchingItems = cashierItems.filter((item) => item.order_id === order.id);
+        return {
+          id: order.id,
+          order_number: order.order_number,
+          customer: order.customer_name || "",
+          items: matchingItems.length ? matchingItems.map((item) => `${item.quantity}x ${item.item_name}`).join(", ") : "No items",
+          recipeTargets: [],
+          total: Number(order.total_amount || 0),
+          time: order.created_at,
+          status: order.status as OrderStatus,
+          type: order.order_type,
+          paymentMethod: "",
+          paymentStatus: order.payment_status || "Unpaid",
+          inventoryDeducted: false,
+          isQrOrder: false,
+        };
+      }));
+      setLoading(false);
+      return;
+    }
+
+    const orderResult = isKitchen
+      ? await supabase.rpc("kitchen_orders_for_app")
+      : await supabase.from("orders").select("*").order("created_at", { ascending: false });
+    const { data: orderData, error: orderError } = orderResult;
+
+    if (orderError) {
+      setError(orderError.message);
+      setLoading(false);
+      return;
+    }
+
+    const { data: tableData, error: tableError } = await supabase
+      .from("restaurant_tables")
+      .select("id, table_number")
+      .eq("status", "Available")
+      .order("table_number");
+
+    if (tableError) {
+      setError(tableError.message);
+      setLoading(false);
+      return;
+    }
+    const tables = (tableData || []) as RestaurantTable[];
+    setAvailableTables(tables);
+    setSelectedTableId((current) => current && tables.some((table) => String(table.id) === current)
+      ? current
+      : String(tables[0]?.id ?? ""));
+
+    const { data: menuData, error: menuError } = await supabase
+      .from("menu_items")
+      .select("id, name, price, price_medium, price_large, price_xl, category")
+      .eq("is_available", true)
+      .order("name");
+
+    if (menuError) {
+      setError(menuError.message);
+      setLoading(false);
+      return;
+    }
+
+    setMenuItems((menuData || []) as MenuItem[]);
+
+    if (isAdmin || isKitchen) {
+      const { data: inventoryData, error: inventoryError } = await supabase
+        .from("inventory")
+        .select("id, item_name, quantity, minimum_quantity, unit")
+        .order("item_name");
+      if (inventoryError) {
+        setLowStockItems([]);
+      } else {
+        setLowStockItems((inventoryData || [])
+          .filter((item) => Number(item.quantity) <= Number(item.minimum_quantity))
+          .map((item) => ({ id: item.id, name: item.item_name, quantity: Number(item.quantity), minimum: Number(item.minimum_quantity), unit: item.unit || "pieces" })));
+      }
+    }
+
+    const rawOrders = (orderData || []).filter((order: any) => !isKitchen || order.status !== "Pending");
+    let itemData: any[] = [];
+    let recipeData: any[] = [];
+    let deductedOrderIds = new Set<number>();
+
+    if (rawOrders.length > 0) {
+      const itemResult = isKitchen
+        ? await supabase.rpc("kitchen_order_items_for_app")
+        : await supabase
+          .from("order_items")
+          .select("order_id, menu_item_id, item_name, quantity")
+          .in("order_id", rawOrders.map((order: any) => order.id));
+      const { data, error: itemError } = itemResult;
+
+      if (itemError) {
+        setError(itemError.message);
+        setLoading(false);
+        return;
+      }
+
+      itemData = data || [];
+
+      const menuItemIds = isAdmin ? [...new Set(itemData
+        .map((item) => item.menu_item_id)
+        .filter((id): id is number => id != null)
+        .map(Number))] : [];
+
+      if (menuItemIds.length > 0) {
+        const { data: recipes, error: recipeError } = await supabase
+          .from("recipe_items")
+          .select("menu_item_id, variant_size")
+          .in("menu_item_id", menuItemIds);
+
+        if (recipeError) {
+          setError(`Could not check menu recipes: ${recipeError.message}`);
+          setLoading(false);
+          return;
+        }
+        recipeData = recipes || [];
+      }
+
+      if (isAdmin) {
+        const { data: deductionData, error: deductionError } = await supabase
+          .from("inventory_transactions")
+          .select("order_id")
+          .eq("transaction_type", "order_deduction")
+          .in("order_id", rawOrders.map((order: any) => order.id));
+
+        if (deductionError) {
+          setError(deductionError.message);
+          setLoading(false);
+          return;
+        }
+        deductedOrderIds = new Set((deductionData || []).map((row) => Number(row.order_id)));
+      }
+    }
+
+    const recipeKeys = new Set(recipeData.map((recipe) =>
+      `${Number(recipe.menu_item_id)}:${recipe.variant_size || ""}`
+    ));
+
+    const formattedOrders: Order[] = rawOrders.map((order: any) => {
+      const matchingItems = itemData.filter(
+        (item) => item.order_id === order.id
+      );
+
+      return {
+        id: order.id,
+        order_number: order.order_number,
+        customer: order.customer_name || "",
+        items: matchingItems.length
+          ? matchingItems
+              .map((item) => `${item.quantity}x ${item.item_name}`)
+              .join(", ")
+          : "No items",
+        recipeTargets: Array.from(new Map(matchingItems.map((item) => {
+          const match = String(item.item_name).match(/\((Small|Medium|Large|XL)\)$/i);
+          const variant = match?.[1] || "";
+          const menuItemId = item.menu_item_id == null ? null : Number(item.menu_item_id);
+          return [`${menuItemId ?? "none"}:${variant}`, {
+            menuItemId,
+            itemName: item.item_name,
+            variant,
+            hasRecipe: menuItemId != null && (
+              recipeKeys.has(`${menuItemId}:${variant}`)
+              || (variant !== "" && recipeKeys.has(`${menuItemId}:`))
+            ),
+          } satisfies RecipeTarget];
+        })).values()),
+        total: Number(order.total_amount || 0),
+        time: order.created_at,
+        status: order.status as OrderStatus,
+        type: order.order_type,
+        paymentMethod: order.payment_method || "",
+        paymentStatus: order.payment_status || "Unpaid",
+        inventoryDeducted: deductedOrderIds.has(Number(order.id)),
+        isQrOrder: order.created_by == null && order.customer_name?.startsWith("Table ") && order.order_type === "Dine In",
+      };
+    });
+
+    // A poll that began before a status change must not replace the new status
+    // with its older snapshot when it finishes later.
+    if (requestRevision !== orderStatusRevisionRef.current) {
+      setLoading(false);
+      return;
+    }
+    setOrders(formattedOrders);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadData();
+
+    // Kitchen orders are loaded through a restricted RPC that intentionally
+    // avoids exposing customer and payment details through Realtime payloads.
+    // Refresh that feed periodically so newly placed orders still appear promptly.
+    const kitchenRefresh = isKitchen
+      ? window.setInterval(() => {
+          void loadData(false);
+        }, 5000)
+      : null;
+
+    const channel = supabase
+      .channel("orders-live-notifications")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "orders",
+        },
+        (payload) => {
+          const incomingOrder = payload.new as {
+            order_number?: string;
+            customer_name?: string;
+          };
+
+          setNewOrderCount((count) => count + 1);
+          setLatestNewOrder({
+            orderNumber: incomingOrder.order_number || "New Order",
+            customer: incomingOrder.customer_name || "Walk-in Customer",
+          });
+
+          playNotificationSound();
+
+          window.setTimeout(() => {
+            loadData(false);
+          }, 1200);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      if (kitchenRefresh !== null) window.clearInterval(kitchenRefresh);
+      void supabase.removeChannel(channel);
+    };
+  }, [isKitchen, isCashier]);
+
+  const subtotal = cart.reduce(
+    (sum, item) => sum + item.unit_price * item.quantity,
+    0
+  );
+
+  function addItemToCart() {
+    const selected = menuItems.find(
+      (item) => item.id === Number(selectedMenuId)
+    );
+    const quantity = Number(selectedQuantity);
+
+    if (!selected) {
+      setError("Please select a menu item.");
+      return;
+    }
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setError("Quantity must be at least 1.");
+      return;
+    }
+
+    const sizeOptions = sizesFor(selected);
+    if (sizeOptions.length > 1 && !selectedMenuSize) {
+      setError("Please choose a size for this menu item.");
+      return;
+    }
+    const chosenSize = sizeOptions.length > 1 ? selectedMenuSize : null;
+    const chosenPrice = chosenSize
+      ? sizeOptions.find((option) => option.label === chosenSize)?.price ?? Number(selected.price)
+      : Number(selected.price);
+
+    setError("");
+
+    setCart((current) => {
+      const existing = current.find(
+        (item) => item.menu_item_id === selected.id && item.size === chosenSize
+      );
+
+      if (existing) {
+        return current.map((item) =>
+          item.menu_item_id === selected.id && item.size === chosenSize
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+
+      return [
+        ...current,
+        {
+          menu_item_id: selected.id,
+          item_name: chosenSize ? `${selected.name} (${chosenSize})` : selected.name,
+          size: chosenSize,
+          quantity,
+          unit_price: chosenPrice,
+        },
+      ];
+    });
+
+    setSelectedMenuId("");
+    setSelectedMenuSize("");
+    setSelectedQuantity("1");
+  }
+
+  function removeCartItem(menuItemId: number, size: string | null) {
+    setCart((current) =>
+      current.filter((item) => item.menu_item_id !== menuItemId || item.size !== size)
+    );
+  }
+
+  function resetForm() {
+    setCustomerName("");
+    setCustomerPhone("");
+    setOrderType("Dine In");
+    setSelectedTableId("");
+    setPaymentMethod("Cash");
+    setSelectedMenuId("");
+    setSelectedMenuSize("");
+    setSelectedQuantity("1");
+    setCart([]);
+    setError("");
+    setShowForm(false);
+  }
+
+  async function createOrder() {
+    if (!customerName.trim()) {
+      setError("Please enter the customer's name.");
+      return;
+    }
+
+    if (cart.length === 0) {
+      setError("Please add at least one menu item.");
+      return;
+    }
+    if (orderType === "Dine In" && !selectedTableId) {
+      setError("Please add or mark a table as available before creating a dine-in order.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    const orderNumber = `ORD-${Date.now()}`;
+    let customerId: number | null = null;
+
+    if (customerPhone.trim()) {
+      const { data: customer, error: customerError } = await supabase
+        .from("customers")
+        .upsert(
+          { full_name: customerName.trim(), phone: customerPhone.trim() },
+          { onConflict: "phone" }
+        )
+        .select("id")
+        .single();
+
+      if (customerError) {
+        setError(`Could not save customer details: ${customerError.message}`);
+        setSaving(false);
+        return;
+      }
+      customerId = customer.id;
+    }
+
+    const { data: newOrder, error: orderError } = await supabase
+      .from("orders")
+      .insert({
+        order_number: orderNumber,
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim() || null,
+        customer_id: customerId,
+        order_type: orderType,
+        restaurant_table_id: orderType === "Dine In" ? Number(selectedTableId) : null,
+        status: "Pending",
+        payment_method: paymentMethod,
+        payment_status: "Unpaid",
+        subtotal,
+        tax: 0,
+        discount: 0,
+        total_amount: subtotal,
+      })
+      .select("id")
+      .single();
+
+    if (orderError || !newOrder) {
+      setError(orderError?.message || "Could not create the order.");
+      setSaving(false);
+      return;
+    }
+
+    const orderItems = cart.map((item) => ({
+      order_id: newOrder.id,
+      menu_item_id: item.menu_item_id,
+      item_name: item.item_name,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+      total_price: item.unit_price * item.quantity,
+    }));
+
+    const { error: itemsError } = await supabase
+      .from("order_items")
+      .insert(orderItems);
+
+    if (itemsError) {
+      await supabase.from("orders").delete().eq("id", newOrder.id);
+      setError(`Could not save order items: ${itemsError.message}`);
+      setSaving(false);
+      return;
+    }
+
+    let tableUpdateWarning = "";
+    if (orderType === "Dine In") {
+      const { error: tableUpdateError } = await supabase
+        .from("restaurant_tables")
+        .update({ status: "Occupied", updated_at: new Date().toISOString() })
+        .eq("id", Number(selectedTableId));
+      if (tableUpdateError) tableUpdateWarning = `Order saved, but the table status could not be updated: ${tableUpdateError.message}`;
+    }
+
+    setSaving(false);
+    resetForm();
+    await loadData();
+    if (tableUpdateWarning) setError(tableUpdateWarning);
+  }
+
+  async function updateStatus(id: number, status: OrderStatus, confirmed = false) {
+    if (status === "Cancelled" && !confirmed) {
+      const order = orders.find((item) => item.id === id);
+      if (order) setPendingCancel(order);
+      return;
+    }
+
+    setError("");
+    if (status === "Cancelled") setCancellingOrderId(id);
+    // Invalidate any in-flight poll before sending a status update.
+    orderStatusRevisionRef.current += 1;
+
+    let updateError: { message: string } | null = null;
+    try {
+      const result = await withTimeout(
+        supabase.rpc("update_order_status_for_app", { p_order_id: id, p_status: status }),
+        15000,
+        "Supabase is taking too long to update this order. Please refresh and check its status before trying again."
+      );
+      updateError = result.error;
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not update the order.");
+      setCancellingOrderId(null);
+      return;
+    }
+
+    if (updateError) {
+      setError(updateError.message);
+      setCancellingOrderId(null);
+      return;
+    }
+
+    if (status === "Ready" || status === "Completed" || status === "Cancelled") {
+      setOrders((current) => current.map((order) => order.id === id ? { ...order, status } : order));
+      if (status === "Cancelled") {
+        setPendingCancel(null);
+        setCancellingOrderId(null);
+      }
+      void withTimeout(loadData(false), 15000, "Order saved, but the order list refresh is taking too long.")
+        .catch((refreshError) => setError(refreshError instanceof Error ? refreshError.message : "The order list could not refresh."));
+      return;
+    }
+
+    setOrders((current) => current.map((order) =>
+      order.id === id ? { ...order, status } : order
+    ));
+  }
+
+  async function updatePaymentStatus(id: number, paymentStatus: string) {
+    const currentOrder = orders.find((order) => order.id === id);
+    if (paymentStatus === "Paid" && !currentOrder?.paymentMethod && !isCashier) {
+      setError("Choose Cash, Card, or Online as the payment method before marking this order Paid.");
+      return;
+    }
+    setError("");
+
+    const { error: updateError } = await supabase
+      .from("orders")
+      .update({
+        payment_status: paymentStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id);
+
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+
+    setOrders((current) =>
+      current.map((order) =>
+        order.id === id ? { ...order, paymentStatus } : order
+      )
+    );
+  }
+
+  async function updatePaymentMethod(id: number, paymentMethod: string) {
+    setError("");
+    const { error: updateError } = await supabase
+      .from("orders")
+      .update({ payment_method: paymentMethod || null, updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+
+    setOrders((current) => current.map((order) =>
+      order.id === id ? { ...order, paymentMethod } : order
+    ));
+  }
+
+  async function deleteOrder(id: number) {
+    setError("");
+    setDeletingOrderId(id);
+
+    const { error: itemError } = await supabase
+      .from("order_items")
+      .delete()
+      .eq("order_id", id);
+
+    if (itemError) {
+      setError(itemError.message);
+      setDeletingOrderId(null);
+      setPendingDelete(null);
+      return;
+    }
+
+    const { error: orderError } = await supabase
+      .from("orders")
+      .delete()
+      .eq("id", id);
+
+    if (orderError) {
+      setError(orderError.message);
+      setDeletingOrderId(null);
+      setPendingDelete(null);
+      return;
+    }
+
+    setOrders((current) => current.filter((order) => order.id !== id));
+    setPendingDelete(null);
+    setDeletingOrderId(null);
+  }
+
+  const filteredOrders = orders.filter((order) => {
+    const matchesFilter = filter === "All" || order.status === filter;
+    const matchesSearch =
+      order.order_number.toLowerCase().includes(search.toLowerCase()) ||
+      order.customer.toLowerCase().includes(search.toLowerCase());
+
+    return matchesFilter && matchesSearch;
+  });
+
+  const count = (status: string) =>
+    status === "All"
+      ? orders.length
+      : orders.filter((order) => order.status === status).length;
+
+  return (
+    <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
+      <div className="mx-auto max-w-7xl">
+        <PageHeading title={isKitchen ? "Kitchen Orders" : isWaiter ? "My Orders" : isCashier ? "Cashier · Payments" : "Orders Management"} subtitle={isKitchen ? "Prepare orders and keep an eye on ingredients running low." : isWaiter ? "Follow the progress of the orders you sent to the kitchen." : isCashier ? "View orders and update payment status to Paid or Unpaid." : "Manage and track your restaurant orders."} action={<>
+          <button
+            type="button"
+            onClick={() => void toggleNotificationSound()}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? "Turn order notification sound off" : "Turn order notification sound on"}
+            title={soundEnabled ? "Turn sound off" : "Turn sound on"}
+            className={`flex h-12 items-center gap-2.5 rounded-xl border px-3 transition hover:-translate-y-0.5 ${soundEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}
+          >
+            <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${soundEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}>
+              <FontAwesomeIcon icon={soundEnabled ? faBell : faBellSlash} aria-hidden="true" className={`h-5 w-5 ${soundEnabled ? "bell-ring" : ""}`} />
+            </span>
+            <span className="hidden text-xs font-semibold sm:inline">Sound {soundEnabled ? "On" : "Off"}</span>
+          </button>
+          {isAdmin && <button
+            onClick={() => {
+              setError("");
+              setShowForm(true);
+            }}
+            className="rounded-xl bg-[#99A269] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#596333]"
+          >
+            + Add New Order
+          </button>}
+        </>} />
+
+        {error && (
+          <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+            {error}
+          </div>
+        )}
+
+        {notice && (
+          <div role="status" className="mb-5 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
+            {notice}
+          </div>
+        )}
+
+        {(isKitchen || isAdmin) && lowStockItems.length > 0 && (
+          <section className="mb-5 rounded-xl border border-amber-300/25 bg-amber-300/[0.08] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold text-amber-800">Low stock · {lowStockItems.length} {lowStockItems.length === 1 ? "ingredient" : "ingredients"}</p>
+                <p className="mt-1 text-sm text-[#E7D8C1]">{lowStockItems.slice(0, 4).map((item) => `${item.name}: ${item.quantity} ${item.unit}`).join(" · ")}{lowStockItems.length > 4 ? ` · +${lowStockItems.length - 4} more` : ""}</p>
+              </div>
+              <Link href="/inventory" className="rounded-lg border border-amber-200/20 px-4 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-100/10">View stock</Link>
+            </div>
+          </section>
+        )}
+
+        {latestNewOrder && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/15 text-green-300">
+                <span className="text-xl inline-block animate-bounce">&#128276;</span>
+              </div>
+              <div>
+                <p className="font-semibold text-green-300">
+                  New Order Received!
+                </p>
+                <p className="mt-1 text-sm text-[#6A695A]">
+                  {latestNewOrder.orderNumber} | {latestNewOrder.customer}
+                </p>
+                <p className="mt-1 text-xs text-green-300">
+                  {newOrderCount} new {newOrderCount === 1 ? "order" : "orders"} received
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => {
+                  setNewOrderCount(0);
+                  setLatestNewOrder(null);
+                }}
+                className="rounded-lg border border-green-500/30 px-3 py-2 text-xs font-semibold text-green-300 hover:bg-green-500/10"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {statuses.slice(1).map((status) => (
+            <div
+              key={status}
+              className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-5"
+            >
+              <p className="text-sm text-[#6A695A]">{status}</p>
+              <p className="mt-2 text-3xl font-bold">{count(status)}</p>
+            </div>
+          ))}
+        </div>
+
+        {showForm && (
+          <div className="mb-6 rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-5 lg:p-6">
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-xl font-bold">Create New Order</h2>
+              <button
+                onClick={resetForm}
+                className="rounded-lg bg-[#F7F3E8] px-3 py-2 text-sm text-[#6E6B58] hover:bg-[#E5DFC9]"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-sm text-[#6A695A]">
+                  Customer Name *
+                </label>
+                <input
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Enter customer name"
+                  className="w-full rounded-lg border border-white/10 bg-[#F7F3E8] p-3 outline-none focus:border-[#99A269]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-[#6A695A]">
+                  Customer Phone
+                </label>
+                <input
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Enter phone number"
+                  className="w-full rounded-lg border border-white/10 bg-[#F7F3E8] p-3 outline-none focus:border-[#99A269]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-[#6A695A]">
+                  Order Type
+                </label>
+                <select
+                  value={orderType}
+                  onChange={(e) => setOrderType(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#F7F3E8] p-3 outline-none"
+                >
+                  <option>Dine In</option>
+                  <option>Takeaway</option>
+                  <option>Delivery</option>
+                </select>
+              </div>
+
+              {orderType === "Dine In" && (
+                <div>
+                  <label className="mb-2 block text-sm text-[#6A695A]">Restaurant Table</label>
+                  <select
+                    value={selectedTableId}
+                    onChange={(e) => setSelectedTableId(e.target.value)}
+                    disabled={availableTables.length === 0}
+                    className="w-full rounded-lg border border-white/10 bg-[#F7F3E8] p-3 outline-none"
+                  >
+                    {availableTables.length === 0 ? <option value="">No available tables</option> : availableTables.map((table) => (
+                      <option key={table.id} value={table.id}>{table.table_number}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-2 block text-sm text-[#6A695A]">
+                  Payment Method
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#F7F3E8] p-3 outline-none"
+                >
+                  <option>Cash</option>
+                  <option>Card</option>
+                  <option>Online</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 rounded-xl border border-white/10 bg-[#F7F3E8] p-4">
+              <h3 className="mb-4 font-semibold">Add Menu Items</h3>
+
+              {menuItems.length === 0 ? (
+                <p className="text-sm text-yellow-800">
+                  No available menu items. Add items on the Menu page first.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <select
+                    value={selectedMenuId}
+                    onChange={(e) => {
+                      setSelectedMenuId(e.target.value);
+                      setSelectedMenuSize("");
+                    }}
+                    className="flex-1 rounded-lg border border-white/10 bg-[#FCFAF2] p-3 outline-none"
+                  >
+                    <option value="">Select menu item</option>
+                    {menuItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {menuItemOptionLabel(item)}
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedOrderSizeOptions.length > 1 && (
+                    <select
+                      value={selectedMenuSize}
+                      onChange={(e) => setSelectedMenuSize(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-[#FCFAF2] p-3 outline-none md:w-36"
+                    >
+                      <option value="">Choose size</option>
+                      {selectedOrderSizeOptions.map((size) => (
+                        <option key={size.label} value={size.label}>
+                          {size.label} - Rs. {size.price.toLocaleString()}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <input
+                    type="number"
+                    min="1"
+                    value={selectedQuantity}
+                    onChange={(e) => setSelectedQuantity(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#FCFAF2] p-3 outline-none md:w-24"
+                  />
+
+                  <button
+                    onClick={addItemToCart}
+                    className="rounded-lg bg-[#596333] px-5 py-3 font-semibold hover:bg-[#99A269]"
+                  >
+                    Add Item
+                  </button>
+                </div>
+              )}
+
+              {cart.length > 0 && (
+                <div className="mt-5 space-y-3">
+                  {cart.map((item) => (
+                    <div
+                      key={`${item.menu_item_id}-${item.size || "standard"}`}
+                      className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold">{item.item_name}</p>
+                        <p className="text-[#6A695A]">
+                          {item.quantity} ×
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-4">
+                        <span className="font-semibold">
+                          Rs. {(item.quantity * item.unit_price).toLocaleString()}
+                        </span>
+                        <button
+                          onClick={() => removeCartItem(item.menu_item_id, item.size)}
+                          className="text-red-300 hover:text-red-800"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="pt-2 text-right text-lg font-bold">
+                    Total: Rs. {subtotal.toLocaleString()}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+              <button
+                onClick={resetForm}
+                className="rounded-xl border border-white/10 px-5 py-3 text-sm text-[#6A695A] hover:bg-white/5"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={createOrder}
+                disabled={saving || cart.length === 0}
+                className="rounded-xl bg-[#99A269] px-6 py-3 text-sm font-semibold text-white hover:bg-[#596333] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {saving ? "Saving Order..." : "Save Order"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-5 lg:p-6">
+          <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-xl font-bold">All Orders</h2>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search order or customer..."
+              className="w-full rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 text-sm outline-none focus:border-[#99A269] md:max-w-xs"
+            />
+          </div>
+
+          <div className="mb-6 flex flex-wrap gap-2">
+            {statuses.map((status) => (
+              <button
+                key={status}
+                onClick={() => setFilter(status)}
+                className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                  filter === status
+                    ? "bg-[#99A269] text-white"
+                    : "bg-[#F7F3E8] text-[#6A695A] hover:bg-[#E5DFC9]"
+                }`}
+              >
+                {status} ({count(status)})
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <p className="py-10 text-center text-[#6A695A]">
+              Loading orders from Supabase...
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[850px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-[#6A695A]">
+                    <th className="p-4">Order ID</th>
+                    {!isKitchen && <th className="p-4">Customer</th>}
+                    <th className="p-4">Items</th>
+                    {!isKitchen && <th className="p-4">Total</th>}
+                    <th className="p-4">Type</th>
+                    {isCashier && <th className="p-4">Payment</th>}
+                    {isAdmin && <th className="p-4">Payment Method</th>}
+                    {isAdmin && <th className="p-4">Payment Status</th>}
+                    {isAdmin && <th className="p-4">Payment Update</th>}
+                    <th className="p-4">Status</th>
+                    {isAdmin && <th className="p-4">Inventory</th>}
+                    {(isAdmin || isKitchen || isWaiter) && <th className="p-4">Update</th>}
+                    {isAdmin && <th className="p-4">Delete</th>}
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {filteredOrders.map((order) => (
+                    <tr
+                      key={order.id}
+                      className="border-b border-white/5 hover:bg-white/[0.03]"
+                    >
+                      <td className="p-4 font-semibold">
+                        #{order.order_number}
+                      </td>
+                      {!isKitchen && <td className="p-4">{order.customer}</td>}
+                      <td className="max-w-48 p-4 text-[#6A695A]">
+                        {order.items}
+                      </td>
+                      {!isKitchen && <td className="p-4 font-semibold">
+                        Rs. {order.total.toLocaleString()}
+                      </td>}
+                      <td className="p-4">{order.type}</td>
+                      {isCashier && <td className="p-4"><select value={order.paymentStatus} onChange={(event) => updatePaymentStatus(order.id, event.target.value)} className="rounded-lg border border-white/10 bg-[#F7F3E8] px-3 py-2 text-xs font-semibold outline-none"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></td>}
+                      {isAdmin && <td className="p-4">
+                        <select
+                          value={order.paymentMethod}
+                          onChange={(event) => updatePaymentMethod(order.id, event.target.value)}
+                          className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none"
+                        >
+                          <option value="">Select method</option>
+                          <option value="Cash">Cash</option>
+                          <option value="Card">Card</option>
+                          <option value="Online">Online</option>
+                        </select>
+                      </td>}
+                      {isAdmin && <td className="p-4">
+                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          order.paymentStatus === "Paid"
+                            ? "bg-green-500/15 text-green-300"
+                            : "bg-yellow-500/15 text-yellow-800"
+                        }`}>
+                          {order.paymentStatus}
+                        </span>
+                      </td>}
+                      {isAdmin && <td className="p-4">
+                        <select
+                          value={order.paymentStatus}
+                          onChange={(e) =>
+                            updatePaymentStatus(order.id, e.target.value)
+                          }
+                          className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none"
+                        >
+                          <option value="Unpaid">Unpaid</option>
+                          <option value="Paid">Paid</option>
+                        </select>
+                      </td>}
+                      <td className="p-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${statusColors[order.status] || ""}`}
+                        >
+                          {order.status}
+                        </span>
+                        {order.status === "Cancelled" ? (
+                          <span className="mt-2 block text-[10px] text-red-800/70">Order cancelled</span>
+                        ) : (
+                          <>
+                            <div className="mt-2 flex w-28 gap-1" role="img" aria-label={`Progress: ${order.status}`}>
+                              {workflowStages.map((stage, index) => (
+                                <span key={stage} title={stage} className={`h-1.5 flex-1 rounded-full ${index <= workflowStages.indexOf(order.status) ? "bg-[#99A269]" : "bg-white/10"}`} />
+                              ))}
+                            </div>
+                            <span className="mt-1 block text-[10px] text-[#6A695A]/75">
+                              {order.status === "Completed" ? "Order complete" : `Next: ${workflowStages[workflowStages.indexOf(order.status) + 1]}`}
+                            </span>
+                          </>
+                        )}
+                      </td>
+                      {isAdmin && <td className="p-4">
+                        {order.status === "Cancelled" ? (
+                          <span className="rounded-full bg-[#F7F3E8] px-3 py-1 text-xs font-semibold text-[#6E6B58]/70">
+                            {order.inventoryDeducted ? "Stock returned" : "Cancelled"}
+                          </span>
+                        ) : order.inventoryDeducted ? (
+                          <span className="rounded-full bg-green-500/15 px-3 py-1 text-xs font-semibold text-green-300">Deducted</span>
+                        ) : (
+                          <div className="flex min-w-32 flex-col items-start gap-2">
+                            {order.recipeTargets.filter((item) => !item.hasRecipe && item.menuItemId != null).map((item) => (
+                              <Link
+                                key={`${item.menuItemId}-${item.variant}`}
+                                href={`/recipes?menuItemId=${item.menuItemId}&variant=${encodeURIComponent(item.variant)}&orderId=${order.id}&orderNumber=${encodeURIComponent(order.order_number)}`}
+                                className="rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-left text-xs font-semibold text-amber-100 hover:bg-amber-300/20"
+                                aria-label={`Add recipe for ${item.itemName}`}
+                                title={`Add recipe for ${item.itemName}`}
+                              >
+                                Add Recipe
+                              </Link>
+                            ))}
+                            {!order.recipeTargets.some((item) => !item.hasRecipe && item.menuItemId != null) && (
+                              <span className="rounded-full bg-[#F7F3E8] px-3 py-1 text-xs font-semibold text-[#6E6B58]/70">
+                                {order.status === "Ready" || order.status === "Completed" ? "Recipe saved" : "When Ready or Completed"}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>}
+                      {(isAdmin || isKitchen) && <td className="p-4"><div className="flex min-w-40 flex-col items-start gap-2">
+                        {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-xl bg-[#748044] px-4 py-2 text-xs font-bold text-white">Approve &amp; send to kitchen</button>}
+                        <select value={order.status} onChange={(e) => updateStatus(order.id, e.target.value as OrderStatus)} className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none">{order.status === "Pending" && <option value="Pending" disabled>Pending review</option>}{(isKitchen ? ["Preparing", "Ready", "Completed"] : statuses.slice(1)).map((status) => <option key={status} value={status}>{status}</option>)}</select>
+                      </div></td>}
+                      {isWaiter && <td className="p-4">{order.isQrOrder && order.status === "Pending" ? <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-xl bg-[#748044] px-4 py-2 text-xs font-bold text-white">Approve &amp; send to kitchen</button> : <span className="text-xs text-[#6A695A]">{order.isQrOrder ? "Sent" : "Kitchen updates this order"}</span>}</td>}
+                      {isAdmin && <td className="p-4">
+                        <button
+                          onClick={() => setPendingDelete(order)}
+                          className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300 hover:bg-red-500/20"
+                        >
+                          Delete
+                        </button>
+                      </td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {filteredOrders.length === 0 && (
+                <p className="py-10 text-center text-[#6A695A]">
+                  No orders found.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && deletingOrderId === null) setPendingDelete(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-order-title"
+            className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40"
+          >
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/10 text-red-300">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <h2 id="delete-order-title" className="text-lg font-bold text-white">Do you really want to delete it?</h2>
+            <p className="mt-2 text-sm text-[#6A695A]">Order #{pendingDelete.order_number} will be removed.</p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deletingOrderId !== null}
+                onClick={() => setPendingDelete(null)}
+                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#41412F] hover:bg-white/5 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingOrderId !== null}
+                onClick={() => void deleteOrder(pendingDelete.id)}
+                className="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-400 disabled:cursor-wait disabled:opacity-60"
+              >
+                {deletingOrderId === pendingDelete.id ? "Deleting…" : "Delete"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {pendingCancel && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && cancellingOrderId === null) setPendingCancel(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="cancel-order-title" className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-800"><span aria-hidden="true" className="text-xl">!</span></div>
+            <h2 id="cancel-order-title" className="text-lg font-bold text-white">Cancel this order?</h2>
+            <p className="mt-2 text-sm text-[#6A695A]">Order #{pendingCancel.order_number} will be cancelled. Any ingredients already deducted will be returned to inventory.</p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" disabled={cancellingOrderId !== null} onClick={() => setPendingCancel(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#41412F] hover:bg-white/5 disabled:opacity-50">Keep order</button>
+              <button type="button" disabled={cancellingOrderId !== null} onClick={() => void updateStatus(pendingCancel.id, "Cancelled", true)} className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-[#F7F3E8] transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60">{cancellingOrderId === pendingCancel.id ? "Cancelling…" : "Cancel order"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}

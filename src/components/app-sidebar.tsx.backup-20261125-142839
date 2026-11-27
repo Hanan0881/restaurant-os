@@ -1,0 +1,245 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createClient } from "@/lib/supabase-browser";
+
+type IconName =
+  | "dashboard"
+  | "orders"
+  | "pos"
+  | "menu"
+  | "inventory"
+  | "tables"
+  | "customers"
+  | "analytics";
+
+const navigation: { name: string; path: string; icon: IconName }[] = [
+  { name: "Dashboard", path: "/", icon: "dashboard" },
+  { name: "Orders", path: "/orders", icon: "orders" },
+  { name: "POS System", path: "/pos", icon: "pos" },
+  { name: "Menu", path: "/menu", icon: "menu" },
+  { name: "Inventory", path: "/inventory", icon: "inventory" },
+  { name: "Tables", path: "/tables", icon: "tables" },
+  { name: "Customers", path: "/customers", icon: "customers" },
+  { name: "Analytics", path: "/analytics", icon: "analytics" },
+];
+
+function NavIcon({ name }: { name: IconName }) {
+  let shape;
+
+  switch (name) {
+    case "dashboard":
+      shape = (
+        <>
+          <rect x="3" y="3" width="8" height="8" rx="1.5" />
+          <rect x="13" y="3" width="8" height="5" rx="1.5" />
+          <rect x="13" y="10" width="8" height="11" rx="1.5" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" />
+        </>
+      );
+      break;
+
+    case "orders":
+      shape = (
+        <>
+          <path d="M7 3h10l4 4v14H3V3h4Z" />
+          <path d="M14 3v5h7M7 12h10M7 16h10" />
+        </>
+      );
+      break;
+
+    case "pos":
+      shape = (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M7 8h10M7 12h3M7 16h3M14 12h3M14 16h3" />
+        </>
+      );
+      break;
+
+    case "menu":
+      shape = (
+        <>
+          <path d="M4 6h16M4 12h16M4 18h16" />
+          <circle cx="7" cy="6" r=".7" fill="currentColor" />
+          <circle cx="7" cy="12" r=".7" fill="currentColor" />
+          <circle cx="7" cy="18" r=".7" fill="currentColor" />
+        </>
+      );
+      break;
+
+    case "inventory":
+      shape = (
+        <>
+          <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+          <path d="m3 12 9 5 9-5M3 16l9 5 9-5M12 13v8" />
+        </>
+      );
+      break;
+
+    case "tables":
+      shape = (
+        <>
+          <rect x="4" y="5" width="16" height="14" rx="2" />
+          <path d="M9 5v14M15 5v14M4 12h16" />
+        </>
+      );
+      break;
+
+    case "customers":
+      shape = (
+        <>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </>
+      );
+      break;
+
+    case "analytics":
+      shape = (
+        <>
+          <path d="M4 20V10M10 20V4M16 20v-7M22 20V7" />
+          <path d="M2 20h21" />
+        </>
+      );
+      break;
+  }
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {shape}
+    </svg>
+  );
+}
+
+export default function AppSidebar() {
+  const pathname = usePathname();
+  const supabase = createClient();
+
+  async function handleLogout() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+
+      if (error) {
+        alert("Logout failed: " + error.message);
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+
+      if (data.session) {
+        alert("A session is still active. Logout did not complete.");
+        return;
+      }
+
+      alert("Logout successful! Redirecting to login.");
+      window.location.replace("/login");
+    } catch (error) {
+      alert("Logout error: " + String(error));
+    }
+  }
+
+  return (
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-[#6F356B]/20 bg-[#241525] p-5">
+      <div className="mb-10 flex items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8B5590] to-[#6F356B] shadow-lg shadow-[#6F356B]/25">
+          <svg
+            viewBox="0 0 48 48"
+            className="h-8 w-8 text-[#F7EFF7]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="24" cy="24" r="16" />
+            <circle cx="24" cy="24" r="11" />
+            <path d="M7 9v10M4 9v5M10 9v5M7 19v7M7 26v5M41 9c-4 4-4 9 0 12v10M41 9v22" />
+          </svg>
+        </div>
+
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold tracking-tight text-[#F7EFF7]">
+            Restaurant OS
+          </h1>
+          <p className="text-xs text-[#D9A6D5]/70">
+            Management System
+          </p>
+        </div>
+      </div>
+
+      <p className="mb-4 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D9A6D5]/60">
+        Workspace
+      </p>
+
+      <nav className="flex-1 space-y-1">
+        {navigation.map((item) => {
+          const active = pathname === item.path;
+
+          return (
+            <Link
+              key={item.path}
+              href={item.path}
+              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
+                active
+                  ? "bg-[#6F356B] text-white shadow-lg shadow-[#6F356B]/30"
+                  : "text-[#D9A6D5]/75 hover:bg-[#352139] hover:text-[#F7EFF7]"
+              }`}
+            >
+              <NavIcon name={item.icon} />
+              <span>{item.name}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="space-y-4 border-t border-[#6F356B]/20 pt-5">
+        <div className="flex items-center gap-3 rounded-xl border border-[#6F356B]/20 bg-[#352139] p-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6F356B] font-bold text-white">
+            A
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#F7EFF7]">
+              Administrator
+            </p>
+            <p className="text-xs text-[#D9A6D5]/65">
+              Restaurant Owner
+            </p>
+          </div>
+        </div>
+
+        <button
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-xl border border-red-500/20 px-4 py-3 text-left text-sm font-medium text-red-300 transition hover:bg-red-500/10"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 17l5-5-5-5M15 12H3" />
+            <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+          </svg>
+          Logout
+        </button>
+      </div>
+    </aside>
+  );
+}
