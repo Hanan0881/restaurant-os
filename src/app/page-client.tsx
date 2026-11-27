@@ -232,7 +232,7 @@ export default function Dashboard() {
             <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">Restaurant OS</h1>
+            <h1 className="text-lg font-bold tracking-tight text-[#28291F]">Restaurant OS</h1>
             <p className="text-xs text-[#F3F0E4]/75">Management System</p>
           </div>
           <button
