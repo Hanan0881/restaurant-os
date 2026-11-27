@@ -11,7 +11,7 @@ type Period = "This Week" | "This Month" | "This Year";
 type OrderRow = { id: number; order_number: string; customer_name: string; customer_phone: string | null; customer_id: number | null; total_amount: number | string; payment_status: string; status: string; created_at: string };
 type OrderItemRow = { order_id: number; item_name: string; quantity: number; unit_price: number | string };
 type DashboardOrder = { id: string; name: string; date: string; items: number; amount: string; status: string };
-type PopularProduct = { name: string; sold: number; price: string; icon: string };
+type PopularProduct = { name: string; sold: number; price: string; icon: string; imageUrl: string | null };
 
 const money = (amount: number) => `Rs. ${amount.toLocaleString("en-PK", { maximumFractionDigits: 0 })}`;
 
@@ -176,9 +176,24 @@ export default function Dashboard() {
         if (points[index]) points[index].amount += Number(order.total_amount || 0);
       });
       const popularProducts = Array.from(popular.entries())
-        .map(([name, item]) => ({ name, sold: item.quantity, price: money(item.quantity ? item.value / item.quantity : 0), icon: name.toLowerCase().includes("pizza") ? "🍕" : name.toLowerCase().includes("chicken") ? "🍗" : "🍽️" }))
+        .map(([name, item]) => ({ name, sold: item.quantity, price: money(item.quantity ? item.value / item.quantity : 0), icon: name.toLowerCase().includes("pizza") ? "🍕" : name.toLowerCase().includes("chicken") ? "🍗" : "🍽️", imageUrl: null as string | null }))
         .sort((a, b) => b.sold - a.sold)
         .slice(0, 4);
+      if (popularProducts.length) {
+        const { data: menuData } = await supabase.from("menu_items").select("name, image_url");
+        if (!active) return;
+        const menuRows = (menuData || []) as { name: string; image_url: string | null }[];
+        for (const product of popularProducts) {
+          const productName = product.name.trim().toLowerCase();
+          const match = menuRows
+            .filter((menuItem) => {
+              const menuName = menuItem.name.trim().toLowerCase();
+              return productName === menuName || productName.startsWith(`${menuName} (`);
+            })
+            .sort((a, b) => b.name.length - a.name.length)[0];
+          product.imageUrl = match?.image_url || null;
+        }
+      }
       const statusSummary = ["Completed", "Preparing", "Pending"].reduce<Record<string, number>>((result, status) => {
         result[status] = orderRows.filter((order) => order.status === status).length;
         return result;
@@ -229,7 +244,7 @@ export default function Dashboard() {
 
         <div className="mb-10 flex items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#929B58] to-[#414923] text-white shadow-lg shadow-[#414923]/25">
-            <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-6 w-6" />
+            <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-6 w-6 text-[#28291F]" />
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-[#28291F]">Restaurant OS</h1>
@@ -618,8 +633,10 @@ export default function Dashboard() {
                 key={product.name}
                 className="flex items-center gap-3 rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-4 transition hover:border-[#99A269]/50"
               >
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#596333]/30 text-2xl">
-                  {product.icon}
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#596333]/15 text-2xl">
+                  {product.imageUrl ? (
+                    <img src={product.imageUrl} alt={product.name} loading="lazy" className="h-full w-full object-cover" />
+                  ) : product.icon}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[#28291F]">{product.name}</p>
