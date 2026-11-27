@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
+import { priceAfterDiscount } from "@/lib/menu-pricing";
 
 type MenuItem = {
   id: number;
@@ -12,17 +13,21 @@ type MenuItem = {
   price_medium: number | null;
   price_large: number | null;
   price_xl: number | null;
+  discount_percentage: number;
   image_url: string | null;
   available: boolean;
 };
 
-function displayPrice(item: MenuItem) {
+function displayPrice(item: MenuItem, discounted = true) {
   const prices = [item.price, item.price_medium, item.price_large, item.price_xl]
     .filter((value): value is number => value != null && value > 0);
-  if (prices.length > 1) {
-    return `Rs. ${Math.min(...prices).toLocaleString()} – Rs. ${Math.max(...prices).toLocaleString()}`;
+  const shownPrices = discounted
+    ? prices.map((value) => priceAfterDiscount(value, item.discount_percentage))
+    : prices;
+  if (shownPrices.length > 1) {
+    return `Rs. ${Math.min(...shownPrices).toLocaleString()} – Rs. ${Math.max(...shownPrices).toLocaleString()}`;
   }
-  return `Rs. ${item.price.toLocaleString()}`;
+  return `Rs. ${(shownPrices[0] ?? item.price).toLocaleString()}`;
 }
 
 export default function MenuPage() {
@@ -44,6 +49,7 @@ export default function MenuPage() {
   const [priceMedium, setPriceMedium] = useState("");
   const [priceLarge, setPriceLarge] = useState("");
   const [priceXl, setPriceXl] = useState("");
+  const [discountPercentage, setDiscountPercentage] = useState("0");
   const [imageUrl, setImageUrl] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
@@ -55,7 +61,7 @@ export default function MenuPage() {
 
     const { data, error } = await supabase
       .from("menu_items")
-      .select("id, name, category, price, price_medium, price_large, price_xl, image_url, is_available")
+      .select("id, name, category, price, price_medium, price_large, price_xl, discount_percentage, image_url, is_available")
       .order("id", { ascending: true });
 
     if (error) {
@@ -73,6 +79,7 @@ export default function MenuPage() {
         price_medium: item.price_medium == null ? null : Number(item.price_medium),
         price_large: item.price_large == null ? null : Number(item.price_large),
         price_xl: item.price_xl == null ? null : Number(item.price_xl),
+        discount_percentage: Number(item.discount_percentage || 0),
         image_url: item.image_url || null,
         available: item.is_available,
       }))
@@ -115,6 +122,7 @@ export default function MenuPage() {
     setPriceMedium("");
     setPriceLarge("");
     setPriceXl("");
+    setDiscountPercentage("0");
     setImageUrl("");
     setImageFile(null);
     setImagePreview("");
@@ -130,6 +138,7 @@ export default function MenuPage() {
     setPriceMedium(String(item.price_medium ?? ""));
     setPriceLarge(String(item.price_large ?? ""));
     setPriceXl(String(item.price_xl ?? ""));
+    setDiscountPercentage(String(item.discount_percentage || 0));
     setImageUrl(item.image_url || "");
     setImageFile(null);
     setImagePreview(item.image_url || "");
@@ -141,6 +150,11 @@ export default function MenuPage() {
     e.preventDefault();
 
     if (!name.trim() || !price || Number(price) <= 0) return;
+
+    if (!Number.isFinite(Number(discountPercentage)) || Number(discountPercentage) < 0 || Number(discountPercentage) > 100) {
+      setError("Discount must be between 0% and 100%.");
+      return;
+    }
 
     const optionalSizePrices = [priceMedium, priceLarge, priceXl];
     if (hasSizes && optionalSizePrices.every((value) => !value.trim())) {
@@ -182,6 +196,7 @@ export default function MenuPage() {
       price_medium: hasSizes && priceMedium.trim() ? Number(priceMedium) : null,
       price_large: hasSizes && priceLarge.trim() ? Number(priceLarge) : null,
       price_xl: hasSizes && priceXl.trim() ? Number(priceXl) : null,
+      discount_percentage: Number(discountPercentage),
       image_url: savedImageUrl,
       category: newCategory,
     };
@@ -354,7 +369,11 @@ export default function MenuPage() {
                         {item.category}
                       </td>
                       <td className="p-4 font-semibold">
-                        {displayPrice(item)}
+                        {item.discount_percentage > 0 ? <>
+                          <span className="mr-2 block text-xs font-normal text-[#6A695A] line-through">{displayPrice(item, false)}</span>
+                          <span>{displayPrice(item)}</span>
+                          <span className="ml-2 rounded-full bg-red-100 px-2 py-1 text-[10px] font-bold text-red-800">{item.discount_percentage}% OFF</span>
+                        </> : displayPrice(item)}
                       </td>
 
                       <td className="p-4">
@@ -468,6 +487,13 @@ export default function MenuPage() {
                   </div>
                 </div>
               )}
+
+              <label className="mb-2 block text-sm text-[#6A695A]" htmlFor="menu-item-discount">Discount Percentage (%)</label>
+              <div className="relative mb-5">
+                <input id="menu-item-discount" type="number" min="0" max="100" step="0.01" value={discountPercentage} onChange={(event) => setDiscountPercentage(event.target.value)} placeholder="0" className="w-full rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 pr-10 outline-none" />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#6A695A]">%</span>
+                <p className="mt-1 text-xs text-[#6A695A]">Enter 0 for no discount. The percentage applies to every size.</p>
+              </div>
 
               <label className="mb-2 block text-sm text-[#6A695A]">Category</label>
 

@@ -8,6 +8,7 @@ import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
 import { withTimeout } from "@/lib/with-timeout";
+import { priceAfterDiscount } from "@/lib/menu-pricing";
 
 type OrderStatus = "Pending" | "Preparing" | "Ready" | "Completed" | "Cancelled";
 
@@ -18,6 +19,7 @@ type MenuItem = {
   price_medium: number | null;
   price_large: number | null;
   price_xl: number | null;
+  discount_percentage: number;
   category: string;
 };
 
@@ -48,14 +50,17 @@ function sizesFor(item: MenuItem | undefined) {
     { label: "Medium", price: Number(item.price_medium || 0) },
     { label: "Large", price: Number(item.price_large || 0) },
     { label: "XL", price: Number(item.price_xl || 0) },
-  ].filter((size) => size.price > 0);
+  ].filter((size) => size.price > 0).map((size) => ({
+    ...size,
+    price: priceAfterDiscount(size.price, item.discount_percentage),
+  }));
 }
 
 function menuItemOptionLabel(item: MenuItem) {
   const prices = sizesFor(item).map((size) => size.price);
   return prices.length > 1
     ? `${item.name} - Rs. ${Math.min(...prices).toLocaleString()} to Rs. ${Math.max(...prices).toLocaleString()}`
-    : `${item.name} - Rs. ${Number(item.price).toLocaleString()}`;
+    : `${item.name} - Rs. ${priceAfterDiscount(Number(item.price), item.discount_percentage).toLocaleString()}`;
 }
 
 type Order = {
@@ -300,7 +305,7 @@ export default function OrdersPage() {
 
     const { data: menuData, error: menuError } = await supabase
       .from("menu_items")
-      .select("id, name, price, price_medium, price_large, price_xl, category")
+      .select("id, name, price, price_medium, price_large, price_xl, discount_percentage, category")
       .eq("is_available", true)
       .order("name");
 
@@ -513,7 +518,7 @@ export default function OrdersPage() {
     const chosenSize = sizeOptions.length > 1 ? selectedMenuSize : null;
     const chosenPrice = chosenSize
       ? sizeOptions.find((option) => option.label === chosenSize)?.price ?? Number(selected.price)
-      : Number(selected.price);
+      : priceAfterDiscount(Number(selected.price), selected.discount_percentage);
 
     setError("");
 

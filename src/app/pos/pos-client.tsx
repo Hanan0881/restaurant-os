@@ -7,6 +7,7 @@ import { faWifi, faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping }
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
+import { priceAfterDiscount } from "@/lib/menu-pricing";
 
 const supabase = createClient();
 
@@ -18,6 +19,7 @@ type Product = {
   price_medium: number;
   price_large: number;
   price_xl: number;
+  discount_percentage: number;
   description: string;
   image_url: string | null;
 };
@@ -37,11 +39,14 @@ type CartItem = {
 
 function sizeOptionsFor(product: Product) {
   return [
-    { label: "Small", price: product.price },
-    { label: "Medium", price: product.price_medium },
-    { label: "Large", price: product.price_large },
-    { label: "XL", price: product.price_xl },
-  ].filter((size) => size.price > 0);
+    { label: "Small", originalPrice: product.price },
+    { label: "Medium", originalPrice: product.price_medium },
+    { label: "Large", originalPrice: product.price_large },
+    { label: "XL", originalPrice: product.price_xl },
+  ].filter((size) => size.originalPrice > 0).map((size) => ({
+    ...size,
+    price: priceAfterDiscount(size.originalPrice, product.discount_percentage),
+  }));
 }
 
 function hasSizePrices(product: Product) {
@@ -109,6 +114,7 @@ export default function POSPage() {
             price_medium: Number(item.price_medium ?? 0),
             price_large: Number(item.price_large ?? 0),
             price_xl: Number(item.price_xl ?? 0),
+            discount_percentage: Number(item.discount_percentage || 0),
             description: item.description || "",
             image_url: item.image_url || (item.name?.toLowerCase() === "pizza" ? "https://qaxsytzaooeygymzgidt.supabase.co/storage/v1/object/public/product-images/Pizza%20.png" : null),
           }))
@@ -162,7 +168,7 @@ export default function POSPage() {
   const addToCart = (
     product: Product,
     size: string | null = null,
-    unitPrice: number = product.price
+    unitPrice: number = priceAfterDiscount(product.price, product.discount_percentage)
   ) => {
     setError("");
     setConfirmation(null);
@@ -435,9 +441,14 @@ export default function POSPage() {
                     <div className="mb-2 flex min-h-9 items-start justify-between gap-1.5 sm:min-h-10 sm:gap-2">
                       <h3 className="text-sm font-semibold sm:text-base">{product.name}</h3>
                       <span className="max-w-[48%] shrink-0 whitespace-normal break-words text-right text-[10px] font-bold leading-tight text-[#6E6B58] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
-                        {hasSizePrices(product)
-                          ? `${money(Math.min(...sizeOptionsFor(product).map((size) => size.price)))} - ${money(Math.max(...sizeOptionsFor(product).map((size) => size.price)))}`
-                          : money(product.price)}
+                        {hasSizePrices(product) ? <>
+                          {product.discount_percentage > 0 && <span className="block text-[9px] font-normal line-through">{money(Math.min(...sizeOptionsFor(product).map((size) => size.originalPrice)))} - {money(Math.max(...sizeOptionsFor(product).map((size) => size.originalPrice)))}</span>}
+                          <span className="block">{money(Math.min(...sizeOptionsFor(product).map((size) => size.price)))} - {money(Math.max(...sizeOptionsFor(product).map((size) => size.price)))}</span>
+                        </> : <>
+                          {product.discount_percentage > 0 && <span className="mr-1 text-[9px] font-normal line-through">{money(product.price)}</span>}
+                          {money(priceAfterDiscount(product.price, product.discount_percentage))}
+                        </>}
+                        {product.discount_percentage > 0 && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-[9px] font-bold text-red-800">-{product.discount_percentage}%</span>}
                       </span>
                     </div>
 
@@ -726,7 +737,9 @@ export default function POSPage() {
                   className="flex w-full items-center justify-between rounded-xl border border-[#596333]/40 bg-[#F7F3E8] p-4 text-left transition hover:border-[#99A269] hover:bg-[#596333]/40"
                 >
                   <span className="font-semibold">{size.label}</span>
-                  <span className="font-bold text-[#6E6B58]">
+                  <span className="text-right font-bold text-[#6E6B58]">
+                    {selectedSizeProduct.discount_percentage > 0 && <span className="mr-2 rounded-full bg-red-100 px-2 py-1 text-[10px] text-red-800">-{selectedSizeProduct.discount_percentage}%</span>}
+                    {size.originalPrice !== size.price && <span className="mr-2 text-xs font-normal line-through">{money(size.originalPrice)}</span>}
                     {money(size.price)}
                   </span>
                 </button>
