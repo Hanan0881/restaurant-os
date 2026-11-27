@@ -55,6 +55,11 @@ main {
   animation: page-arrive .42s cubic-bezier(.2,.75,.25,1) both;
 }
 
+/* Keep fixed POS order controls anchored to the viewport while the menu scrolls. */
+main.pos-page {
+  animation: none;
+}
+
 main section,
 main article {
   transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
