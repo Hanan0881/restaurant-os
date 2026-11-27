@@ -1,5 +1,5 @@
 -- Staff POS orders are already reviewed by the person entering them.
--- Start waiter POS orders in Preparing so they appear on the kitchen display.
+-- Save waiter POS items while Pending, then transition them to Preparing.
 CREATE OR REPLACE FUNCTION public.enforce_staff_order_permissions()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -30,7 +30,7 @@ BEGIN
   IF TG_OP = 'INSERT' AND v_role = 'waiter' THEN
     IF NEW.created_by IS DISTINCT FROM auth.uid()
        OR NEW.order_type <> 'Dine In'
-       OR NEW.status <> 'Preparing'
+       OR NEW.status <> 'Pending'
        OR NEW.payment_status <> 'Unpaid'
        OR NEW.payment_method IS NOT NULL
        OR NEW.customer_id IS NOT NULL
@@ -41,12 +41,13 @@ BEGIN
   END IF;
 
   IF TG_OP = 'UPDATE' AND v_role = 'waiter' THEN
-    IF OLD.created_by IS NULL AND OLD.order_type = 'Dine In' AND OLD.status = 'Pending'
+    IF OLD.order_type = 'Dine In' AND OLD.status = 'Pending'
+       AND (OLD.created_by IS NULL OR OLD.created_by = auth.uid())
        AND NEW.status = 'Preparing'
        AND (to_jsonb(NEW) - ARRAY['status', 'updated_at']) IS NOT DISTINCT FROM (to_jsonb(OLD) - ARRAY['status', 'updated_at']) THEN
       RETURN NEW;
     END IF;
-    RAISE EXCEPTION 'Waiters can only send a new QR order to the kitchen.';
+    RAISE EXCEPTION 'Waiters can only send their own POS order or a new QR order to the kitchen.';
   END IF;
 
   IF TG_OP = 'UPDATE' AND v_role = 'cashier' THEN
@@ -153,7 +154,7 @@ BEGIN
   ) VALUES (
     'POS-WAITER', COALESCE(NULLIF(trim(p_customer_name), ''), 'Walk-in Customer'),
     NULLIF(trim(p_customer_phone), ''), NULL,
-    'Dine In', 'Preparing', NULL, 'Unpaid',
+    'Dine In', 'Pending', NULL, 'Unpaid',
     v_subtotal, 0, 0, v_subtotal, p_table_id, auth.uid()
   ) RETURNING inserted_order.id, inserted_order.order_number INTO v_new_order_id, v_new_order_number;
 
@@ -187,6 +188,10 @@ BEGIN
       v_new_order_id, v_menu_item_id, v_item_name, v_quantity, v_price, v_price * v_quantity
     );
   END LOOP;
+
+  UPDATE public.orders
+  SET status = 'Preparing', updated_at = now()
+  WHERE id = v_new_order_id;
 
   RETURN QUERY SELECT v_new_order_id, v_new_order_number, v_subtotal;
 END;

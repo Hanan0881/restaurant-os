@@ -339,7 +339,7 @@ export default function POSPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F3E8] text-[#28291F]">
-      <header className="sticky top-[60px] z-30 border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0">
+      <header className="sticky top-[60px] z-50 border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0">
         <div className="mx-auto max-w-[1600px]">
           <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
             <div className="flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-2.5 shadow-[0_0_22px_rgba(52,211,153,0.08)]">
@@ -473,7 +473,7 @@ export default function POSPage() {
         </section>
 
         {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
-        <aside className={`${cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:static md:inset-auto md:bottom-auto md:top-auto md:max-h-none md:overflow-visible md:rounded-2xl md:shadow-none`}>
+        <aside className={`${cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:static md:z-auto md:inset-auto md:bottom-auto md:top-auto md:max-h-none md:overflow-visible md:rounded-2xl md:shadow-none`}>
           <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full items-center justify-between border-b border-[#596333]/25 p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div>
