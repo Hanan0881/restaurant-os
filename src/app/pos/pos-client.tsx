@@ -345,7 +345,7 @@ export default function POSPage() {
 
   return (
     <main className="pos-page min-h-screen bg-[#F7F3E8] text-[#28291F]">
-      <header className="sticky top-[60px] z-50 border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0">
+      <header className="sticky top-[60px] z-30 border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 backdrop-blur sm:px-6 lg:top-0">
         <div className="mx-auto max-w-[1600px]">
           <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
             <div className="flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-2.5 shadow-[0_0_22px_rgba(52,211,153,0.08)]">
