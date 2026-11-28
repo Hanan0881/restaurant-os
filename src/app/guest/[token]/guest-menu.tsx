@@ -43,6 +43,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [locationPermissionBlocked, setLocationPermissionBlocked] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -309,10 +310,17 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
       if (!navigator.geolocation) throw new Error("This browser cannot verify your location. Please ask a waiter to place the order.");
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
-          resolve,
-          (geoError) => reject(new Error(geoError.code === geoError.PERMISSION_DENIED
-            ? "Allow location access to place a QR order. Your location is checked only when you place the order."
-            : "Could not get your location. Check that location services are on and try again.")),
+          (position) => {
+            setLocationPermissionBlocked(false);
+            resolve(position);
+          },
+          (geoError) => {
+            const denied = geoError.code === geoError.PERMISSION_DENIED;
+            setLocationPermissionBlocked(denied);
+            reject(new Error(denied
+              ? "Location access is blocked. Allow it in your browser’s site settings, then try again."
+              : "Could not get your location. Check that location services are on and try again."));
+          },
           { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
       });
@@ -445,7 +453,13 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
           </div>
         </header>
 
-        {error && (
+        {error && locationPermissionBlocked ? (
+          <div role="alert" className="my-3 rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-bold">Your browser has blocked location access</p>
+            <p className="mt-1">The browser will not show its permission popup again until you change this setting. In Chrome, tap the site controls icon beside the address bar → <strong>Site settings</strong> → <strong>Location</strong> → <strong>Allow</strong>, then return here.</p>
+            <button type="button" disabled={!cart.length || submitting} onClick={() => { setLocationPermissionBlocked(false); setError(""); void placeOrder(); }} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I allowed it · Try again</button>
+          </div>
+        ) : error && (
           <p role="alert" className="my-3 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">
             {error}
           </p>
