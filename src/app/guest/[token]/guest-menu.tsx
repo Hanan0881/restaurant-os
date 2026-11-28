@@ -305,34 +305,51 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     if (!cart.length || submitting) return;
     setSubmitting(true);
     setError("");
-    const response = await fetch("/api/guest/order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token,
-        items: cart.map((line) => ({
-          menu_item_id: line.item.id,
-          quantity: line.quantity,
-          size: line.size,
-        })),
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.error || "Could not send your order.");
-    } else {
-      setCart([]);
-      setCartExpanded(false);
-      setOrder({
-        ...data.order,
-        status: data.order.status || "Pending",
-        created_at: data.order.created_at || new Date().toISOString(),
+    try {
+      if (!navigator.geolocation) throw new Error("This browser cannot verify your location. Please ask a waiter to place the order.");
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          (geoError) => reject(new Error(geoError.code === geoError.PERMISSION_DENIED
+            ? "Allow location access to place a QR order. Your location is checked only when you place the order."
+            : "Could not get your location. Check that location services are on and try again.")),
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
       });
-      setMyOrderOpen(true);
-      setNotice(`Order ${data.order.order_number} sent to kitchen!`);
-      window.setTimeout(() => setNotice(""), 3000);
+      const response = await fetch("/api/guest/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          items: cart.map((line) => ({
+            menu_item_id: line.item.id,
+            quantity: line.quantity,
+            size: line.size,
+          })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Could not send your order.");
+      } else {
+        setCart([]);
+        setCartExpanded(false);
+        setOrder({
+          ...data.order,
+          status: data.order.status || "Pending",
+          created_at: data.order.created_at || new Date().toISOString(),
+        });
+        setMyOrderOpen(true);
+        setNotice(`Order ${data.order.order_number} sent for staff review.`);
+        window.setTimeout(() => setNotice(""), 3000);
+      }
+    } catch (orderError) {
+      setError(orderError instanceof Error ? orderError.message : "Could not send your order.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   async function requestHelp(kind: string) {
@@ -535,6 +552,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
                       Your order · {count} item{count === 1 ? "" : "s"}
                     </p>
                     <p className="text-xs text-[#6E6B58] sm:text-sm">{money(total)} · Tap to review</p>
+                    <p className="mt-1 text-[10px] text-[#6E6B58] sm:text-xs">Location is checked once when you place the order.</p>
                   </div>
                   <button
                     type="button"

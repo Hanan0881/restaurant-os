@@ -2,13 +2,21 @@ import { createClient } from "@supabase/supabase-js";
 
 export async function POST(request: Request) {
   try {
-    const { token, items } = await request.json();
+    const { token, items, latitude, longitude } = await request.json();
     if (typeof token !== "string" || !Array.isArray(items)) return Response.json({ error: "Check your table link and order." }, { status: 400 });
+    if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return Response.json({ error: "Allow location access and try placing your order again." }, { status: 400 });
+    }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) return Response.json({ error: "Ordering is not configured yet." }, { status: 503 });
     const supabase = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data, error } = await supabase.rpc("place_guest_qr_order", { p_qr_token: token, p_items: items });
+    const { data, error } = await supabase.rpc("place_guest_qr_order", {
+      p_qr_token: token,
+      p_items: items,
+      p_latitude: latitude,
+      p_longitude: longitude,
+    });
     if (error) return Response.json({ error: error.message }, { status: 400 });
     return Response.json({ order: data?.[0] }, { status: 201 });
   } catch (error) {
