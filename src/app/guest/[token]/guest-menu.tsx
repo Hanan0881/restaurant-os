@@ -32,6 +32,7 @@ type GuestOrder = {
   created_at: string;
   estimated_minutes?: number | null;
   ready_at?: string | null;
+  can_cancel?: boolean;
 };
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
@@ -47,6 +48,8 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locationRequired, setLocationRequired] = useState(false);
+  const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
 
   // Item Detail Modal States
   const [selected, setSelected] = useState<Item | null>(null);
@@ -64,6 +67,20 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [helpOpen, setHelpOpen] = useState(false);
   const [requesting, setRequesting] = useState("");
   const [cartExpanded, setCartExpanded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const key = `restaurant-guest-cart-retry:${token}`;
+      const savedCart = window.sessionStorage.getItem(key);
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart) as CartLine[];
+        if (Array.isArray(parsed)) setCart(parsed);
+        window.sessionStorage.removeItem(key);
+      }
+    } catch {
+      // Continue with an empty cart if session storage is unavailable.
+    }
+  }, [token]);
 
   const loadMenu = useCallback(async () => {
     setLoading(true);
@@ -356,6 +373,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
           ...data.order,
           status: data.order.status || "Pending",
           created_at: data.order.created_at || new Date().toISOString(),
+          can_cancel: true,
         });
         setMyOrderOpen(true);
         setNotice(`Order ${data.order.order_number} sent for staff review.`);
@@ -384,6 +402,41 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
       window.setTimeout(() => setNotice(""), 3000);
     }
     setRequesting("");
+  }
+
+  async function cancelGuestOrder() {
+    if (!order || order.status !== "Pending" || !order.can_cancel || cancellingOrder) return;
+    setCancellingOrder(true);
+    setError("");
+    try {
+      const response = await fetch("/api/guest/cancel-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, orderNumber: order.order_number }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "This order can no longer be cancelled.");
+      try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
+      setOrder(null);
+      setMyOrderOpen(false);
+      setSecondsLeft(null);
+      setCancelConfirm(false);
+      setNotice("Your order was cancelled before staff approval.");
+      window.setTimeout(() => setNotice(""), 3000);
+    } catch (cancelError) {
+      setError(cancelError instanceof Error ? cancelError.message : "Could not cancel this order.");
+    } finally {
+      setCancellingOrder(false);
+    }
+  }
+
+  function reloadAfterEnablingLocation() {
+    try {
+      if (cart.length) window.sessionStorage.setItem(`restaurant-guest-cart-retry:${token}`, JSON.stringify(cart));
+    } catch {
+      // Reload even if this browser does not allow session storage.
+    }
+    window.location.reload();
   }
 
   const formatTimer = (secs: number) => {
@@ -467,7 +520,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
             <p className="mt-2"><strong>iPhone:</strong> Settings → Privacy &amp; Security → Location Services → On. In Safari, set this website’s Location to Ask or Allow.</p>
             <p className="mt-1"><strong>Android:</strong> Phone Settings → Location → On. In Chrome, Site settings → Location → Allow.</p>
             <p className="mt-2 text-xs">A website can’t turn device location on for you. After changing the setting, return here and retry.</p>
-            <button type="button" disabled={!cart.length || submitting} onClick={() => { setLocationPermissionBlocked(false); setError(""); void placeOrder(); }} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I enabled location · Try again</button>
+            <button type="button" disabled={submitting} onClick={reloadAfterEnablingLocation} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I enabled location · Reload menu</button>
           </div>
         ) : error && (
           <p role="alert" className="my-3 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">
@@ -748,7 +801,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
         order &&
         createPortal(
           <div
-            onClick={() => setMyOrderOpen(false)}
+            onClick={() => { setMyOrderOpen(false); setCancelConfirm(false); }}
             className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4"
           >
             <section
@@ -774,7 +827,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
                   </h2>
                 </div>
                 <button
-                  onClick={() => setMyOrderOpen(false)}
+                  onClick={() => { setMyOrderOpen(false); setCancelConfirm(false); }}
                   aria-label="Close"
                   className="rounded-full bg-[#F7F3E8] px-3 py-1 font-bold text-[#28291F]"
                 >
@@ -844,6 +897,19 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
               >
                 Continue Browsing Menu
               </button>
+              {order.status === "Pending" && order.can_cancel && (
+                cancelConfirm ? (
+                  <div className="mt-4 rounded-2xl border border-red-700/20 bg-red-50 p-3 text-center">
+                    <p className="text-sm font-bold text-red-900">Cancel this order before staff approves it?</p>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" onClick={() => setCancelConfirm(false)} disabled={cancellingOrder} className="flex-1 rounded-xl border border-[#596333]/25 bg-white px-3 py-2 text-sm font-bold text-[#414923]">Keep order</button>
+                      <button type="button" onClick={() => void cancelGuestOrder()} disabled={cancellingOrder} className="flex-1 rounded-xl bg-red-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{cancellingOrder ? "Cancelling…" : "Confirm cancel"}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setCancelConfirm(true)} className="mt-3 w-full rounded-2xl border border-red-700/25 bg-red-50 py-2.5 text-sm font-bold text-red-800">Cancel order</button>
+                )
+              )}
             </section>
           </div>,
           document.body
