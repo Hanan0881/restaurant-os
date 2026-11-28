@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
@@ -57,6 +57,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [readyOrderStorageKey, setReadyOrderStorageKey] = useState<string | null>(null);
   const orderStorageKey = `restaurant-guest-active-order:${token}`;
+  const autoOpenedOrderRef = useRef<string | null>(null);
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [requesting, setRequesting] = useState("");
@@ -87,49 +88,68 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     let active = true;
     const restoreOrder = async () => {
       let restored: GuestOrder | null = null;
+      let savedOrder: GuestOrder | null = null;
       try {
         const saved = window.localStorage.getItem(orderStorageKey);
         if (saved) {
           const parsed = JSON.parse(saved) as GuestOrder;
           if (parsed?.order_number && parsed?.status && parsed?.created_at) {
-            restored = parsed;
-            try {
-              const response = await fetch(
-                `/api/guest/status?token=${encodeURIComponent(token)}&order=${encodeURIComponent(parsed.order_number)}`,
-                { cache: "no-store" }
-              );
-              if (response.ok) {
-                const latest = await response.json();
-                if (["Completed", "Cancelled", "Served"].includes(latest.status)) {
-                  restored = null;
-                  window.localStorage.removeItem(orderStorageKey);
-                } else {
-                  restored = { ...parsed, ...latest };
-                }
-              }
-            } catch {
-              // Keep the locally saved order visible if the status check is temporarily unavailable.
-            }
+            savedOrder = parsed;
           } else {
             window.localStorage.removeItem(orderStorageKey);
           }
         }
       } catch {
         // Ignore malformed or unavailable browser storage.
-      } finally {
-        if (active) {
-          if (restored) {
-            setOrder(restored);
-            setMyOrderOpen(true);
+      }
+
+      try {
+        const response = await fetch(`/api/guest/active-order?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+        if (response.ok) {
+          const data = await response.json();
+          restored = data.order || null;
+          if (!restored) {
+            try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
           }
-          setReadyOrderStorageKey(orderStorageKey);
+        } else if (savedOrder) {
+          restored = await fetchSavedOrderStatus(savedOrder, token);
         }
+      } catch {
+        if (savedOrder) restored = await fetchSavedOrderStatus(savedOrder, token);
+      } finally {
+        if (!active) return;
+        if (restored) setOrder(restored);
+        setReadyOrderStorageKey(orderStorageKey);
       }
     };
 
     void restoreOrder();
     return () => { active = false; };
   }, [orderStorageKey, token]);
+
+  async function fetchSavedOrderStatus(savedOrder: GuestOrder, qrToken: string) {
+    try {
+      const response = await fetch(
+        `/api/guest/status?token=${encodeURIComponent(qrToken)}&order=${encodeURIComponent(savedOrder.order_number)}`,
+        { cache: "no-store" }
+      );
+      if (!response.ok) return savedOrder;
+      const latest = await response.json();
+      if (["Completed", "Cancelled", "Served"].includes(latest.status)) {
+        try { window.localStorage.removeItem(`restaurant-guest-active-order:${qrToken}`); } catch { /* Ignore unavailable browser storage. */ }
+        return null;
+      }
+      return { ...savedOrder, ...latest };
+    } catch {
+      return savedOrder;
+    }
+  }
+
+  useEffect(() => {
+    if (!order || autoOpenedOrderRef.current === order.order_number) return;
+    autoOpenedOrderRef.current = order.order_number;
+    setMyOrderOpen(true);
+  }, [order?.order_number]);
 
   useEffect(() => {
     if (readyOrderStorageKey !== orderStorageKey) return;
@@ -144,6 +164,28 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     }
   }, [order, orderStorageKey, readyOrderStorageKey]);
 
+  // A QR scan can discover orders placed by POS staff or another guest at this table.
+  useEffect(() => {
+    if (preview) return;
+    let active = true;
+    const refreshTableOrder = async () => {
+      try {
+        const response = await fetch(`/api/guest/active-order?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!active || !data.order) return;
+        setOrder((current) => current?.order_number === data.order.order_number
+          ? { ...current, ...data.order }
+          : data.order);
+      } catch {
+        // Retry on the next polling interval.
+      }
+    };
+    void refreshTableOrder();
+    const timer = window.setInterval(() => void refreshTableOrder(), 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [preview, token]);
+
   // Poll order status & kitchen-assigned prep time every 8 seconds
   useEffect(() => {
     if (!order) return;
@@ -155,7 +197,10 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
         );
         const data = await response.json();
         if (response.ok) {
-          if (["Completed", "Cancelled", "Served"].includes(data.status)) {
+          if (data.status === "Completed") {
+            try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
+            setOrder((prev) => (prev ? { ...prev, ...data } : prev));
+          } else if (["Cancelled", "Served"].includes(data.status)) {
             try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
             setOrder(null);
             setMyOrderOpen(false);
@@ -348,6 +393,9 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
                 >
                   <span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />
                   <span>My Order</span>
+                  <span className="rounded-lg bg-black/20 px-1.5 py-0.5 text-[10px] font-bold">
+                    {order.status === "Pending" ? "In review" : order.status}
+                  </span>
                   {secondsLeft !== null && secondsLeft > 0 && (
                     <span className="rounded-lg bg-black/25 px-1.5 py-0.5 font-mono text-[11px]">
                       {formatTimer(secondsLeft)}
@@ -675,7 +723,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
                   </p>
                   <h2 id="my-order-title" className="mt-1 text-2xl font-black text-[#28291F]">
                     {order.status === "Pending"
-                      ? "Sent to Kitchen"
+                      ? "Waiting for Review"
                       : order.status === "Preparing"
                       ? "Being Prepared"
                       : order.status === "Ready"
@@ -694,7 +742,13 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
 
               {/* Live Kitchen Timer Display */}
               <div className="my-5 rounded-2xl border border-[#596333]/30 bg-gradient-to-br from-[#EEE6D4] to-[#F7F3E8] p-5 text-center">
-                {order.status === "Ready" || order.status === "Served" ? (
+                {order.status === "Completed" ? (
+                  <>
+                    <p className="text-xs font-bold uppercase tracking-widest text-[#6C7541]">Status</p>
+                    <p className="mt-1 text-2xl font-black text-[#28291F]">Order completed</p>
+                    <p className="mt-1 text-xs text-[#6E6B58]">Thank you. Your order is complete.</p>
+                  </>
+                ) : order.status === "Ready" || order.status === "Served" ? (
                   <>
                     <p className="text-xs font-bold uppercase tracking-widest text-[#6C7541]">Status</p>
                     <p className="mt-1 text-2xl font-black text-[#28291F]">Your order is ready!</p>
@@ -719,7 +773,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
                   <>
                     <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">Waiting for Kitchen</p>
                     <p className="mt-1 text-lg font-extrabold text-[#28291F]">
-                      Kitchen is reviewing your order…
+                      Your order is waiting for restaurant staff review…
                     </p>
                     <p className="mt-1 text-xs text-[#6E6B58]">
                       Prep timer will appear here as soon as kitchen confirms.
