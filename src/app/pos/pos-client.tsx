@@ -416,14 +416,14 @@ export default function POSPage() {
               Loading menu from database...
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1" style={{ gridAutoRows: "1fr" }}>
               {filteredProducts.map((product) => (
                 <button
                   key={product.id}
                   onClick={() => hasSizePrices(product)
                     ? setSelectedSizeProduct(product)
                     : addToCart(product)}
-                  className="group overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
+                  className="group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                 >
                   <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
                     {product.image_url ? (
@@ -437,7 +437,7 @@ export default function POSPage() {
                     )}
                   </div>
 
-                  <div className="flex min-h-[138px] flex-col p-3 sm:min-h-[150px] sm:p-4 lg:min-h-[160px]">
+                  <div className="flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 lg:min-h-[160px]">
                     <div className="mb-2 flex min-h-9 items-start justify-between gap-1.5 sm:min-h-10 sm:gap-2">
                       <h3 className="text-sm font-semibold sm:text-base">{product.name}</h3>
                       <span className="max-w-[48%] shrink-0 whitespace-normal break-words text-right text-[10px] font-bold leading-tight text-[#6E6B58] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
