@@ -318,7 +318,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
             const denied = geoError.code === geoError.PERMISSION_DENIED;
             setLocationPermissionBlocked(denied);
             reject(new Error(denied
-              ? "Location access is blocked. Allow it in your browser’s site settings, then try again."
+              ? "Safari cannot access your location. iPhone Location Services may be off, or Safari may be blocking this website."
               : "Could not get your location. Check that location services are on and try again."));
           },
           { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -455,9 +455,10 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
 
         {error && locationPermissionBlocked ? (
           <div role="alert" className="my-3 rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-bold">Your browser has blocked location access</p>
-            <p className="mt-1">The browser will not show its permission popup again until you change this setting. In Chrome, tap the site controls icon beside the address bar → <strong>Site settings</strong> → <strong>Location</strong> → <strong>Allow</strong>, then return here.</p>
-            <button type="button" disabled={!cart.length || submitting} onClick={() => { setLocationPermissionBlocked(false); setError(""); void placeOrder(); }} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I allowed it · Try again</button>
+            <p className="font-bold">Safari can’t access this iPhone’s location</p>
+            <p className="mt-1">A website cannot turn iPhone Location Services on for you. Open <strong>iPhone Settings → Privacy &amp; Security → Location Services</strong> and turn it on. Then open <strong>Settings → Apps → Safari → Location</strong> and choose <strong>Ask</strong> or <strong>Allow</strong>. Return to this menu and try again.</p>
+            <p className="mt-2 text-xs">If Location Services is already on, in Safari tap the page menu beside the address bar → <strong>Website Settings → Location</strong>, and choose <strong>Ask</strong> or <strong>Allow</strong>.</p>
+            <button type="button" disabled={!cart.length || submitting} onClick={() => { setLocationPermissionBlocked(false); setError(""); void placeOrder(); }} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I enabled location · Try again</button>
           </div>
         ) : error && (
           <p role="alert" className="my-3 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">
