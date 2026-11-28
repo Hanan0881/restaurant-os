@@ -428,7 +428,7 @@ export default function POSPage() {
             </div>
           </div>
 
-          <div className="pos-category-scroll mb-0 flex flex-nowrap gap-2 overflow-x-auto pb-0 sm:mb-0 lg:flex-wrap lg:overflow-visible">
+          <div className="pos-category-scroll mb-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:mb-5 lg:flex-wrap lg:overflow-visible">
             {categories.map((item) => (
               <button
                 key={item}
@@ -449,7 +449,7 @@ export default function POSPage() {
               Loading menu from database...
             </div>
           ) : (
-            <div ref={productGridRef} className="grid grid-cols-2 gap-x-3 gap-y-0 sm:gap-x-4 sm:gap-y-0 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
+            <div ref={productGridRef} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
               {filteredProducts.map((product) => (
                 <button
                   key={product.id}
@@ -465,7 +465,7 @@ export default function POSPage() {
                       <img
                         src={product.image_url}
                         alt={product.name}
-                        className="absolute inset-0 block h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                        className="absolute inset-0 block h-full w-full scale-110 object-cover object-center transition duration-300 group-hover:scale-[1.16]"
                       />
                     ) : (
                       <FontAwesomeIcon icon={faBurger} aria-hidden="true" className="h-12 w-12 text-[#6E6B58]" />
