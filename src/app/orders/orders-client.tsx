@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faBellSlash } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
@@ -1282,7 +1283,7 @@ export default function OrdersPage() {
           )}
         </div>
       </div>
-      {pendingDelete && (
+      {pendingDelete && createPortal(
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
@@ -1321,10 +1322,11 @@ export default function OrdersPage() {
               </button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
       {pendingCancel && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && cancellingOrderId === null) setPendingCancel(null); }}>
+        createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && cancellingOrderId === null) setPendingCancel(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="cancel-order-title" className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40">
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-800"><span aria-hidden="true" className="text-xl">!</span></div>
             <h2 id="cancel-order-title" className="text-lg font-bold text-white">Cancel this order?</h2>
@@ -1334,7 +1336,7 @@ export default function OrdersPage() {
               <button type="button" disabled={cancellingOrderId !== null} onClick={() => void updateStatus(pendingCancel.id, "Cancelled", true)} className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-[#F7F3E8] transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60">{cancellingOrderId === pendingCancel.id ? "Cancelling…" : "Cancel order"}</button>
             </div>
           </section>
-        </div>
+        </div>, document.body)
       )}
     </main>
   );
