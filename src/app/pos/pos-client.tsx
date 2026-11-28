@@ -58,6 +58,13 @@ const money = (amount: number) => `Rs ${amount.toLocaleString("en-PK", {
   maximumFractionDigits: 2,
 })}`;
 
+function compactPriceRange(prices: number[]) {
+  const format = (amount: number) => amount.toLocaleString("en-PK", { maximumFractionDigits: 2 });
+  const lowest = Math.min(...prices);
+  const highest = Math.max(...prices);
+  return lowest === highest ? `Rs ${format(lowest)}` : `Rs ${format(lowest)}–${format(highest)}`;
+}
+
 
 export default function POSPage() {
   const appRole = useAppRole();
@@ -479,15 +486,18 @@ export default function POSPage() {
 
                   <div className="flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 lg:min-h-[160px]">
                     <div className="mb-2 flex min-h-9 items-start justify-between gap-1.5 sm:min-h-10 sm:gap-2">
-                      <h3 className="text-sm font-semibold sm:text-base">{product.name}</h3>
-                      <span className="max-w-[48%] shrink-0 whitespace-normal break-words text-right text-[10px] font-bold leading-tight text-[#6E6B58] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
-                        {hasSizePrices(product) ? <>
-                          {product.discount_percentage > 0 && <span className="block text-[9px] font-normal line-through">{money(Math.min(...sizeOptionsFor(product).map((size) => size.originalPrice)))} - {money(Math.max(...sizeOptionsFor(product).map((size) => size.originalPrice)))}</span>}
-                          <span className="block">{money(Math.min(...sizeOptionsFor(product).map((size) => size.price)))} - {money(Math.max(...sizeOptionsFor(product).map((size) => size.price)))}</span>
-                        </> : <>
-                          {product.discount_percentage > 0 && <span className="mr-1 text-[9px] font-normal line-through">{money(product.price)}</span>}
-                          {money(priceAfterDiscount(product.price, product.discount_percentage))}
-                        </>}
+                      <h3 className="min-w-0 flex-1 pr-1 text-sm font-semibold leading-snug sm:text-base">{product.name}</h3>
+                      <span className="flex max-w-[55%] shrink-0 flex-col items-end whitespace-nowrap text-right leading-tight text-[#6E6B58]">
+                        {hasSizePrices(product) ? (() => {
+                          const options = sizeOptionsFor(product);
+                          return product.discount_percentage > 0 ? <>
+                            <span className="text-[8px] font-normal line-through">{compactPriceRange(options.map((size) => size.originalPrice))}</span>
+                            <span className="text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange(options.map((size) => size.price))}</span>
+                          </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange(options.map((size) => size.price))}</span>;
+                        })() : product.discount_percentage > 0 ? <>
+                          <span className="text-[8px] font-normal line-through">{compactPriceRange([product.price])}</span>
+                          <span className="text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange([priceAfterDiscount(product.price, product.discount_percentage)])}</span>
+                        </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange([product.price])}</span>}
                       </span>
                     </div>
 
