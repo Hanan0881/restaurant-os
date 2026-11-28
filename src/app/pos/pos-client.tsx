@@ -501,7 +501,7 @@ export default function POSPage() {
                       </span>
                     </div>
 
-                    <p className="mb-4 line-clamp-2 min-h-8 text-xs text-[#6E6B58]/55">
+                    <p className="mb-4 h-8 shrink-0 overflow-hidden line-clamp-2 text-xs text-[#6E6B58]/55">
                       {product.description?.trim() || (hasSizePrices(product)
                         ? `${product.name} · Choose your preferred size`
                         : product.name)}
@@ -787,7 +787,6 @@ export default function POSPage() {
                 >
                   <span className="font-semibold">{size.label}</span>
                   <span className="text-right font-bold text-[#6E6B58]">
-                    {selectedSizeProduct.discount_percentage > 0 && <span className="mr-2 rounded-full bg-red-100 px-2 py-1 text-[10px] text-red-800">-{selectedSizeProduct.discount_percentage}%</span>}
                     {size.originalPrice !== size.price && <span className="mr-2 text-xs font-normal line-through">{money(size.originalPrice)}</span>}
                     {money(size.price)}
                   </span>
