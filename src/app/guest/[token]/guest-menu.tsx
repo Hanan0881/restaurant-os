@@ -55,6 +55,8 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [order, setOrder] = useState<GuestOrder | null>(null);
   const [myOrderOpen, setMyOrderOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [readyOrderStorageKey, setReadyOrderStorageKey] = useState<string | null>(null);
+  const orderStorageKey = `restaurant-guest-active-order:${token}`;
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [requesting, setRequesting] = useState("");
@@ -80,6 +82,68 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     void loadMenu();
   }, [loadMenu]);
 
+  // Keep the guest's active order through refreshes on this device and table QR.
+  useEffect(() => {
+    let active = true;
+    const restoreOrder = async () => {
+      let restored: GuestOrder | null = null;
+      try {
+        const saved = window.localStorage.getItem(orderStorageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved) as GuestOrder;
+          if (parsed?.order_number && parsed?.status && parsed?.created_at) {
+            restored = parsed;
+            try {
+              const response = await fetch(
+                `/api/guest/status?token=${encodeURIComponent(token)}&order=${encodeURIComponent(parsed.order_number)}`,
+                { cache: "no-store" }
+              );
+              if (response.ok) {
+                const latest = await response.json();
+                if (["Completed", "Cancelled", "Served"].includes(latest.status)) {
+                  restored = null;
+                  window.localStorage.removeItem(orderStorageKey);
+                } else {
+                  restored = { ...parsed, ...latest };
+                }
+              }
+            } catch {
+              // Keep the locally saved order visible if the status check is temporarily unavailable.
+            }
+          } else {
+            window.localStorage.removeItem(orderStorageKey);
+          }
+        }
+      } catch {
+        // Ignore malformed or unavailable browser storage.
+      } finally {
+        if (active) {
+          if (restored) {
+            setOrder(restored);
+            setMyOrderOpen(true);
+          }
+          setReadyOrderStorageKey(orderStorageKey);
+        }
+      }
+    };
+
+    void restoreOrder();
+    return () => { active = false; };
+  }, [orderStorageKey, token]);
+
+  useEffect(() => {
+    if (readyOrderStorageKey !== orderStorageKey) return;
+    try {
+      if (!order || ["Completed", "Cancelled", "Served"].includes(order.status)) {
+        window.localStorage.removeItem(orderStorageKey);
+      } else {
+        window.localStorage.setItem(orderStorageKey, JSON.stringify(order));
+      }
+    } catch {
+      // The live order continues to work in memory if browser storage is unavailable.
+    }
+  }, [order, orderStorageKey, readyOrderStorageKey]);
+
   // Poll order status & kitchen-assigned prep time every 8 seconds
   useEffect(() => {
     if (!order) return;
@@ -91,7 +155,14 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
         );
         const data = await response.json();
         if (response.ok) {
-          setOrder((prev) => ({ ...prev, ...data }));
+          if (["Completed", "Cancelled", "Served"].includes(data.status)) {
+            try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
+            setOrder(null);
+            setMyOrderOpen(false);
+            setSecondsLeft(null);
+          } else {
+            setOrder((prev) => (prev ? { ...prev, ...data } : prev));
+          }
         }
       } catch {
         // Silent retry on next interval
@@ -102,7 +173,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
       void refresh();
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [order?.order_number, token]);
+  }, [order?.order_number, orderStorageKey, token]);
 
   // Sync remaining seconds whenever kitchen updates ready_at or estimated_minutes
   useEffect(() => {
