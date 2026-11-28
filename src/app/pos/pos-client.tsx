@@ -428,7 +428,7 @@ export default function POSPage() {
             </div>
           </div>
 
-          <div className="pos-category-scroll mb-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:mb-5 lg:flex-wrap lg:overflow-visible">
+          <div className="pos-category-scroll mb-0 flex flex-nowrap gap-2 overflow-x-auto pb-0 sm:mb-0 lg:flex-wrap lg:overflow-visible">
             {categories.map((item) => (
               <button
                 key={item}
@@ -449,7 +449,7 @@ export default function POSPage() {
               Loading menu from database...
             </div>
           ) : (
-            <div ref={productGridRef} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
+            <div ref={productGridRef} className="grid grid-cols-2 gap-x-3 gap-y-0 sm:gap-x-4 sm:gap-y-0 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
               {filteredProducts.map((product) => (
                 <button
                   key={product.id}
@@ -460,7 +460,7 @@ export default function POSPage() {
                   className="group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
-                  <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
+                  <div className="relative -mx-px -mt-px h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
                     {product.image_url ? (
                       <img
                         src={product.image_url}
