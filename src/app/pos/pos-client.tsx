@@ -416,7 +416,7 @@ export default function POSPage() {
               Loading menu from database...
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1" style={{ gridAutoRows: "1fr" }}>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
               {filteredProducts.map((product) => (
                 <button
                   key={product.id}
@@ -435,6 +435,11 @@ export default function POSPage() {
                     ) : (
                       <FontAwesomeIcon icon={faBurger} aria-hidden="true" className="h-12 w-12 text-[#6E6B58]" />
                     )}
+                    {product.discount_percentage > 0 && (
+                      <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-full bg-[#A8392D] px-2.5 py-1 text-[10px] font-extrabold text-white shadow-md sm:text-xs">
+                        {product.discount_percentage}% OFF
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 lg:min-h-[160px]">
@@ -448,7 +453,6 @@ export default function POSPage() {
                           {product.discount_percentage > 0 && <span className="mr-1 text-[9px] font-normal line-through">{money(product.price)}</span>}
                           {money(priceAfterDiscount(product.price, product.discount_percentage))}
                         </>}
-                        {product.discount_percentage > 0 && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-[9px] font-bold text-red-800">-{product.discount_percentage}%</span>}
                       </span>
                     </div>
 
