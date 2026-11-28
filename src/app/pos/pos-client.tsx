@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWifi, faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping } from "@fortawesome/free-solid-svg-icons";
@@ -62,6 +62,7 @@ const money = (amount: number) => `Rs ${amount.toLocaleString("en-PK", {
 export default function POSPage() {
   const appRole = useAppRole();
   const isWaiter = appRole === "waiter";
+  const productGridRef = useRef<HTMLDivElement>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedSizeProduct, setSelectedSizeProduct] = useState<Product | null>(null);
@@ -164,6 +165,38 @@ export default function POSPage() {
 
     return matchesCategory && matchesSearch;
   });
+
+  useEffect(() => {
+    const grid = productGridRef.current;
+    if (loading || !grid) return;
+
+    const updateSharedCardHeight = () => {
+      const cards = Array.from(grid.querySelectorAll<HTMLElement>("[data-pos-menu-card]"));
+      if (cards.length === 0) {
+        grid.style.removeProperty("--pos-menu-card-height");
+        return;
+      }
+
+      // Measure natural row heights first, then let every row use the tallest one.
+      grid.style.removeProperty("--pos-menu-card-height");
+      const tallestCard = Math.ceil(Math.max(...cards.map((card) => card.getBoundingClientRect().height)));
+      grid.style.setProperty("--pos-menu-card-height", `${tallestCard}px`);
+    };
+
+    let frame = 0;
+    const scheduleUpdate = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(updateSharedCardHeight);
+    };
+    window.addEventListener("resize", scheduleUpdate);
+    updateSharedCardHeight();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", scheduleUpdate);
+      grid.style.removeProperty("--pos-menu-card-height");
+    };
+  }, [category, loading, products, search]);
 
   const addToCart = (
     product: Product,
@@ -416,14 +449,16 @@ export default function POSPage() {
               Loading menu from database...
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
+            <div ref={productGridRef} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
               {filteredProducts.map((product) => (
                 <button
                   key={product.id}
+                  data-pos-menu-card
                   onClick={() => hasSizePrices(product)
                     ? setSelectedSizeProduct(product)
                     : addToCart(product)}
                   className="group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
+                  style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
                   <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
                     {product.image_url ? (
