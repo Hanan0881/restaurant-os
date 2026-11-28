@@ -491,12 +491,12 @@ export default function POSPage() {
                         {hasSizePrices(product) ? (() => {
                           const options = sizeOptionsFor(product);
                           return product.discount_percentage > 0 ? <>
-                            <span className="text-[8px] font-normal line-through">{compactPriceRange(options.map((size) => size.originalPrice))}</span>
-                            <span className="text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange(options.map((size) => size.price))}</span>
+                            <span className="text-[9px] font-normal line-through sm:text-[11px]">{compactPriceRange(options.map((size) => size.originalPrice))}</span>
+                            <span className="mt-0.5 text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange(options.map((size) => size.price))}</span>
                           </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange(options.map((size) => size.price))}</span>;
                         })() : product.discount_percentage > 0 ? <>
-                          <span className="text-[8px] font-normal line-through">{compactPriceRange([product.price])}</span>
-                          <span className="text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange([priceAfterDiscount(product.price, product.discount_percentage)])}</span>
+                          <span className="text-[9px] font-normal line-through sm:text-[11px]">{compactPriceRange([product.price])}</span>
+                          <span className="mt-0.5 text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange([priceAfterDiscount(product.price, product.discount_percentage)])}</span>
                         </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange([product.price])}</span>}
                       </span>
                     </div>
