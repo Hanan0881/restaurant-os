@@ -17,8 +17,11 @@ export async function GET(request: Request) {
       supabase.from("restaurant_settings").select("latitude, longitude").eq("id", 1).maybeSingle(),
     ]);
     if (error) return Response.json({ error: error.message }, { status: 404 });
-    if (settingsError) return Response.json({ error: "Could not check the restaurant order settings." }, { status: 503 });
-    return Response.json({ ...data, location_required: settings?.latitude != null && settings?.longitude != null }, { headers: { "Cache-Control": "no-store" } });
+    // Keep the public menu available even if the settings read is temporarily
+    // unavailable. In that case, require coordinates; the order RPC remains
+    // the authoritative geofence check before any order can be created.
+    const locationRequired = settingsError || (settings?.latitude != null && settings?.longitude != null);
+    return Response.json({ ...data, location_required: Boolean(locationRequired) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }
