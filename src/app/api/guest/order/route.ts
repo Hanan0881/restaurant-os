@@ -4,7 +4,9 @@ export async function POST(request: Request) {
   try {
     const { token, items, latitude, longitude } = await request.json();
     if (typeof token !== "string" || !Array.isArray(items)) return Response.json({ error: "Check your table link and order." }, { status: 400 });
-    if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    const hasLatitude = typeof latitude === "number" && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+    const hasLongitude = typeof longitude === "number" && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
+    if ((latitude !== null && !hasLatitude) || (longitude !== null && !hasLongitude) || hasLatitude !== hasLongitude) {
       return Response.json({ error: "Allow location access and try placing your order again." }, { status: 400 });
     }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

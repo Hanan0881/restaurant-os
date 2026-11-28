@@ -88,10 +88,12 @@ export default function SettingsClient() {
     event.preventDefault();
     setLocationError("");
     setLocationMessage("");
-    const latitude = Number(restaurantLatitude);
-    const longitude = Number(restaurantLongitude);
+    const hasLatitude = restaurantLatitude.trim() !== "";
+    const hasLongitude = restaurantLongitude.trim() !== "";
+    const latitude = hasLatitude ? Number(restaurantLatitude) : null;
+    const longitude = hasLongitude ? Number(restaurantLongitude) : null;
     const radius = Number(orderRadius);
-    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    if (hasLatitude !== hasLongitude || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))) {
       setLocationError("Enter a valid latitude and longitude, or use the current-location button at the restaurant.");
       return;
     }
@@ -106,7 +108,9 @@ export default function SettingsClient() {
       .eq("id", 1);
     setLocationSaving(false);
     if (saveError) setLocationError(saveError.message);
-    else setLocationMessage("Restaurant location saved. Guest QR orders must now be placed within this radius.");
+    else setLocationMessage(latitude === null
+      ? "Location restriction removed. Guest QR orders can now be placed without GPS."
+      : "Restaurant location saved. Guest QR orders must now be placed within this radius.");
   }
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -183,18 +187,18 @@ export default function SettingsClient() {
               </button>
             </div>
             <label className="text-sm font-medium text-[#514F42]">Latitude
-              <input required type="number" min="-90" max="90" step="any" value={restaurantLatitude} onChange={(event) => setRestaurantLatitude(event.target.value)} placeholder="e.g. 24.8607" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+              <input type="number" min="-90" max="90" step="any" value={restaurantLatitude} onChange={(event) => setRestaurantLatitude(event.target.value)} placeholder="e.g. 24.8607 · leave both blank to remove" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>
             <label className="text-sm font-medium text-[#514F42]">Longitude
-              <input required type="number" min="-180" max="180" step="any" value={restaurantLongitude} onChange={(event) => setRestaurantLongitude(event.target.value)} placeholder="e.g. 67.0011" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+              <input type="number" min="-180" max="180" step="any" value={restaurantLongitude} onChange={(event) => setRestaurantLongitude(event.target.value)} placeholder="e.g. 67.0011 · leave both blank to remove" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>
             <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Allowed distance from the restaurant (metres)
               <input required type="number" min="20" max="1000" step="1" value={orderRadius} onChange={(event) => setOrderRadius(event.target.value)} className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15 sm:max-w-xs" />
               <span className="mt-1 block text-xs font-normal text-[#6A695A]">Start with 100 m; GPS can be less precise indoors. Choose 20–1,000 m.</span>
             </label>
             <div className="sm:col-span-2">
-              <button disabled={locationSaving || !restaurantLatitude || !restaurantLongitude} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">
-                {locationSaving ? "Saving location…" : "Save restaurant location"}
+              <button disabled={locationSaving} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">
+                {locationSaving ? "Saving location…" : restaurantLatitude.trim() === "" && restaurantLongitude.trim() === "" ? "Save & allow orders without GPS" : "Save restaurant location"}
               </button>
             </div>
           </form>}

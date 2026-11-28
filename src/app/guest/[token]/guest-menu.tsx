@@ -46,6 +46,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [locationPermissionBlocked, setLocationPermissionBlocked] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [locationRequired, setLocationRequired] = useState(false);
 
   // Item Detail Modal States
   const [selected, setSelected] = useState<Item | null>(null);
@@ -73,6 +74,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
       if (!response.ok) throw new Error(data.error || "Could not open this table menu.");
       setTableName(data.table.name);
       setItems(data.items || []);
+      setLocationRequired(Boolean(data.location_required));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the menu.");
     } finally {
@@ -307,30 +309,36 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     setSubmitting(true);
     setError("");
     try {
-      if (!navigator.geolocation) throw new Error("This browser cannot verify your location. Please ask a waiter to place the order.");
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            setLocationPermissionBlocked(false);
-            resolve(position);
-          },
-          (geoError) => {
-            const denied = geoError.code === geoError.PERMISSION_DENIED;
-            setLocationPermissionBlocked(denied);
-            reject(new Error(denied
-              ? "Safari cannot access your location. iPhone Location Services may be off, or Safari may be blocking this website."
-              : "Could not get your location. Check that location services are on and try again."));
-          },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-        );
-      });
+      let latitude: number | null = null;
+      let longitude: number | null = null;
+      if (locationRequired) {
+        if (!navigator.geolocation) throw new Error("This browser cannot verify your location. Please ask a waiter to place the order.");
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(
+            (location) => {
+              setLocationPermissionBlocked(false);
+              resolve(location);
+            },
+            (geoError) => {
+              const denied = geoError.code === geoError.PERMISSION_DENIED;
+              setLocationPermissionBlocked(denied);
+              reject(new Error(denied
+                ? "Your device or browser is not sharing your location."
+                : "Could not get your location. Check that location services are on and try again."));
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          );
+        });
+        latitude = position.coords.latitude;
+        longitude = position.coords.longitude;
+      }
       const response = await fetch("/api/guest/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           token,
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
+          latitude,
+          longitude,
           items: cart.map((line) => ({
             menu_item_id: line.item.id,
             quantity: line.quantity,
@@ -453,11 +461,12 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
           </div>
         </header>
 
-        {error && locationPermissionBlocked ? (
+        {error && locationPermissionBlocked && locationRequired ? (
           <div role="alert" className="my-3 rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-bold">Safari can’t access this iPhone’s location</p>
-            <p className="mt-1">A website cannot turn iPhone Location Services on for you. Open <strong>iPhone Settings → Privacy &amp; Security → Location Services</strong> and turn it on. Then open <strong>Settings → Apps → Safari → Location</strong> and choose <strong>Ask</strong> or <strong>Allow</strong>. Return to this menu and try again.</p>
-            <p className="mt-2 text-xs">If Location Services is already on, in Safari tap the page menu beside the address bar → <strong>Website Settings → Location</strong>, and choose <strong>Ask</strong> or <strong>Allow</strong>.</p>
+            <p className="font-bold">Turn on location to place this QR order</p>
+            <p className="mt-2"><strong>iPhone:</strong> Settings → Privacy &amp; Security → Location Services → On. In Safari, set this website’s Location to Ask or Allow.</p>
+            <p className="mt-1"><strong>Android:</strong> Phone Settings → Location → On. In Chrome, Site settings → Location → Allow.</p>
+            <p className="mt-2 text-xs">A website can’t turn device location on for you. After changing the setting, return here and retry.</p>
             <button type="button" disabled={!cart.length || submitting} onClick={() => { setLocationPermissionBlocked(false); setError(""); void placeOrder(); }} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I enabled location · Try again</button>
           </div>
         ) : error && (
@@ -567,7 +576,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
                       Your order · {count} item{count === 1 ? "" : "s"}
                     </p>
                     <p className="text-xs text-[#6E6B58] sm:text-sm">{money(total)} · Tap to review</p>
-                    <p className="mt-1 text-[10px] text-[#6E6B58] sm:text-xs">Location is checked once when you place the order.</p>
+                    {locationRequired && <p className="mt-1 text-[10px] text-[#6E6B58] sm:text-xs">Location is checked once when you place the order.</p>}
                   </div>
                   <button
                     type="button"

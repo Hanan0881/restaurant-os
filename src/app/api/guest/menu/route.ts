@@ -11,9 +11,14 @@ export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
   if (!token || !/^[0-9a-f-]{36}$/i.test(token)) return Response.json({ error: "Invalid table link." }, { status: 400 });
   try {
-    const { data, error } = await serviceClient().rpc("guest_menu_for_qr", { p_qr_token: token });
+    const supabase = serviceClient();
+    const [{ data, error }, { data: settings, error: settingsError }] = await Promise.all([
+      supabase.rpc("guest_menu_for_qr", { p_qr_token: token }),
+      supabase.from("restaurant_settings").select("latitude, longitude").eq("id", 1).maybeSingle(),
+    ]);
     if (error) return Response.json({ error: error.message }, { status: 404 });
-    return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+    if (settingsError) return Response.json({ error: "Could not check the restaurant order settings." }, { status: 503 });
+    return Response.json({ ...data, location_required: settings?.latitude != null && settings?.longitude != null }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }
