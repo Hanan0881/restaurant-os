@@ -29,6 +29,14 @@ type RestaurantTable = {
   table_number: string;
 };
 
+type GuestHelpRequest = {
+  id: number;
+  restaurant_table_id: number;
+  request_type: string;
+  status: "Open" | "Assigned" | "Done";
+  created_at: string;
+};
+
 type CartItem = {
   menu_item_id: number;
   item_name: string;
@@ -62,6 +70,10 @@ function menuItemOptionLabel(item: MenuItem) {
   return prices.length > 1
     ? `${item.name} - Rs. ${Math.min(...prices).toLocaleString()} to Rs. ${Math.max(...prices).toLocaleString()}`
     : `${item.name} - Rs. ${priceAfterDiscount(Number(item.price), item.discount_percentage).toLocaleString()}`;
+}
+
+function guestRequestLabel(kind: string) {
+  return ({ waiter: "Call waiter", water: "Water", napkins: "Napkins", bill: "Bill" } as Record<string, string>)[kind] || kind;
 }
 
 type Order = {
@@ -98,8 +110,14 @@ export default function OrdersPage() {
   const isKitchen = appRole === "kitchen";
   const isWaiter = appRole === "waiter";
   const isCashier = appRole === "cashier";
+  const canSeeGuestRequests = isAdmin || isKitchen || isWaiter;
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [guestHelpRequests, setGuestHelpRequests] = useState<GuestHelpRequest[]>([]);
+  const [guestRequestTables, setGuestRequestTables] = useState<Record<number, string>>({});
+  const [guestRequestsOpen, setGuestRequestsOpen] = useState(false);
+  const [guestRequestSoundEnabled, setGuestRequestSoundEnabled] = useState(false);
+  const [resolvingGuestRequestId, setResolvingGuestRequestId] = useState<number | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [lowStockItems, setLowStockItems] = useState<{ id: number; name: string; quantity: number; minimum: number; unit: string }[]>([]);
   const [availableTables, setAvailableTables] = useState<RestaurantTable[]>([]);
@@ -122,6 +140,8 @@ export default function OrdersPage() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const soundEnabledRef = useRef(false);
+  const guestRequestSoundEnabledRef = useRef(false);
+  const knownGuestRequestIdsRef = useRef<Set<number> | null>(null);
   const orderStatusRevisionRef = useRef(0);
   const loadingDataRef = useRef(false);
   const loadAgainRef = useRef(false);
@@ -145,6 +165,12 @@ export default function OrdersPage() {
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
     };
+  }, []);
+
+  useEffect(() => {
+    const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
+    guestRequestSoundEnabledRef.current = enabled;
+    setGuestRequestSoundEnabled(enabled);
   }, []);
 
   const [customerName, setCustomerName] = useState("");
@@ -204,6 +230,82 @@ export default function OrdersPage() {
       playBellSound(context);
     }
   }
+
+  async function toggleGuestRequestSound() {
+    if (guestRequestSoundEnabledRef.current) {
+      guestRequestSoundEnabledRef.current = false;
+      setGuestRequestSoundEnabled(false);
+      window.localStorage.setItem("restaurant-tables-request-sound", "off");
+      return;
+    }
+
+    const AudioContextClass = window.AudioContext;
+    const context = audioContextRef.current ?? new AudioContextClass();
+    audioContextRef.current = context;
+    await context.resume();
+    guestRequestSoundEnabledRef.current = true;
+    setGuestRequestSoundEnabled(true);
+    window.localStorage.setItem("restaurant-tables-request-sound", "on");
+    playBellSound(context);
+  }
+
+  async function resolveGuestRequest(request: GuestHelpRequest, status: "Assigned" | "Done") {
+    setResolvingGuestRequestId(request.id);
+    const { error: updateError } = await supabase
+      .from("guest_requests")
+      .update({ status, handled_at: status === "Done" ? new Date().toISOString() : null })
+      .eq("id", request.id);
+
+    if (updateError) {
+      setError(updateError.message);
+    } else if (status === "Done") {
+      setGuestHelpRequests((current) => current.filter((item) => item.id !== request.id));
+    } else {
+      setGuestHelpRequests((current) => current.map((item) => item.id === request.id ? { ...item, status } : item));
+    }
+    setResolvingGuestRequestId(null);
+  }
+
+  useEffect(() => {
+    if (!canSeeGuestRequests) return;
+    let active = true;
+    let refreshing = false;
+
+    const refreshGuestRequests = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const [requestResult, tableResult] = await Promise.all([
+          supabase.from("guest_requests").select("id, restaurant_table_id, request_type, status, created_at").neq("status", "Done").order("created_at", { ascending: false }),
+          supabase.from("restaurant_tables").select("id, table_number"),
+        ]);
+        if (!active) return;
+        if (requestResult.error || tableResult.error) {
+          setError(requestResult.error?.message || tableResult.error?.message || "Could not load guest help requests.");
+          return;
+        }
+
+        const nextRequests = (requestResult.data || []) as GuestHelpRequest[];
+        const knownIds = knownGuestRequestIdsRef.current;
+        if (knownIds) {
+          const newRequests = nextRequests.filter((request) => !knownIds.has(request.id));
+          const context = audioContextRef.current;
+          if (newRequests.length > 0 && guestRequestSoundEnabledRef.current && context) playBellSound(context);
+        }
+        knownGuestRequestIdsRef.current = new Set(nextRequests.map((request) => request.id));
+        setGuestHelpRequests(nextRequests);
+        setGuestRequestTables(Object.fromEntries((tableResult.data || []).map((table) => [table.id, table.table_number])));
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load guest help requests.");
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    void refreshGuestRequests();
+    const timer = window.setInterval(() => void refreshGuestRequests(), 6000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [canSeeGuestRequests]);
 
   async function loadData(showSpinner = true) {
     if (loadingDataRef.current) {
@@ -817,6 +919,18 @@ export default function OrdersPage() {
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
       <div className="mx-auto max-w-7xl">
         <PageHeading title={isKitchen ? "Kitchen Orders" : isWaiter ? "My Orders" : isCashier ? "Cashier · Payments" : "Orders Management"} subtitle={isKitchen ? "Prepare orders and keep an eye on ingredients running low." : isWaiter ? "Follow the progress of the orders you sent to the kitchen." : isCashier ? "View orders and update payment status to Paid or Unpaid." : "Manage and track your restaurant orders."} action={<>
+          {canSeeGuestRequests && <button
+            type="button"
+            onClick={() => setGuestRequestsOpen((open) => !open)}
+            aria-expanded={guestRequestsOpen}
+            aria-label={`Guest help requests${guestHelpRequests.length ? `, ${guestHelpRequests.length} open` : ""}`}
+            title="View guest help requests"
+            className={`relative flex h-12 items-center gap-2 rounded-xl border px-3 transition hover:-translate-y-0.5 ${guestRequestsOpen || guestHelpRequests.length > 0 ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-800" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A]"}`}
+          >
+            <FontAwesomeIcon icon={faBell} aria-hidden="true" className={`h-5 w-5 ${guestHelpRequests.length > 0 ? "bell-ring" : ""}`} />
+            <span className="hidden text-xs font-semibold sm:inline">Help</span>
+            {guestHelpRequests.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">{guestHelpRequests.length}</span>}
+          </button>}
           <button
             type="button"
             onClick={() => void toggleNotificationSound()}
@@ -840,6 +954,51 @@ export default function OrdersPage() {
             + Add New Order
           </button>}
         </>} />
+
+        {canSeeGuestRequests && guestRequestsOpen && (
+          <section className="mb-5 rounded-2xl border border-[#596333]/25 bg-[#EEE8D8] p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.18em] text-[#6E6B58]">Live guest support</p>
+                <h2 className="mt-1 text-lg font-black">Help requests · {guestHelpRequests.length}</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void toggleGuestRequestSound()}
+                  aria-pressed={guestRequestSoundEnabled}
+                  aria-label={guestRequestSoundEnabled ? "Turn guest request sound off" : "Turn guest request sound on"}
+                  title={guestRequestSoundEnabled ? "Guest request sound on · click to turn off" : "Guest request sound off · click to turn on"}
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition ${guestRequestSoundEnabled ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-800" : "border-[#748044]/25 bg-[#F7F3E8] text-[#6E6B58]"}`}
+                >
+                  <FontAwesomeIcon icon={guestRequestSoundEnabled ? faBell : faBellSlash} aria-hidden="true" className={`h-4 w-4 ${guestRequestSoundEnabled ? "bell-ring" : ""}`} />
+                </button>
+                <span className="rounded-full bg-[#748044]/20 px-3 py-1.5 text-sm font-black">{guestHelpRequests.length} open</span>
+              </div>
+            </div>
+            {guestHelpRequests.length === 0 ? (
+              <div className="rounded-xl bg-[#F7F3E8] p-6 text-center text-sm text-[#6E6B58]">No open guest requests.</div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {guestHelpRequests.map((request) => (
+                  <article key={request.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#6E6B58]">{guestRequestTables[request.restaurant_table_id] || `Table ${request.restaurant_table_id}`}</p>
+                        <p className="mt-1 font-extrabold">{guestRequestLabel(request.request_type)}</p>
+                        <p className="mt-1 text-xs text-[#6E6B58]">{new Date(request.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {request.status}</p>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        {request.status === "Open" && <button type="button" disabled={resolvingGuestRequestId === request.id} onClick={() => void resolveGuestRequest(request, "Assigned")} className="rounded-lg bg-amber-300/20 px-2.5 py-1.5 text-xs font-bold text-amber-900 disabled:opacity-50">Take</button>}
+                        <button type="button" disabled={resolvingGuestRequestId === request.id} onClick={() => void resolveGuestRequest(request, "Done")} className="rounded-lg bg-emerald-300/25 px-2.5 py-1.5 text-xs font-bold text-emerald-900 disabled:opacity-50">Done</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {error && (
           <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
