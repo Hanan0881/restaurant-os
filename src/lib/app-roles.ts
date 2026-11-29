@@ -18,7 +18,7 @@ const rolePaths: Record<AppRole, string[]> = {
   admin: ["/", "/orders", "/pos", "/menu", "/recipes", "/inventory", "/tables", "/kitchen", "/customers", "/analytics", "/staff", "/activity", "/settings", "/change-password"],
   kitchen: ["/orders", "/kitchen", "/recipes", "/inventory", "/settings", "/change-password"],
   waiter: ["/pos", "/orders", "/tables", "/settings", "/change-password"],
-  cashier: ["/orders", "/settings", "/change-password"],
+  cashier: ["/orders", "/pos", "/settings", "/change-password"],
 };
 
 export function canAccessPath(role: AppRole, pathname: string) {

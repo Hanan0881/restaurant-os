@@ -69,6 +69,7 @@ function compactPriceRange(prices: number[]) {
 export default function POSPage() {
   const appRole = useAppRole();
   const isWaiter = appRole === "waiter";
+  const isCashier = appRole === "cashier";
   const productGridRef = useRef<HTMLDivElement>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -301,7 +302,7 @@ export default function POSPage() {
     const orderNumber = `POS-${Date.now()}`;
     let customerId: number | null = null;
 
-    if (customerPhone.trim()) {
+    if (customerPhone.trim() && !isCashier) {
       const { data: customer, error: customerError } = await supabase
         .from("customers")
         .upsert(
@@ -562,12 +563,12 @@ export default function POSPage() {
               placeholder="Walk-in Customer"
               className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
             />
-            <input
+            {!isCashier && <input
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="Phone number (optional)"
               className="mt-3 w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
-            />
+            />}
 
             {isWaiter ? (
               <div className="mb-4 mt-5 rounded-lg border border-[#596333]/25 bg-[#F7F3E8]/70 px-3 py-3">
