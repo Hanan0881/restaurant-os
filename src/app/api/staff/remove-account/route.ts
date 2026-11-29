@@ -71,9 +71,28 @@ export async function POST(request: Request) {
   const adminClient = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
+
+  // Revoke the app role first. If Auth deletion encounters a linked record or
+  // Storage ownership constraint, this still prevents further restaurant access.
+  const { error: removeRoleError } = await userClient.rpc("remove_staff_role", {
+    p_user_id: userId,
+  });
+  if (removeRoleError) {
+    return Response.json({ error: `Could not remove restaurant access: ${removeRoleError.message}` }, { status: 500 });
+  }
+
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId, false);
   if (deleteError) {
-    return Response.json({ error: `Could not delete this Supabase login: ${deleteError.message}` }, { status: 500 });
+    // A hard delete can be blocked by foreign-key references, including owned
+    // Storage objects. Soft deletion disables sign-in without deleting shared files.
+    const { error: softDeleteError } = await adminClient.auth.admin.deleteUser(userId, true);
+    if (softDeleteError) {
+      return Response.json(
+        { error: `Restaurant access was removed, but Supabase could not delete or disable this login. ${softDeleteError.message}` },
+        { status: 500 }
+      );
+    }
+    return Response.json({ success: true, softDeleted: true }, { status: 200 });
   }
 
   return Response.json({ success: true }, { status: 200 });

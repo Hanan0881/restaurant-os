@@ -185,13 +185,17 @@ export default function StaffAccessClient() {
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      setError(result.error || "Could not remove the staff login.");
+      const message = result.error || "Could not remove the staff login.";
+      await loadMembers();
+      setError(message);
       setSaving(false);
       setPendingRemove(null);
       return;
     }
 
-    setNotice(`The Supabase login and restaurant access for ${member.email} were deleted. Their open sessions will return to sign-in shortly.`);
+    setNotice(result.softDeleted
+      ? `Restaurant access for ${member.email} was removed. Supabase blocked permanent deletion, so the login was disabled instead and their open sessions will return to sign-in shortly. Existing restaurant files were preserved.`
+      : `The Supabase login and restaurant access for ${member.email} were deleted. Their open sessions will return to sign-in shortly.`);
     setPendingRemove(null);
     await loadMembers();
     setSaving(false);
@@ -287,7 +291,7 @@ export default function StaffAccessClient() {
           <section role="dialog" aria-modal="true" aria-labelledby="remove-access-title" className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40">
             <h2 id="remove-access-title" className="text-lg font-bold text-white">Delete this person’s staff login?</h2>
             <p className="mt-2 break-all text-sm text-[#6A695A]">{pendingRemove.email}</p>
-            <p className="mt-3 text-sm leading-6 text-[#6A695A]">This permanently deletes their Supabase sign-in account and restaurant access. They will be signed out of the app shortly and will need a new login to return.</p>
+            <p className="mt-3 text-sm leading-6 text-[#6A695A]">This removes restaurant access and attempts to permanently delete their Supabase sign-in. If Supabase blocks deletion because the account owns linked files, sign-in will be disabled instead so those files stay intact. They will be signed out of the app shortly.</p>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" disabled={saving} onClick={() => setPendingRemove(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#41412F] hover:bg-white/5 disabled:opacity-50">Cancel</button>
               <button type="button" disabled={saving} onClick={() => void removeRole(pendingRemove)} className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-60">{saving ? "Deleting login…" : "Delete login"}</button>
