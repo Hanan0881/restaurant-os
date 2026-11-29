@@ -103,7 +103,7 @@ export default function StaffAccessClient() {
           setCreateLogin(false);
           setPassword("");
           setConfirmPassword("");
-          setNotice(`This email already has a Supabase login. I switched to existing-login mode. The email and selected role are kept—click “Assign role to existing login” to restore restaurant access. Removing restaurant access does not delete the sign-in account.`);
+          setNotice(`This email already has a Supabase login. I switched to existing-login mode and kept the email and role. Click “Assign role to existing login” to restore access. To remove someone completely later, use “Delete login”—that removes both restaurant access and their Supabase sign-in account.`);
           setSaving(false);
           return;
         }
