@@ -81,7 +81,11 @@ export async function POST(request: Request) {
     const friendlyMessage = /already (been )?registered|already exists|duplicate/i.test(message)
       ? "A Supabase login already exists for this email. Turn off “Create a new login here” and assign a role to the existing login."
       : message;
-    return Response.json({ error: friendlyMessage }, { status: 400 });
+    const loginAlreadyExists = /already (been )?registered|already exists|duplicate/i.test(message);
+    return Response.json(
+      { error: friendlyMessage, ...(loginAlreadyExists ? { code: "LOGIN_ALREADY_EXISTS" } : {}) },
+      { status: 400 }
+    );
   }
 
   const { error: assignError } = await userClient.rpc("assign_staff_role", {

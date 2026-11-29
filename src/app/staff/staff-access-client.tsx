@@ -99,6 +99,14 @@ export default function StaffAccessClient() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (result.code === "LOGIN_ALREADY_EXISTS") {
+          setCreateLogin(false);
+          setPassword("");
+          setConfirmPassword("");
+          setNotice(`This email already has a Supabase login. I switched to existing-login mode. The email and selected role are kept—click “Assign role to existing login” to restore restaurant access. Removing restaurant access does not delete the sign-in account.`);
+          setSaving(false);
+          return;
+        }
         setError(result.error || "Could not create the login account.");
         setSaving(false);
         return;
@@ -183,7 +191,7 @@ export default function StaffAccessClient() {
         <form ref={formRef} onSubmit={saveRole} className="mb-8 rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] p-4 sm:p-5">
           <label className="mb-5 flex cursor-pointer items-start gap-3 text-sm text-[#E7D8C1]">
             <input type="checkbox" checked={createLogin} onChange={(event) => setCreateLogin(event.target.checked)} className="mt-1 accent-[#99A269]" />
-            <span><strong className="text-white">Create a new login here</strong><span className="mt-1 block text-xs text-[#6A695A]">Turn this on to set the account password. Leave it off to assign a role to an existing Supabase login.</span></span>
+            <span><strong className="text-white">Create a new login here</strong><span className="mt-1 block text-xs text-[#6A695A]">Turn this on to set a password for a new account. Leave it off to assign a role to an existing Supabase login. Removing restaurant access does not delete that login.</span></span>
           </label>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <label className="text-sm font-medium text-[#6E6B58]">
