@@ -159,18 +159,39 @@ export default function StaffAccessClient() {
     setError("");
     setNotice("");
     setSaving(true);
-    const { error: removeError } = await supabase.rpc("remove_staff_role", {
-      p_user_id: member.user_id,
-    });
-
-    if (removeError) {
-      setError(removeError.message);
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData.session) {
+      setError("Your administrator session expired. Sign in again, then retry.");
       setSaving(false);
       setPendingRemove(null);
       return;
     }
 
-    setNotice(`Restaurant access removed for ${member.email}. Their sign-in account remains in Supabase.`);
+    let response: Response;
+    try {
+      response = await fetch("/api/staff/remove-account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ userId: member.user_id }),
+      });
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+      setSaving(false);
+      return;
+    }
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      setError(result.error || "Could not remove the staff login.");
+      setSaving(false);
+      setPendingRemove(null);
+      return;
+    }
+
+    setNotice(`The Supabase login and restaurant access for ${member.email} were deleted. Their open sessions will return to sign-in shortly.`);
     setPendingRemove(null);
     await loadMembers();
     setSaving(false);
@@ -191,7 +212,7 @@ export default function StaffAccessClient() {
         <form ref={formRef} onSubmit={saveRole} className="mb-8 rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] p-4 sm:p-5">
           <label className="mb-5 flex cursor-pointer items-start gap-3 text-sm text-[#E7D8C1]">
             <input type="checkbox" checked={createLogin} onChange={(event) => setCreateLogin(event.target.checked)} className="mt-1 accent-[#99A269]" />
-            <span><strong className="text-white">Create a new login here</strong><span className="mt-1 block text-xs text-[#6A695A]">Turn this on to set a password for a new account. Leave it off to assign a role to an existing Supabase login. Removing restaurant access does not delete that login.</span></span>
+            <span><strong className="text-white">Create a new login here</strong><span className="mt-1 block text-xs text-[#6A695A]">Turn this on to set a password for a new account. Leave it off to assign a role to an existing Supabase login. Deleting a staff login removes the account from Supabase too.</span></span>
           </label>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <label className="text-sm font-medium text-[#6E6B58]">
@@ -250,7 +271,7 @@ export default function StaffAccessClient() {
                     {member.user_id !== currentUserId && (
                       <div className="flex flex-wrap items-center gap-2">
                         <button type="button" onClick={() => editRole(member)} className="rounded-lg border border-[#6E6B58]/20 px-3 py-2 text-xs font-semibold text-[#41412F] hover:bg-white/5">Change role</button>
-                        <button type="button" onClick={() => setPendingRemove(member)} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">Remove access</button>
+                        <button type="button" onClick={() => setPendingRemove(member)} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">Delete login</button>
                       </div>
                     )}
                   </div>
@@ -264,11 +285,12 @@ export default function StaffAccessClient() {
       {pendingRemove && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/65 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setPendingRemove(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="remove-access-title" className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40">
-            <h2 id="remove-access-title" className="text-lg font-bold text-white">Remove this person’s restaurant access?</h2>
+            <h2 id="remove-access-title" className="text-lg font-bold text-white">Delete this person’s staff login?</h2>
             <p className="mt-2 break-all text-sm text-[#6A695A]">{pendingRemove.email}</p>
+            <p className="mt-3 text-sm leading-6 text-[#6A695A]">This permanently deletes their Supabase sign-in account and restaurant access. They will be signed out of the app shortly and will need a new login to return.</p>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" disabled={saving} onClick={() => setPendingRemove(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#41412F] hover:bg-white/5 disabled:opacity-50">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => void removeRole(pendingRemove)} className="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-400 disabled:opacity-60">{saving ? "Removing…" : "Remove access"}</button>
+              <button type="button" disabled={saving} onClick={() => void removeRole(pendingRemove)} className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-60">{saving ? "Deleting login…" : "Delete login"}</button>
             </div>
           </section>
         </div>

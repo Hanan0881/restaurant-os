@@ -31,8 +31,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let checkingSession = false;
 
     async function checkSession() {
+      if (checkingSession) return;
+      checkingSession = true;
       try {
       if (pathname.startsWith("/guest/")) {
         setAuthReady(true);
@@ -48,6 +51,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       if (error || !data.user) {
         setProfile(null);
         setAccessError("");
+        await supabase.auth.signOut({ scope: "local" });
+        if (!active) return;
         setAuthReady(true);
         if (pathname !== "/login") router.replace("/login");
         return;
@@ -78,8 +83,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       }
       if (!staff || !["admin", "kitchen", "waiter", "cashier"].includes(staff.role)) {
         setProfile(null);
-        setAccessError("This login does not have a restaurant role yet. Ask the administrator to assign one.");
+        setAccessError("");
+        await supabase.auth.signOut({ scope: "local" });
+        if (!active) return;
         setAuthReady(true);
+        router.replace("/login");
         return;
       }
 
@@ -103,6 +111,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           ? checkError.message
           : "Could not verify sign-in and staff access. Check the internet connection and try again.");
         setAuthReady(true);
+      } finally {
+        checkingSession = false;
       }
     }
 
@@ -117,8 +127,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       }
     });
 
+    const recheckAccess = () => {
+      if (document.visibilityState === "visible") void checkSession();
+    };
+    const accessCheckInterval = pathname !== "/login" && !pathname.startsWith("/guest/")
+      ? window.setInterval(recheckAccess, 15000)
+      : null;
+    window.addEventListener("focus", recheckAccess);
+    document.addEventListener("visibilitychange", recheckAccess);
+
     return () => {
       active = false;
+      if (accessCheckInterval) window.clearInterval(accessCheckInterval);
+      window.removeEventListener("focus", recheckAccess);
+      document.removeEventListener("visibilitychange", recheckAccess);
       authListener.subscription.unsubscribe();
     };
   }, [pathname, router, supabase]);
