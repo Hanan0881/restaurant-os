@@ -541,7 +541,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       <div className="mx-auto max-w-5xl">
         {/* Sticky Header */}
         <header className="sticky top-0 z-20 -mx-2.5 border-b border-[#596333]/30 bg-[#F7F3E8]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
+          <div className="mx-auto flex max-w-5xl flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               {preview && (
                 <Link
@@ -558,19 +558,19 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               <p className="text-xs text-[#6E6B58] sm:text-sm">Table {tableName || "…"} · Dine in</p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
               {order && (
                 <button
                   onClick={() => setMyOrderOpen(true)}
-                  className="flex items-center gap-1.5 rounded-2xl bg-[#748044] px-3 py-2.5 text-xs font-extrabold text-white shadow-md sm:px-4 sm:py-3 sm:text-sm"
+                  className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#748044] px-2.5 py-2.5 text-xs font-extrabold text-white shadow-md sm:flex-none sm:px-4 sm:py-3 sm:text-sm"
                 >
                   <span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />
-                  <span>My Order</span>
-                  <span className="rounded-lg bg-black/20 px-1.5 py-0.5 text-[10px] font-bold">
+                  <span className="whitespace-nowrap">My Order</span>
+                  <span className="shrink-0 whitespace-nowrap rounded-lg bg-black/20 px-1.5 py-0.5 text-[10px] font-bold">
                     {order.status === "Pending" ? "In review" : order.status}
                   </span>
                   {secondsLeft !== null && secondsLeft > 0 && (
-                    <span className="rounded-lg bg-black/25 px-1.5 py-0.5 font-mono text-[11px]">
+                    <span className="shrink-0 whitespace-nowrap rounded-lg bg-black/25 px-1.5 py-0.5 font-mono text-[11px]">
                       {formatTimer(secondsLeft)}
                     </span>
                   )}
@@ -578,7 +578,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               )}
               <button
                 onClick={() => setHelpOpen(true)}
-                className="rounded-2xl border border-[#748044]/60 bg-[#FCFAF2] px-3 py-2.5 text-xs font-bold sm:px-4 sm:py-3 sm:text-sm"
+                className="shrink-0 whitespace-nowrap rounded-2xl border border-[#748044]/60 bg-[#FCFAF2] px-3 py-2.5 text-xs font-bold sm:px-4 sm:py-3 sm:text-sm"
               >
                 Need help?
               </button>

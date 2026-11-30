@@ -196,7 +196,10 @@ body::-webkit-scrollbar,
 
 @media (max-width: 639px) {
   main :where(h1, h2, h3) {
-    overflow-wrap: anywhere;
+    /* Let normal word wrapping happen; `anywhere` can turn tight flex text into
+       a character-by-character column when a neighboring badge expands. */
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   main .overflow-x-auto {

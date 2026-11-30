@@ -264,18 +264,18 @@ export default function KitchenDisplay() {
       const timeLeft = remaining(order.ready_at);
       const selectedMinutes = prepMinutes[order.id] || order.estimated_minutes || 15;
       return <article key={order.id} className={`rounded-3xl border p-5 shadow-lg ${order.status === "Ready" ? "border-emerald-300/40 bg-emerald-400/[.07]" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
-        <header className="flex items-start justify-between gap-2">
-          <div><p className="text-xs uppercase tracking-[.18em] text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h2 className="mt-1 text-xl font-black">{order.order_number}</h2></div>
-          <div className="text-right"><span className="rounded-full bg-[#596333]/35 px-3 py-1 text-xs font-bold">{order.status}</span>
+        <header className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0 flex-1"><p className="truncate text-xs uppercase tracking-[.18em] text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h2 className="mt-1 truncate text-xl font-black" title={order.order_number}>{order.order_number}</h2></div>
+          <div className="shrink-0 text-right"><span className="whitespace-nowrap rounded-full bg-[#596333]/35 px-3 py-1 text-xs font-bold">{order.status}</span>
             {order.status === "Ready" ? <p className="mt-2 text-sm font-bold text-emerald-800">Ready</p> : timeLeft !== null ? <p className="mt-2 font-mono text-lg font-black text-emerald-800">{timeLeft}</p> : <p className="mt-2 text-xs font-semibold text-[#6E6B58]">Timer not started</p>}
           </div>
         </header>
         <ul className="my-5 space-y-2 border-y border-white/10 py-4">{lines.map((line, i) => <li key={`${line.order_id}-${i}`} className="flex items-center gap-3"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#F7F3E8]">{images[line.menu_item_id || 0] ? <img src={images[line.menu_item_id || 0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xl">🍽️</div>}</div><div className="min-w-0 flex-1"><p className="font-bold">{line.quantity}× {line.item_name}</p><p className="mt-0.5 text-xs text-[#6E6B58]">{categories[line.menu_item_id || 0] || "Kitchen"}</p></div></li>)}</ul>
         {order.status === "Preparing" && <div className="mb-4 rounded-2xl border border-[#748044]/20 bg-[#F7F3E8] p-3">
           <label htmlFor={`prep-time-${order.id}`} className="mb-2 block text-xs font-bold text-[#6E6B58]">Estimated prep time for guest</label>
-          <div className="flex gap-2"><select id={`prep-time-${order.id}`} value={selectedMinutes} onChange={(event) => setPrepMinutes((current) => ({ ...current, [order.id]: Number(event.target.value) }))} className="min-w-0 flex-1 rounded-xl border border-[#748044]/30 bg-[#FCFAF2] px-3 py-2 text-sm font-bold text-[#28291F]">
+          <div className="flex flex-col gap-2 min-[380px]:flex-row"><select id={`prep-time-${order.id}`} value={selectedMinutes} onChange={(event) => setPrepMinutes((current) => ({ ...current, [order.id]: Number(event.target.value) }))} className="min-w-0 flex-1 rounded-xl border border-[#748044]/30 bg-[#FCFAF2] px-3 py-2 text-sm font-bold text-[#28291F]">
             {[5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
-          </select><button type="button" disabled={timerBusy === order.id} onClick={() => void startPrepTimer(order)} className="rounded-xl bg-[#596333] px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{timerBusy === order.id ? "Saving…" : order.ready_at ? "Update timer" : "Start timer"}</button></div>
+          </select><button type="button" disabled={timerBusy === order.id} onClick={() => void startPrepTimer(order)} className="whitespace-nowrap rounded-xl bg-[#596333] px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{timerBusy === order.id ? "Saving…" : order.ready_at ? "Update timer" : "Start timer"}</button></div>
           {order.estimated_minutes && <p className="mt-2 text-[11px] text-[#6E6B58]">Guest sees an estimate of {order.estimated_minutes} minutes.</p>}
         </div>}
         <div className="mb-4 h-2 overflow-hidden rounded-full bg-black/20"><div className={`h-full rounded-full transition-all ${order.status === "Preparing" ? order.ready_at ? "w-2/3 bg-sky-300" : "w-1/4 bg-amber-300" : "w-full bg-emerald-300"}`} /></div>
