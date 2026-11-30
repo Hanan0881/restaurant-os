@@ -37,13 +37,14 @@ type GuestOrder = {
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
-export default function GuestMenu({ token, preview = false }: { token: string; preview?: boolean }) {
+export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
   const [tableName, setTableName] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [visitEnded, setVisitEnded] = useState(false);
   const [locationPermissionBlocked, setLocationPermissionBlocked] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -61,16 +62,39 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   const [myOrderOpen, setMyOrderOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [readyOrderStorageKey, setReadyOrderStorageKey] = useState<string | null>(null);
-  const orderStorageKey = `restaurant-guest-active-order:${token}`;
+  const orderStorageKey = `restaurant-guest-active-order:${token}:${sessionToken}`;
   const autoOpenedOrderRef = useRef<string | null>(null);
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [requesting, setRequesting] = useState("");
   const [cartExpanded, setCartExpanded] = useState(false);
 
+  const markVisitEnded = useCallback(() => {
+    setVisitEnded(true);
+    setCart([]);
+    setOrder(null);
+    setMyOrderOpen(false);
+    setSecondsLeft(null);
+    setHelpOpen(false);
+    setSelected(null);
+    setCancelConfirm(false);
+    try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
+  }, [orderStorageKey]);
+
   useEffect(() => {
+    if (sessionToken || sessionError) return;
+    const previewQuery = preview ? "&preview=1" : "";
+    window.location.replace(`/api/guest/start?token=${encodeURIComponent(token)}${previewQuery}`);
+  }, [preview, sessionError, sessionToken, token]);
+
+  useEffect(() => {
+    if (sessionError) setError(sessionError);
+  }, [sessionError]);
+
+  useEffect(() => {
+    if (!sessionToken || visitEnded) return;
     try {
-      const key = `restaurant-guest-cart-retry:${token}`;
+      const key = `restaurant-guest-cart-retry:${token}:${sessionToken}`;
       const savedCart = window.sessionStorage.getItem(key);
       if (savedCart) {
         const parsed = JSON.parse(savedCart) as CartLine[];
@@ -80,14 +104,19 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     } catch {
       // Continue with an empty cart if session storage is unavailable.
     }
-  }, [token]);
+  }, [sessionToken, token, visitEnded]);
 
   const loadMenu = useCallback(async () => {
     setLoading(true);
     setError("");
+    if (!sessionToken || visitEnded) return;
     try {
-      const response = await fetch(`/api/guest/menu?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+      const response = await fetch(`/api/guest/menu?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store" });
       const data = await response.json();
+      if (response.status === 410) {
+        markVisitEnded();
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Could not open this table menu.");
       setTableName(data.table.name);
       setItems(data.items || []);
@@ -97,14 +126,37 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [markVisitEnded, sessionToken, token, visitEnded]);
 
   useEffect(() => {
     void loadMenu();
   }, [loadMenu]);
 
+  const fetchSavedOrderStatus = useCallback(async (savedOrder: GuestOrder, qrToken: string, visitToken: string) => {
+    try {
+      const response = await fetch(
+        `/api/guest/status?token=${encodeURIComponent(qrToken)}&visit=${encodeURIComponent(visitToken)}&order=${encodeURIComponent(savedOrder.order_number)}`,
+        { cache: "no-store" }
+      );
+      if (response.status === 410) {
+        markVisitEnded();
+        return null;
+      }
+      if (!response.ok) return savedOrder;
+      const latest = await response.json();
+      if (["Completed", "Cancelled", "Served"].includes(latest.status)) {
+        try { window.localStorage.removeItem(`restaurant-guest-active-order:${qrToken}:${visitToken}`); } catch { /* Ignore unavailable browser storage. */ }
+        return null;
+      }
+      return { ...savedOrder, ...latest } as GuestOrder;
+    } catch {
+      return savedOrder;
+    }
+  }, [markVisitEnded]);
+
   // Keep the guest's active order through refreshes on this device and table QR.
   useEffect(() => {
+    if (!sessionToken || visitEnded) return;
     let active = true;
     const restoreOrder = async () => {
       let restored: GuestOrder | null = null;
@@ -124,7 +176,11 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
       }
 
       try {
-        const response = await fetch(`/api/guest/active-order?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+        const response = await fetch(`/api/guest/active-order?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store" });
+        if (response.status === 410) {
+          markVisitEnded();
+          return;
+        }
         if (response.ok) {
           const data = await response.json();
           restored = data.order || null;
@@ -132,12 +188,13 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
             try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
           }
         } else if (savedOrder) {
-          restored = await fetchSavedOrderStatus(savedOrder, token);
+          restored = await fetchSavedOrderStatus(savedOrder, token, sessionToken);
         }
       } catch {
-        if (savedOrder) restored = await fetchSavedOrderStatus(savedOrder, token);
+        if (savedOrder) restored = await fetchSavedOrderStatus(savedOrder, token, sessionToken);
       } finally {
         if (!active) return;
+        if (visitEnded) return;
         if (restored) setOrder(restored);
         setReadyOrderStorageKey(orderStorageKey);
       }
@@ -145,25 +202,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
 
     void restoreOrder();
     return () => { active = false; };
-  }, [orderStorageKey, token]);
-
-  async function fetchSavedOrderStatus(savedOrder: GuestOrder, qrToken: string) {
-    try {
-      const response = await fetch(
-        `/api/guest/status?token=${encodeURIComponent(qrToken)}&order=${encodeURIComponent(savedOrder.order_number)}`,
-        { cache: "no-store" }
-      );
-      if (!response.ok) return savedOrder;
-      const latest = await response.json();
-      if (["Completed", "Cancelled", "Served"].includes(latest.status)) {
-        try { window.localStorage.removeItem(`restaurant-guest-active-order:${qrToken}`); } catch { /* Ignore unavailable browser storage. */ }
-        return null;
-      }
-      return { ...savedOrder, ...latest };
-    } catch {
-      return savedOrder;
-    }
-  }
+  }, [fetchSavedOrderStatus, markVisitEnded, orderStorageKey, sessionToken, token, visitEnded]);
 
   useEffect(() => {
     if (!order || autoOpenedOrderRef.current === order.order_number) return;
@@ -186,11 +225,15 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
 
   // A QR scan can discover orders placed by POS staff or another guest at this table.
   useEffect(() => {
-    if (preview) return;
+    if (preview || !sessionToken || visitEnded) return;
     let active = true;
     const refreshTableOrder = async () => {
       try {
-        const response = await fetch(`/api/guest/active-order?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+        const response = await fetch(`/api/guest/active-order?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store" });
+        if (response.status === 410) {
+          if (active) markVisitEnded();
+          return;
+        }
         if (!response.ok) return;
         const data = await response.json();
         if (!active || !data.order) return;
@@ -204,18 +247,22 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     void refreshTableOrder();
     const timer = window.setInterval(() => void refreshTableOrder(), 8000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [preview, token]);
+  }, [markVisitEnded, preview, sessionToken, token, visitEnded]);
 
   // Poll order status & kitchen-assigned prep time every 8 seconds
   useEffect(() => {
-    if (!order) return;
+    if (!order || !sessionToken || visitEnded) return;
     const refresh = async () => {
       try {
         const response = await fetch(
-          `/api/guest/status?token=${encodeURIComponent(token)}&order=${encodeURIComponent(order.order_number)}`,
+          `/api/guest/status?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}&order=${encodeURIComponent(order.order_number)}`,
           { cache: "no-store" }
         );
         const data = await response.json();
+        if (response.status === 410) {
+          markVisitEnded();
+          return;
+        }
         if (response.ok) {
           if (data.status === "Completed") {
             try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
@@ -238,7 +285,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
       void refresh();
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [order?.order_number, orderStorageKey, token]);
+  }, [markVisitEnded, order?.order_number, orderStorageKey, sessionToken, token, visitEnded]);
 
   // Sync remaining seconds whenever kitchen updates ready_at or estimated_minutes
   useEffect(() => {
@@ -354,6 +401,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           token,
+          sessionToken,
           latitude,
           longitude,
           items: cart.map((line) => ({
@@ -364,6 +412,10 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
         }),
       });
       const data = await response.json();
+      if (response.status === 410) {
+        markVisitEnded();
+        return;
+      }
       if (!response.ok) {
         setError(data.error || "Could not send your order.");
       } else {
@@ -387,34 +439,45 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
   }
 
   async function requestHelp(kind: string) {
+    if (!sessionToken || visitEnded) return;
     setRequesting(kind);
     setError("");
-    const response = await fetch("/api/guest/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, requestType: kind }),
-    });
-    const data = await response.json();
-    if (!response.ok) setError(data.error || "Could not send your request.");
-    else {
-      setNotice("Your request was sent to the staff.");
-      setHelpOpen(false);
-      window.setTimeout(() => setNotice(""), 3000);
+    try {
+      const response = await fetch("/api/guest/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, sessionToken, requestType: kind }),
+      });
+      const data = await response.json();
+      if (response.status === 410) markVisitEnded();
+      else if (!response.ok) setError(data.error || "Could not send your request.");
+      else {
+        setNotice("Your request was sent to the staff.");
+        setHelpOpen(false);
+        window.setTimeout(() => setNotice(""), 3000);
+      }
+    } catch {
+      setError("Could not reach the restaurant. Check your connection and try again.");
+    } finally {
+      setRequesting("");
     }
-    setRequesting("");
   }
 
   async function cancelGuestOrder() {
-    if (!order || order.status !== "Pending" || !order.can_cancel || cancellingOrder) return;
+    if (!order || !sessionToken || visitEnded || order.status !== "Pending" || !order.can_cancel || cancellingOrder) return;
     setCancellingOrder(true);
     setError("");
     try {
       const response = await fetch("/api/guest/cancel-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, orderNumber: order.order_number }),
+        body: JSON.stringify({ token, sessionToken, orderNumber: order.order_number }),
       });
       const data = await response.json();
+      if (response.status === 410) {
+        markVisitEnded();
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "This order can no longer be cancelled.");
       try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
       setOrder(null);
@@ -432,7 +495,7 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
 
   function reloadAfterEnablingLocation() {
     try {
-      if (cart.length) window.sessionStorage.setItem(`restaurant-guest-cart-retry:${token}`, JSON.stringify(cart));
+      if (cart.length) window.sessionStorage.setItem(`restaurant-guest-cart-retry:${token}:${sessionToken}`, JSON.stringify(cart));
     } catch {
       // Reload even if this browser does not allow session storage.
     }
@@ -444,6 +507,30 @@ export default function GuestMenu({ token, preview = false }: { token: string; p
     const remSecs = secs % 60;
     return `${String(mins).padStart(2, "0")}:${String(remSecs).padStart(2, "0")}`;
   };
+
+  if (visitEnded) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 text-[#28291F]">
+        <section className="w-full max-w-md rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] p-7 text-center shadow-xl">
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">Table {tableName || "visit"}</p>
+          <h1 className="mt-2 text-2xl font-black">This visit has ended</h1>
+          <p className="mt-3 text-sm leading-6 text-[#514F42]">This menu can no longer view orders or send requests for this table. To order during a new visit, scan the table QR code again.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (!sessionToken) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 text-[#28291F]">
+        <section role={sessionError ? "alert" : undefined} className="w-full max-w-md rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] p-7 text-center shadow-xl">
+          <h1 className="text-xl font-black">{sessionError ? "Could not open this table" : "Opening your table menu…"}</h1>
+          <p className="mt-3 text-sm leading-6 text-[#514F42]">{sessionError || "Connecting this page to the current table visit."}</p>
+          {sessionError && <p className="mt-3 text-sm text-[#6E6B58]">Please ask a staff member for help, or scan the table QR again when the table is available.</p>}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main

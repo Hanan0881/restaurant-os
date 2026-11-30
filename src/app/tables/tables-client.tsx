@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase-browser";
 import PageHeading from "@/components/page-heading";
@@ -176,7 +175,7 @@ export default function TablesPage() {
       const tableHeading = /^table\b/i.test(table.table_number.trim())
         ? table.table_number.trim()
         : `Table ${table.table_number.trim()}`;
-      const url = `${window.location.origin}/guest/${table.qr_token}`;
+      const url = `${window.location.origin}/api/guest/start?token=${table.qr_token}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 500, margin: 2, color: { dark: "#28291F", light: "#ffffff" } });
       const qrImage = new Image();
       qrImage.src = qrDataUrl;
@@ -344,7 +343,7 @@ export default function TablesPage() {
                           <p className="mt-1 truncate text-[10px] text-[#6A695A]">{table.capacity} seats · {table.status}</p>
                         </div>
                         <div className="mt-2 grid gap-1.5">
-                          <Link href={"/guest/" + table.qr_token + "?preview=1"} target="_blank" rel="noreferrer" className="rounded-lg bg-[#748044] px-2 py-2 text-center text-[10px] font-bold text-white">Preview menu</Link>
+                          <a href={"/api/guest/start?token=" + table.qr_token + "&preview=1"} target="_blank" rel="noreferrer" className="rounded-lg bg-[#748044] px-2 py-2 text-center text-[10px] font-bold text-white">Preview menu</a>
                           <button onClick={() => void downloadQr(table)} className="rounded-lg border border-[#748044]/45 px-2 py-2 text-[10px] font-bold text-[#596333]">Download QR</button>
                         </div>
                       </article>

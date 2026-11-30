@@ -9,14 +9,15 @@ function serviceClient() {
 
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
-  if (!token || !/^[0-9a-f-]{36}$/i.test(token)) return Response.json({ error: "Invalid table link." }, { status: 400 });
+  const sessionToken = new URL(request.url).searchParams.get("visit");
+  if (!token || !/^[0-9a-f-]{36}$/i.test(token) || !sessionToken || !/^[0-9a-f-]{36}$/i.test(sessionToken)) return Response.json({ error: "Invalid table visit." }, { status: 400 });
   try {
     const supabase = serviceClient();
     const [{ data, error }, { data: settings, error: settingsError }] = await Promise.all([
-      supabase.rpc("guest_menu_for_qr", { p_qr_token: token }),
+      supabase.rpc("guest_menu_for_session", { p_qr_token: token, p_session_token: sessionToken }),
       supabase.from("restaurant_settings").select("latitude, longitude").eq("id", 1).maybeSingle(),
     ]);
-    if (error) return Response.json({ error: error.message }, { status: 404 });
+    if (error) return Response.json({ error: error.message, code: /visit has ended/i.test(error.message) ? "VISIT_ENDED" : undefined }, { status: /visit has ended/i.test(error.message) ? 410 : 404 });
     // Keep the public menu available even if the settings read is temporarily
     // unavailable. In that case, require coordinates; the order RPC remains
     // the authoritative geofence check before any order can be created.
