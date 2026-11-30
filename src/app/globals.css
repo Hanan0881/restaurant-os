@@ -27,6 +27,14 @@ body {
   overflow-x: clip;
 }
 
+/* Use a denser desktop scale similar to viewing the app at 67% browser zoom.
+   Keep tablet and phone sizing at the normal 100% responsive scale. */
+@media (min-width: 1280px) {
+  html {
+    font-size: 67%;
+  }
+}
+
 main {
   width: 100%;
   min-width: 0;
