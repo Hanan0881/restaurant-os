@@ -111,6 +111,7 @@ export default function OrdersPage() {
   const isWaiter = appRole === "waiter";
   const isCashier = appRole === "cashier";
   const canSeeGuestRequests = isAdmin || isKitchen || isWaiter;
+  const canViewPaymentDetails = isAdmin || isCashier;
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [guestHelpRequests, setGuestHelpRequests] = useState<GuestHelpRequest[]>([]);
@@ -123,6 +124,7 @@ export default function OrdersPage() {
   const [availableTables, setAvailableTables] = useState<RestaurantTable[]>([]);
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
+  const [visibleOrderLimit, setVisibleOrderLimit] = useState(15);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -368,7 +370,7 @@ export default function OrdersPage() {
           time: order.created_at,
           status: order.status as OrderStatus,
           type: order.order_type,
-          paymentMethod: "",
+          paymentMethod: order.payment_method || "",
           paymentStatus: order.payment_status || "Unpaid",
           inventoryDeducted: false,
           isQrOrder: false,
@@ -908,7 +910,9 @@ export default function OrdersPage() {
       order.customer.toLowerCase().includes(search.toLowerCase());
 
     return matchesFilter && matchesSearch;
-  });
+  }).sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+  const displayedOrders = filteredOrders.slice(0, visibleOrderLimit);
+  const remainingOrderCount = filteredOrders.length - displayedOrders.length;
 
   const count = (status: string) =>
     status === "All"
@@ -918,7 +922,7 @@ export default function OrdersPage() {
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
       <div className="mx-auto max-w-7xl">
-        <PageHeading title={isKitchen ? "Kitchen Orders" : isWaiter ? "My Orders" : isCashier ? "Cashier · Payments" : "Orders Management"} subtitle={isKitchen ? "Prepare orders and keep an eye on ingredients running low." : isWaiter ? "Follow the progress of the orders you sent to the kitchen." : isCashier ? "View orders and update payment status to Paid or Unpaid." : "Manage and track your restaurant orders."} action={<>
+        <PageHeading title={isKitchen ? "Kitchen Orders" : isWaiter ? "My Orders" : "Orders Management"} subtitle={isKitchen ? "Prepare orders and keep an eye on ingredients running low." : isWaiter ? "Follow the progress of the orders you sent to the kitchen." : "Manage and track your restaurant orders."} action={<>
           {canSeeGuestRequests && <button
             type="button"
             onClick={() => setGuestRequestsOpen((open) => !open)}
@@ -1268,7 +1272,10 @@ export default function OrdersPage() {
             <h2 className="text-xl font-bold">All Orders</h2>
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setVisibleOrderLimit(15);
+              }}
               placeholder="Search order or customer..."
               className="w-full rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 text-sm outline-none focus:border-[#99A269] md:max-w-xs"
             />
@@ -1278,7 +1285,10 @@ export default function OrdersPage() {
             {statuses.map((status) => (
               <button
                 key={status}
-                onClick={() => setFilter(status)}
+                onClick={() => {
+                  setFilter(status);
+                  setVisibleOrderLimit(15);
+                }}
                 className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
                   filter === status
                     ? "bg-[#99A269] text-white"
@@ -1304,10 +1314,9 @@ export default function OrdersPage() {
                     <th className="p-4">Items</th>
                     {!isKitchen && <th className="p-4">Total</th>}
                     <th className="p-4">Type</th>
-                    {isCashier && <th className="p-4">Payment</th>}
-                    {isAdmin && <th className="p-4">Payment Method</th>}
-                    {isAdmin && <th className="p-4">Payment Status</th>}
-                    {isAdmin && <th className="p-4">Payment Update</th>}
+                    {canViewPaymentDetails && <th className="p-4">Payment Method</th>}
+                    {canViewPaymentDetails && <th className="p-4">Payment Status</th>}
+                    {canViewPaymentDetails && <th className="p-4">Payment Update</th>}
                     <th className="p-4">Status</th>
                     {isAdmin && <th className="p-4">Inventory</th>}
                     {(isAdmin || isKitchen || isWaiter) && <th className="p-4">Update</th>}
@@ -1316,7 +1325,7 @@ export default function OrdersPage() {
                 </thead>
 
                 <tbody>
-                  {filteredOrders.map((order) => (
+                  {displayedOrders.map((order) => (
                     <tr
                       key={order.id}
                       className="border-b border-white/5 hover:bg-white/[0.03]"
@@ -1332,9 +1341,8 @@ export default function OrdersPage() {
                         Rs. {order.total.toLocaleString()}
                       </td>}
                       <td className="p-4">{order.type}</td>
-                      {isCashier && <td className="p-4"><select value={order.paymentStatus} onChange={(event) => updatePaymentStatus(order.id, event.target.value)} className="rounded-lg border border-white/10 bg-[#F7F3E8] px-3 py-2 text-xs font-semibold outline-none"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></td>}
-                      {isAdmin && <td className="p-4">
-                        <select
+                      {canViewPaymentDetails && <td className="p-4">
+                        {isAdmin ? <select
                           value={order.paymentMethod}
                           onChange={(event) => updatePaymentMethod(order.id, event.target.value)}
                           className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none"
@@ -1343,9 +1351,9 @@ export default function OrdersPage() {
                           <option value="Cash">Cash</option>
                           <option value="Card">Card</option>
                           <option value="Online">Online</option>
-                        </select>
+                        </select> : <span>{order.paymentMethod || "Not recorded"}</span>}
                       </td>}
-                      {isAdmin && <td className="p-4">
+                      {canViewPaymentDetails && <td className="p-4">
                         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
                           order.paymentStatus === "Paid"
                             ? "bg-green-500/15 text-green-300"
@@ -1354,7 +1362,7 @@ export default function OrdersPage() {
                           {order.paymentStatus}
                         </span>
                       </td>}
-                      {isAdmin && <td className="p-4">
+                      {canViewPaymentDetails && <td className="p-4">
                         <select
                           value={order.paymentStatus}
                           onChange={(e) =>
@@ -1438,6 +1446,18 @@ export default function OrdersPage() {
                   No orders found.
                 </p>
               )}
+            </div>
+          )}
+          {!loading && remainingOrderCount > 0 && (
+            <div className="mt-5 flex flex-col items-center gap-2 border-t border-[#596333]/15 pt-5">
+              <p className="text-xs text-[#6A695A]">Showing {displayedOrders.length} of {filteredOrders.length} orders</p>
+              <button
+                type="button"
+                onClick={() => setVisibleOrderLimit((limit) => limit + 15)}
+                className="rounded-xl border border-[#748044]/35 bg-[#F7F3E8] px-5 py-2.5 text-sm font-bold text-[#414923] hover:bg-[#E5DFC9]"
+              >
+                See more orders ({remainingOrderCount} remaining)
+              </button>
             </div>
           )}
         </div>
