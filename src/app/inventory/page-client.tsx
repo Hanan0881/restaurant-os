@@ -388,7 +388,7 @@ export default function InventoryPage() {
         {/* Add / Edit Form */}
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-            <div className="my-auto w-full max-w-2xl rounded-2xl border border-[#414923] bg-[#FCFAF2] p-4 sm:p-6">
+            <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#414923] bg-[#FCFAF2] p-4 sm:p-6">
               <h2 className="mb-6 text-2xl font-bold">
                 {editingId !== null ? "Edit Inventory Item" : "Add Inventory Item"}
               </h2>
