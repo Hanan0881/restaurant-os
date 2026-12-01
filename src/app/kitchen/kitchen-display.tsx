@@ -17,7 +17,7 @@ type RowOrder = {
   estimated_minutes: number | null;
   ready_at: string | null;
 };
-type RowItem = { order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
+type RowItem = { id: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
 type Station = { name: string; matcher: RegExp };
 const supabase = createClient();
 
@@ -67,6 +67,7 @@ export default function KitchenDisplay() {
   const soundEnabledRef = useRef(false);
   const spokenEnabledRef = useRef(false);
   const knownOrderIdsRef = useRef<Set<number>>(new Set());
+  const knownItemIdsByOrderRef = useRef<Map<number, Set<number>>>(new Map());
   const hasLoadedOrdersRef = useRef(false);
   const refreshingRef = useRef(false);
   const refreshAgainRef = useRef(false);
@@ -139,42 +140,53 @@ export default function KitchenDisplay() {
       if (orderRes.error) { setError(orderRes.error.message); return; }
       const raw = (orderRes.data || []) as RowOrder[];
       const visible = raw.filter((o) => ["Preparing", "Ready"].includes(o.status));
+      const initialLoad = !hasLoadedOrdersRef.current;
       const currentIds = new Set(visible.map((order) => order.id));
-      let incomingOrders: RowOrder[] = [];
-      if (hasLoadedOrdersRef.current) {
-        const incoming = visible.filter((order) => !knownOrderIdsRef.current.has(order.id));
-        incomingOrders = incoming;
-        if (incoming.length > 0) {
-          setNewOrderCount((count) => count + incoming.length);
-          const context = audioContextRef.current;
-          if (soundEnabledRef.current && context) playBellSound(context);
-        }
-      }
-      knownOrderIdsRef.current = currentIds;
-      hasLoadedOrdersRef.current = true;
       const [itemRes, tableRes, menuRes] = await withTimeout(Promise.all([
-        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [], error: null } as any),
+        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("id, order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [], error: null } as any),
         supabase.from("restaurant_tables").select("id, table_number"),
         supabase.from("menu_items").select("id, category, image_url"),
       ]), 15000, "Supabase is taking too long to load kitchen details. Check your connection and retry.");
       if (itemRes.error || tableRes.error || menuRes.error) { setError(itemRes.error?.message || tableRes.error?.message || menuRes.error?.message || "Could not load the kitchen board."); return; }
       const visibleOrderIds = new Set(visible.map((order) => order.id));
       if (requestRevision !== statusRevisionRef.current) return;
-      if (incomingOrders.length > 0 && spokenEnabledRef.current) {
-        const loadedItems = (itemRes.data || []) as RowItem[];
-        const loadedTables = (tableRes.data || []) as { id: number; table_number: string }[];
-        for (const order of incomingOrders) {
-          const tableName = loadedTables.find((table) => table.id === order.restaurant_table_id)?.table_number;
-          const orderItems = loadedItems.filter((item) => item.order_id === order.id);
-          const itemSummary = orderItems.map((item) => {
+      const loadedItems = (itemRes.data || []) as RowItem[];
+      const loadedTables = (tableRes.data || []) as { id: number; table_number: string }[];
+      const itemAnnouncements: { order: RowOrder; items: RowItem[]; isNewOrder: boolean }[] = [];
+      const nextItemIdsByOrder = new Map<number, Set<number>>();
+      for (const order of visible) {
+        const orderItems = loadedItems.filter((item) => item.order_id === order.id);
+        const previousIds = knownItemIdsByOrderRef.current.get(order.id);
+        const addedItems = previousIds ? orderItems.filter((item) => !previousIds.has(item.id)) : orderItems;
+        if (!initialLoad && addedItems.length > 0) {
+          itemAnnouncements.push({
+            order,
+            items: addedItems,
+            isNewOrder: !knownOrderIdsRef.current.has(order.id),
+          });
+        }
+        nextItemIdsByOrder.set(order.id, new Set(orderItems.map((item) => item.id)));
+      }
+      knownItemIdsByOrderRef.current = nextItemIdsByOrder;
+      knownOrderIdsRef.current = currentIds;
+      hasLoadedOrdersRef.current = true;
+      if (itemAnnouncements.length > 0) {
+        setNewOrderCount((count) => count + itemAnnouncements.length);
+        const context = audioContextRef.current;
+        if (soundEnabledRef.current && context) playBellSound(context);
+      }
+      if (itemAnnouncements.length > 0 && spokenEnabledRef.current) {
+        for (const announcement of itemAnnouncements) {
+          const tableName = loadedTables.find((table) => table.id === announcement.order.restaurant_table_id)?.table_number;
+          const itemSummary = announcement.items.map((item) => {
             const itemName = item.item_name.replace(/\s*\((Small|Medium|Large|XL)\)/i, ", $1 size");
             return item.quantity === 1 ? `one ${itemName}` : `${quantityWord(item.quantity)} orders of ${itemName}`;
           }).join(", ");
           const tableSummary = tableName ? tableLabel(tableName) : "Counter order";
-          speakAnnouncement(`${tableSummary}. New order: ${itemSummary || "items received"}.`);
+          speakAnnouncement(`${tableSummary}. ${announcement.isNewOrder ? "New order" : "Additional items"}: ${itemSummary || "items received"}.`);
         }
       }
-      setError(""); setOrders(visible); setItems(((itemRes.data || []) as RowItem[]).filter((item) => visibleOrderIds.has(item.order_id)));
+      setError(""); setOrders(visible); setItems(loadedItems.filter((item) => visibleOrderIds.has(item.order_id)));
       setTables(Object.fromEntries((tableRes.data || []).map((t) => [t.id, t.table_number])));
       setCategories(Object.fromEntries((menuRes.data || []).map((m) => [m.id, m.category || "Kitchen"])));
       setImages(Object.fromEntries((menuRes.data || []).filter((m) => m.image_url).map((m) => [m.id, m.image_url as string])));
