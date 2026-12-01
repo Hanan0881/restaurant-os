@@ -17,7 +17,7 @@ type RowOrder = {
   estimated_minutes: number | null;
   ready_at: string | null;
 };
-type RowItem = { id: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
+type RowItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
 type Station = { name: string; matcher: RegExp };
 const supabase = createClient();
 
@@ -67,7 +67,7 @@ export default function KitchenDisplay() {
   const soundEnabledRef = useRef(false);
   const spokenEnabledRef = useRef(false);
   const knownOrderIdsRef = useRef<Set<number>>(new Set());
-  const knownItemIdsByOrderRef = useRef<Map<number, Set<number>>>(new Map());
+  const knownItemCountsByOrderRef = useRef<Map<number, Map<string, number>>>(new Map());
   const hasLoadedOrdersRef = useRef(false);
   const refreshingRef = useRef(false);
   const refreshAgainRef = useRef(false);
@@ -143,7 +143,7 @@ export default function KitchenDisplay() {
       const initialLoad = !hasLoadedOrdersRef.current;
       const currentIds = new Set(visible.map((order) => order.id));
       const [itemRes, tableRes, menuRes] = await withTimeout(Promise.all([
-        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("id, order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [], error: null } as any),
+        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [], error: null } as any),
         supabase.from("restaurant_tables").select("id, table_number"),
         supabase.from("menu_items").select("id, category, image_url"),
       ]), 15000, "Supabase is taking too long to load kitchen details. Check your connection and retry.");
@@ -153,11 +153,19 @@ export default function KitchenDisplay() {
       const loadedItems = (itemRes.data || []) as RowItem[];
       const loadedTables = (tableRes.data || []) as { id: number; table_number: string }[];
       const itemAnnouncements: { order: RowOrder; items: RowItem[]; isNewOrder: boolean }[] = [];
-      const nextItemIdsByOrder = new Map<number, Set<number>>();
+      const nextItemCountsByOrder = new Map<number, Map<string, number>>();
       for (const order of visible) {
         const orderItems = loadedItems.filter((item) => item.order_id === order.id);
-        const previousIds = knownItemIdsByOrderRef.current.get(order.id);
-        const addedItems = previousIds ? orderItems.filter((item) => !previousIds.has(item.id)) : orderItems;
+        const previousCounts = knownItemCountsByOrderRef.current.get(order.id);
+        const nextCounts = new Map<string, number>();
+        const addedItems: RowItem[] = [];
+        for (const item of orderItems) {
+          const signature = JSON.stringify([item.menu_item_id, item.item_name, item.quantity]);
+          const occurrence = (nextCounts.get(signature) || 0) + 1;
+          nextCounts.set(signature, occurrence);
+          if (previousCounts && occurrence > (previousCounts.get(signature) || 0)) addedItems.push(item);
+          else if (!previousCounts && !initialLoad) addedItems.push(item);
+        }
         if (!initialLoad && addedItems.length > 0) {
           itemAnnouncements.push({
             order,
@@ -165,9 +173,9 @@ export default function KitchenDisplay() {
             isNewOrder: !knownOrderIdsRef.current.has(order.id),
           });
         }
-        nextItemIdsByOrder.set(order.id, new Set(orderItems.map((item) => item.id)));
+        nextItemCountsByOrder.set(order.id, nextCounts);
       }
-      knownItemIdsByOrderRef.current = nextItemIdsByOrder;
+      knownItemCountsByOrderRef.current = nextItemCountsByOrder;
       knownOrderIdsRef.current = currentIds;
       hasLoadedOrdersRef.current = true;
       if (itemAnnouncements.length > 0) {
