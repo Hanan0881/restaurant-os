@@ -916,19 +916,38 @@ export default function OrdersPage() {
 
   function printReceipt(order: Order) {
     setError("");
-    const printWindow = window.open("", "_blank", "width=420,height=720");
-    if (!printWindow) {
-      setError("The receipt window was blocked. Allow pop-ups for this site, then try again.");
+    const printFrame = document.createElement("iframe");
+    printFrame.setAttribute("title", `Print receipt ${order.order_number}`);
+    printFrame.setAttribute("aria-hidden", "true");
+    printFrame.style.position = "fixed";
+    printFrame.style.width = "1px";
+    printFrame.style.height = "1px";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.border = "0";
+    printFrame.style.opacity = "0";
+    document.body.appendChild(printFrame);
+    const printWindow = printFrame.contentWindow;
+    const printDocument = printFrame.contentDocument;
+    if (!printWindow || !printDocument) {
+      printFrame.remove();
+      setError("Could not open the print view. Please try again.");
       return;
     }
+    printFrame.onload = () => {
+      window.setTimeout(() => {
+        printWindow.focus();
+        printWindow.print();
+      }, 150);
+    };
     const logo = receiptSettings.receipt_logo_url
       ? `<img class="logo" src="${escapeReceiptText(receiptSettings.receipt_logo_url)}" alt="Restaurant logo">`
       : "";
     const lines = order.lines.length
       ? order.lines.map((line) => `<div class="line"><div><span>${line.quantity} ×</span> ${escapeReceiptText(line.item_name)}</div><strong>Rs ${Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</strong></div>`).join("")
       : `<div class="line"><div>${escapeReceiptText(order.items)}</div><strong></strong></div>`;
-    printWindow.document.open();
-    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${escapeReceiptText(order.order_number)}</title><style>
+    printDocument.open();
+    printDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${escapeReceiptText(order.order_number)}</title><style>
       *{box-sizing:border-box}body{margin:0;padding:20px;color:#171717;font:13px/1.45 Arial,sans-serif}.receipt{width:100%;max-width:360px;margin:0 auto}.center{text-align:center}.logo{display:block;max-width:90px;max-height:72px;object-fit:contain;margin:0 auto 8px}.name{font-size:21px;font-weight:800;margin:0}.muted{color:#555;margin:3px 0}.rule{border:0;border-top:1px dashed #555;margin:14px 0}.meta{display:flex;justify-content:space-between;gap:10px;margin:5px 0}.line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #ddd}.line strong{white-space:nowrap}.total{display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-top:12px}.footer{margin-top:18px;text-align:center;white-space:pre-wrap}@media print{body{padding:0}.receipt{max-width:none}}
       </style></head><body><main class="receipt">
       <header class="center">${logo}<h1 class="name">${escapeReceiptText(receiptSettings.restaurant_name)}</h1>
@@ -944,8 +963,10 @@ export default function OrdersPage() {
       <div class="total"><span>Total</span><span>Rs ${order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>
       <div class="meta"><span>Payment</span><span>${escapeReceiptText(order.paymentMethod || "Not recorded")} · ${escapeReceiptText(order.paymentStatus)}</span></div>
       <hr class="rule"><p class="footer">${escapeReceiptText(receiptSettings.receipt_footer)}</p>
-      </main><script>window.onload=function(){window.focus();window.print();};</script></body></html>`);
-    printWindow.document.close();
+      </main></body></html>`);
+    printDocument.close();
+    printWindow.addEventListener("afterprint", () => printFrame.remove(), { once: true });
+    window.setTimeout(() => printFrame.remove(), 60_000);
   }
 
   async function deleteOrder(id: number) {

@@ -309,6 +309,27 @@ export default function SettingsClient() {
             <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Footer message
               <textarea maxLength={240} rows={2} value={receiptFooter} onChange={(event) => setReceiptFooter(event.target.value)} placeholder="Thank you for your visit!" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>
+            <div className="sm:col-span-2">
+              <h3 className="text-sm font-semibold text-[#28291F]">Receipt preview</h3>
+              <p className="mt-1 text-xs text-[#6A695A]">This sample updates as you edit the receipt details.</p>
+              <div className="mt-3 rounded-xl border border-dashed border-[#596333]/30 bg-[#EEE9DA] p-4 sm:p-6">
+                <article className="mx-auto max-w-sm bg-white p-5 font-mono text-xs text-neutral-900 shadow-md">
+                  <header className="text-center">
+                    {receiptLogoUrl && <img src={receiptLogoUrl} alt="Receipt logo preview" className="mx-auto mb-2 h-16 max-w-24 object-contain" />}
+                    <h4 className="text-lg font-extrabold">{restaurantName || "Restaurant"}</h4>
+                    {receiptAddress && <p className="mt-1 text-neutral-600">{receiptAddress}</p>}
+                    {receiptPhone && <p className="text-neutral-600">{receiptPhone}</p>}
+                  </header>
+                  <hr className="my-3 border-dashed border-neutral-400" />
+                  <div className="flex justify-between"><span>Order</span><strong>POS-00001</strong></div>
+                  <div className="mt-1 flex justify-between"><span>Date</span><span>Sample receipt</span></div>
+                  <hr className="my-3 border-dashed border-neutral-400" />
+                  <div className="flex justify-between gap-3 py-1"><span>2 × Sample menu item</span><strong>Rs 800.00</strong></div>
+                  <div className="mt-2 flex justify-between border-t border-neutral-300 pt-2"><strong>Total</strong><strong>Rs 800.00</strong></div>
+                  <p className="mt-4 whitespace-pre-wrap text-center text-neutral-600">{receiptFooter || "Thank you for your visit!"}</p>
+                </article>
+              </div>
+            </div>
             <div className="sm:col-span-2"><button disabled={receiptSaving || receiptLogoUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{receiptSaving ? "Saving receipt settings…" : "Save receipt settings"}</button></div>
           </form>}
         </section>}
