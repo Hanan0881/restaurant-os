@@ -425,10 +425,12 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           ...data.order,
           status: data.order.status || "Pending",
           created_at: data.order.created_at || new Date().toISOString(),
-          can_cancel: true,
+          can_cancel: data.order.status === "Pending",
         });
         setMyOrderOpen(true);
-        setNotice(`Order ${data.order.order_number} sent for staff review.`);
+        setNotice(data.order.merged
+          ? `Items added to order ${data.order.order_number}.`
+          : `Order ${data.order.order_number} sent for staff review.`);
         window.setTimeout(() => setNotice(""), 3000);
       }
     } catch (orderError) {
