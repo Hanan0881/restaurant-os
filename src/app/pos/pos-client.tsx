@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faWifi, faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping } from "@fortawesome/free-solid-svg-icons";
+import { faWifi, faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
@@ -141,7 +141,7 @@ export default function POSPage() {
       const { data, error } = await supabase
         .from("restaurant_tables")
         .select("id, table_number, status")
-        .eq("status", "Available")
+        .in("status", isWaiter ? ["Available", "Occupied"] : ["Available"])
         .order("table_number");
 
       if (error) {
@@ -157,7 +157,7 @@ export default function POSPage() {
     }
 
     void loadTables();
-  }, []);
+  }, [isWaiter]);
 
   const categories = [
     "All",
@@ -297,8 +297,7 @@ export default function POSPage() {
         return;
       }
 
-      setRestaurantTables((current) => current.filter((item) => item.id !== Number(tableId)));
-      setTableId("");
+      setRestaurantTables((current) => current.map((item) => item.id === Number(tableId) ? { ...item, status: "Occupied" } : item));
       setConfirmation({ id: createdOrder.order_number, total: Number(createdOrder.total_amount) });
       setCart([]);
       setCustomerName("");
@@ -579,9 +578,12 @@ export default function POSPage() {
             />}
 
             {isWaiter ? (
-              <div className="mb-4 mt-5 rounded-lg border border-[#596333]/25 bg-[#F7F3E8]/70 px-3 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">Waiter order</p>
-                <p className="mt-1 text-sm font-semibold">Dine In · Payment due later</p>
+              <div className="mb-4 mt-5 rounded-xl border border-[#748044]/35 bg-gradient-to-r from-[#596333]/15 to-[#99A269]/10 px-3.5 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#596333]">Review this order</p><p className="mt-1 text-sm font-bold text-[#28291F]">Dine in · Payment due later</p></div>
+                  <span className="shrink-0 rounded-full border border-[#748044]/30 bg-[#FCFAF2] px-2.5 py-1 text-[10px] font-extrabold text-[#596333]">{restaurantTables.find((table) => String(table.id) === tableId)?.table_number || "Choose a table"}</span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[#514F42]">Check the table and items, then confirm to send them to the kitchen.</p>
               </div>
             ) : (
               <>
@@ -616,10 +618,10 @@ export default function POSPage() {
                   className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
                 >
                   {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available tables</option> : restaurantTables.map((item) => (
-                    <option key={item.id} value={item.id}>{item.table_number}</option>
+                    <option key={item.id} value={item.id}>{item.table_number}{isWaiter && item.status === "Occupied" ? " · Occupied" : " · Available"}</option>
                   ))}
                 </select>
-                {!tablesLoading && restaurantTables.length === 0 && <p className="mt-2 text-xs text-amber-800">{isWaiter ? "Ask the administrator to add a table or mark one as available." : "Use Table Management to add a table or mark one as available."}</p>}
+                {!tablesLoading && restaurantTables.length === 0 && <p className="mt-2 text-xs text-amber-800">{isWaiter ? "Ask the administrator to add a table, or use Tables to update a table’s status." : "Use Table Management to add a table or mark one as available."}</p>}
               </div>
             )}
           </div>
@@ -739,12 +741,16 @@ export default function POSPage() {
               </div>
             )}
 
+            {isWaiter && <div className="rounded-xl border border-[#748044]/25 bg-[#EEE8D8] px-3 py-2.5 text-xs text-[#41412F]">
+              <span className="font-bold">Ready to send?</span> Confirming sends these items to the kitchen for {restaurantTables.find((table) => String(table.id) === tableId)?.table_number || "the selected table"}.
+            </div>}
             <button
               onClick={completeOrder}
               disabled={cart.length === 0 || saving}
-              className="w-full rounded-xl bg-[#596333] py-4 text-sm font-bold text-white shadow-lg transition hover:bg-[#99A269] disabled:cursor-not-allowed disabled:opacity-40"
+              className={`w-full rounded-xl py-4 text-sm font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
             >
-{saving ? "Saving Order..." : `${isWaiter ? "Send Order" : "Complete Order"} - ${money(total)}`}
+              {isWaiter && <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" className="mr-2 h-4 w-4" />}
+              {saving ? "Saving Order..." : `${isWaiter ? "Confirm & Send to Kitchen" : "Complete Order"} - ${money(total)}`}
             </button>
 
             <button

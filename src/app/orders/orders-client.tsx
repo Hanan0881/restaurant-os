@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBell, faBellSlash } from "@fortawesome/free-solid-svg-icons";
+import { faBell, faBellSlash, faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
@@ -1427,7 +1427,7 @@ export default function OrdersPage() {
                         {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-xl bg-[#748044] px-4 py-2 text-xs font-bold text-white">Approve &amp; send to kitchen</button>}
                         <select value={order.status} onChange={(e) => updateStatus(order.id, e.target.value as OrderStatus)} className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none">{order.status === "Pending" && <option value="Pending" disabled>Pending review</option>}{(isKitchen ? ["Preparing", "Ready", "Completed"] : statuses.slice(1)).map((status) => <option key={status} value={status}>{status}</option>)}</select>
                       </div></td>}
-                      {isWaiter && <td className="p-4">{order.isQrOrder && order.status === "Pending" ? <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-xl bg-[#748044] px-4 py-2 text-xs font-bold text-white">Approve &amp; send to kitchen</button> : <span className="text-xs text-[#6A695A]">{order.isQrOrder ? "Sent" : "Kitchen updates this order"}</span>}</td>}
+                      {isWaiter && <td className="p-3 sm:p-4">{order.isQrOrder && order.status === "Pending" ? <div className="min-w-48 rounded-xl border border-[#748044]/30 bg-[#EEE8D8] p-2.5"><p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-[#596333]">Guest order · awaiting review</p><button onClick={() => void updateStatus(order.id, "Preparing")} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] px-3 py-3 text-xs font-extrabold text-white shadow-lg shadow-[#596333]/20 transition hover:-translate-y-0.5 hover:shadow-xl"><FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" className="h-4 w-4" />Approve &amp; send to kitchen</button></div> : <span className="text-xs text-[#6A695A]">{order.isQrOrder ? "Sent" : "Kitchen updates this order"}</span>}</td>}
                       {isAdmin && <td className="p-4">
                         <button
                           onClick={() => setPendingDelete(order)}
