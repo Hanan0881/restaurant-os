@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBell, faBellSlash, faCircleCheck } from "@fortawesome/free-solid-svg-icons";
+import { faBell, faBellSlash, faCircleCheck, faPrint, faReceipt } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
@@ -52,6 +52,9 @@ type RecipeTarget = {
   hasRecipe: boolean;
 };
 
+type ReceiptLine = { item_name: string; quantity: number; unit_price: number; total_price: number };
+type ReceiptSettings = { restaurant_name: string; receipt_logo_url: string | null; receipt_address: string | null; receipt_phone: string | null; receipt_footer: string };
+
 function sizesFor(item: MenuItem | undefined) {
   if (!item) return [];
   return [
@@ -83,6 +86,9 @@ type Order = {
   items: string;
   recipeTargets: RecipeTarget[];
   total: number;
+  subtotal: number;
+  tax: number;
+  discount: number;
   time: string;
   status: OrderStatus;
   type: string;
@@ -90,10 +96,24 @@ type Order = {
   paymentStatus: string;
   inventoryDeducted: boolean;
   isQrOrder: boolean;
+  lines: ReceiptLine[];
 };
 
 const statuses = ["All", "Pending", "Preparing", "Ready", "Completed", "Cancelled"];
 const workflowStages: OrderStatus[] = ["Pending", "Preparing", "Ready", "Completed"];
+const defaultReceiptSettings: ReceiptSettings = {
+  restaurant_name: "Restaurant",
+  receipt_logo_url: null,
+  receipt_address: null,
+  receipt_phone: null,
+  receipt_footer: "Thank you for your visit!",
+};
+
+function escapeReceiptText(value: unknown) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] || character);
+}
 
 const statusColors: Record<string, string> = {
   Pending: "bg-yellow-500/15 text-yellow-800",
@@ -114,6 +134,7 @@ export default function OrdersPage() {
   const canViewPaymentDetails = isAdmin || isCashier;
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings>(defaultReceiptSettings);
   const [guestHelpRequests, setGuestHelpRequests] = useState<GuestHelpRequest[]>([]);
   const [guestRequestTables, setGuestRequestTables] = useState<Record<number, string>>({});
   const [guestRequestsOpen, setGuestRequestsOpen] = useState(false);
@@ -147,6 +168,21 @@ export default function OrdersPage() {
   const orderStatusRevisionRef = useRef(0);
   const loadingDataRef = useRef(false);
   const loadAgainRef = useRef(false);
+
+  useEffect(() => {
+    if (!canViewPaymentDetails) return;
+    let active = true;
+    void supabase.rpc("receipt_settings_for_app").then(({ data, error: settingsError }) => {
+      if (!active) return;
+      if (settingsError) {
+        setError(`Could not load receipt settings: ${settingsError.message}`);
+        return;
+      }
+      const row = Array.isArray(data) ? data[0] : null;
+      if (row) setReceiptSettings({ ...defaultReceiptSettings, ...row });
+    });
+    return () => { active = false; };
+  }, [canViewPaymentDetails]);
 
   useEffect(() => {
     const unlockAudio = () => {
@@ -345,11 +381,11 @@ export default function OrdersPage() {
         return;
       }
       const records = cashierOrders || [];
-      let cashierItems: { order_id: number; item_name: string; quantity: number }[] = [];
+      let cashierItems: { order_id: number; item_name: string; quantity: number; unit_price: number; total_price: number }[] = [];
       if (records.length) {
         const { data, error: cashierItemError } = await supabase
           .from("order_items")
-          .select("order_id, item_name, quantity")
+          .select("order_id, item_name, quantity, unit_price, total_price")
           .in("order_id", records.map((order) => order.id));
         if (cashierItemError) {
           setError(cashierItemError.message);
@@ -367,6 +403,9 @@ export default function OrdersPage() {
           items: matchingItems.length ? matchingItems.map((item) => `${item.quantity}x ${item.item_name}`).join(", ") : "No items",
           recipeTargets: [],
           total: Number(order.total_amount || 0),
+          subtotal: Number(order.subtotal || 0),
+          tax: Number(order.tax || 0),
+          discount: Number(order.discount || 0),
           time: order.created_at,
           status: order.status as OrderStatus,
           type: order.order_type,
@@ -374,6 +413,7 @@ export default function OrdersPage() {
           paymentStatus: order.payment_status || "Unpaid",
           inventoryDeducted: false,
           isQrOrder: false,
+          lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price), total_price: Number(item.total_price) })),
         };
       }));
       setLoading(false);
@@ -446,7 +486,7 @@ export default function OrdersPage() {
         ? await supabase.rpc("kitchen_order_items_for_app")
         : await supabase
           .from("order_items")
-          .select("order_id, menu_item_id, item_name, quantity")
+          .select("order_id, menu_item_id, item_name, quantity, unit_price, total_price")
           .in("order_id", rawOrders.map((order: any) => order.id));
       const { data, error: itemError } = itemResult;
 
@@ -526,6 +566,9 @@ export default function OrdersPage() {
           } satisfies RecipeTarget];
         })).values()),
         total: Number(order.total_amount || 0),
+        subtotal: Number(order.subtotal || 0),
+        tax: Number(order.tax || 0),
+        discount: Number(order.discount || 0),
         time: order.created_at,
         status: order.status as OrderStatus,
         type: order.order_type,
@@ -533,6 +576,7 @@ export default function OrdersPage() {
         paymentStatus: order.payment_status || "Unpaid",
         inventoryDeducted: deductedOrderIds.has(Number(order.id)),
         isQrOrder: order.created_by == null && order.customer_name?.startsWith("Table ") && order.order_type === "Dine In",
+        lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price || 0), total_price: Number(item.total_price || 0) })),
       };
     });
 
@@ -827,7 +871,7 @@ export default function OrdersPage() {
 
   async function updatePaymentStatus(id: number, paymentStatus: string) {
     const currentOrder = orders.find((order) => order.id === id);
-    if (paymentStatus === "Paid" && !currentOrder?.paymentMethod && !isCashier) {
+    if (paymentStatus === "Paid" && !currentOrder?.paymentMethod) {
       setError("Choose Cash, Card, or Online as the payment method before marking this order Paid.");
       return;
     }
@@ -868,6 +912,40 @@ export default function OrdersPage() {
     setOrders((current) => current.map((order) =>
       order.id === id ? { ...order, paymentMethod } : order
     ));
+  }
+
+  function printReceipt(order: Order) {
+    setError("");
+    const printWindow = window.open("", "_blank", "width=420,height=720");
+    if (!printWindow) {
+      setError("The receipt window was blocked. Allow pop-ups for this site, then try again.");
+      return;
+    }
+    const logo = receiptSettings.receipt_logo_url
+      ? `<img class="logo" src="${escapeReceiptText(receiptSettings.receipt_logo_url)}" alt="Restaurant logo">`
+      : "";
+    const lines = order.lines.length
+      ? order.lines.map((line) => `<div class="line"><div><span>${line.quantity} ×</span> ${escapeReceiptText(line.item_name)}</div><strong>Rs ${Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</strong></div>`).join("")
+      : `<div class="line"><div>${escapeReceiptText(order.items)}</div><strong></strong></div>`;
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${escapeReceiptText(order.order_number)}</title><style>
+      *{box-sizing:border-box}body{margin:0;padding:20px;color:#171717;font:13px/1.45 Arial,sans-serif}.receipt{width:100%;max-width:360px;margin:0 auto}.center{text-align:center}.logo{display:block;max-width:90px;max-height:72px;object-fit:contain;margin:0 auto 8px}.name{font-size:21px;font-weight:800;margin:0}.muted{color:#555;margin:3px 0}.rule{border:0;border-top:1px dashed #555;margin:14px 0}.meta{display:flex;justify-content:space-between;gap:10px;margin:5px 0}.line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #ddd}.line strong{white-space:nowrap}.total{display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-top:12px}.footer{margin-top:18px;text-align:center;white-space:pre-wrap}@media print{body{padding:0}.receipt{max-width:none}}
+      </style></head><body><main class="receipt">
+      <header class="center">${logo}<h1 class="name">${escapeReceiptText(receiptSettings.restaurant_name)}</h1>
+      ${receiptSettings.receipt_address ? `<p class="muted">${escapeReceiptText(receiptSettings.receipt_address)}</p>` : ""}
+      ${receiptSettings.receipt_phone ? `<p class="muted">${escapeReceiptText(receiptSettings.receipt_phone)}</p>` : ""}</header>
+      <hr class="rule"><div class="meta"><span>Order</span><strong>${escapeReceiptText(order.order_number)}</strong></div>
+      <div class="meta"><span>Date</span><span>${escapeReceiptText(new Date(order.time).toLocaleString())}</span></div>
+      <div class="meta"><span>Customer</span><span>${escapeReceiptText(order.customer || "Walk-in Customer")}</span></div>
+      <div class="meta"><span>Type</span><span>${escapeReceiptText(order.type)}</span></div>
+      <hr class="rule"><section>${lines}</section><div class="meta"><span>Subtotal</span><span>Rs ${order.subtotal.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>
+      ${order.tax > 0 ? `<div class="meta"><span>Tax</span><span>Rs ${order.tax.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>` : ""}
+      ${order.discount > 0 ? `<div class="meta"><span>Discount</span><span>- Rs ${order.discount.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>` : ""}
+      <div class="total"><span>Total</span><span>Rs ${order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>
+      <div class="meta"><span>Payment</span><span>${escapeReceiptText(order.paymentMethod || "Not recorded")} · ${escapeReceiptText(order.paymentStatus)}</span></div>
+      <hr class="rule"><p class="footer">${escapeReceiptText(receiptSettings.receipt_footer)}</p>
+      </main><script>window.onload=function(){window.focus();window.print();};</script></body></html>`);
+    printWindow.document.close();
   }
 
   async function deleteOrder(id: number) {
@@ -1304,6 +1382,34 @@ export default function OrdersPage() {
             <p className="py-10 text-center text-[#6A695A]">
               Loading orders from Supabase...
             </p>
+          ) : isAdmin || isCashier ? (
+            <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+              {displayedOrders.map((order) => (
+                <article key={order.id} className="group rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl sm:p-5">
+                  <header className="flex items-start justify-between gap-3 border-b border-[#596333]/15 pb-3">
+                    <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6A695A]">Order</p><h3 className="mt-1 break-all text-base font-black text-[#28291F]">#{order.order_number}</h3><p className="mt-1 text-xs text-[#6A695A]">{new Date(order.time).toLocaleString()}</p></div>
+                    <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><button type="button" onClick={() => printReceipt(order)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2 text-xs font-bold text-[#414923] transition hover:bg-[#EEE8D8]"><FontAwesomeIcon icon={faPrint} aria-hidden="true" />Print receipt</button></div>
+                  </header>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Customer</p><p className="mt-1 truncate font-semibold">{order.customer || "Walk-in Customer"}</p></div><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Order type</p><p className="mt-1 font-semibold">{order.type}</p></div></div>
+
+                  <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <div className="space-y-2">{order.lines.map((line, index) => <div key={`${line.item_name}-${index}`} className="flex items-start justify-between gap-3 text-sm"><span className="min-w-0"><strong>{line.quantity}×</strong> {line.item_name}</span><span className="shrink-0 font-semibold">Rs {Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>)}</div> : <p className="text-sm text-[#514F42]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment method<select value={order.paymentMethod} onChange={(event) => void updatePaymentMethod(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="">Select method</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Online">Online</option></select></label>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment status<select value={order.paymentStatus} onChange={(event) => void updatePaymentStatus(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></label>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#596333]/15 pt-3"><div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><div className="mt-2 flex w-28 gap-1" role="img" aria-label={`Progress: ${order.status}`}>{workflowStages.map((stage, index) => <span key={stage} title={stage} className={`h-1.5 flex-1 rounded-full ${index <= workflowStages.indexOf(order.status) ? "bg-[#99A269]" : "bg-[#596333]/15"}`} />)}</div></div><div className="flex flex-wrap justify-end gap-2">
+                    {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#414923]">Approve QR</button>}
+                    {isAdmin && <select value={order.status} onChange={(event) => void updateStatus(order.id, event.target.value as OrderStatus)} className="max-w-32 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2 py-2 text-xs font-semibold text-[#28291F] outline-none"><option value={order.status}>{order.status}</option>{statuses.slice(1).filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status}</option>)}</select>}
+                    {isAdmin && <button type="button" onClick={() => setPendingDelete(order)} className="rounded-lg border border-red-700/20 px-3 py-2 text-xs font-bold text-red-800 transition hover:bg-red-100">Delete</button>}
+                  </div></div>
+
+                  {isAdmin && <div className="mt-3 flex flex-wrap items-center gap-2">{order.status === "Cancelled" ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-bold text-red-800">{order.inventoryDeducted ? "Stock returned" : "Cancelled"}</span> : order.inventoryDeducted ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-900">Stock deducted</span> : order.recipeTargets.filter((item) => !item.hasRecipe && item.menuItemId != null).map((item) => <Link key={`${item.menuItemId}-${item.variant}`} href={`/recipes?menuItemId=${item.menuItemId}&variant=${encodeURIComponent(item.variant)}&orderId=${order.id}&orderNumber=${encodeURIComponent(order.order_number)}`} className="rounded-lg border border-amber-700/20 bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900">Add Recipe · {item.itemName}</Link>)}</div>}
+                </article>
+              ))}
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[850px] text-left text-sm">
@@ -1342,7 +1448,7 @@ export default function OrdersPage() {
                       </td>}
                       <td className="p-4">{order.type}</td>
                       {canViewPaymentDetails && <td className="p-4">
-                        {isAdmin ? <select
+                        {(isAdmin || isCashier) ? <select
                           value={order.paymentMethod}
                           onChange={(event) => updatePaymentMethod(order.id, event.target.value)}
                           className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none"

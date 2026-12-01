@@ -24,6 +24,16 @@ export default function SettingsClient() {
   const [gettingLocation, setGettingLocation] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const [locationError, setLocationError] = useState("");
+  const [restaurantName, setRestaurantName] = useState("Restaurant");
+  const [receiptLogoUrl, setReceiptLogoUrl] = useState("");
+  const [receiptAddress, setReceiptAddress] = useState("");
+  const [receiptPhone, setReceiptPhone] = useState("");
+  const [receiptFooter, setReceiptFooter] = useState("Thank you for your visit!");
+  const [receiptLoading, setReceiptLoading] = useState(true);
+  const [receiptSaving, setReceiptSaving] = useState(false);
+  const [receiptLogoUploading, setReceiptLogoUploading] = useState(false);
+  const [receiptMessage, setReceiptMessage] = useState("");
+  const [receiptError, setReceiptError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -37,24 +47,32 @@ export default function SettingsClient() {
   useEffect(() => {
     if (role !== "admin") {
       setLocationLoading(false);
+      setReceiptLoading(false);
       return;
     }
     let active = true;
     void supabase
       .from("restaurant_settings")
-      .select("latitude, longitude, order_radius_m")
+      .select("latitude, longitude, order_radius_m, restaurant_name, receipt_logo_url, receipt_address, receipt_phone, receipt_footer")
       .eq("id", 1)
       .maybeSingle()
       .then(({ data, error: loadError }) => {
         if (!active) return;
         if (loadError) {
           setLocationError(loadError.message);
+          setReceiptError(loadError.message);
         } else if (data) {
           setRestaurantLatitude(data.latitude == null ? "" : String(data.latitude));
           setRestaurantLongitude(data.longitude == null ? "" : String(data.longitude));
           setOrderRadius(String(data.order_radius_m ?? 100));
+          setRestaurantName(data.restaurant_name || "Restaurant");
+          setReceiptLogoUrl(data.receipt_logo_url || "");
+          setReceiptAddress(data.receipt_address || "");
+          setReceiptPhone(data.receipt_phone || "");
+          setReceiptFooter(data.receipt_footer || "Thank you for your visit!");
         }
         setLocationLoading(false);
+        setReceiptLoading(false);
       });
     return () => { active = false; };
   }, [role, supabase]);
@@ -111,6 +129,60 @@ export default function SettingsClient() {
     else setLocationMessage(latitude === null
       ? "Location restriction removed. Guest QR orders can now be placed without GPS."
       : "Restaurant location saved. Guest QR orders must now be placed within this radius.");
+  }
+
+  async function uploadReceiptLogo(file?: File) {
+    if (!file) return;
+    setReceiptError("");
+    setReceiptMessage("");
+    if (!file.type.startsWith("image/")) {
+      setReceiptError("Choose an image file for the receipt logo.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setReceiptError("The logo image must be 5 MB or smaller.");
+      return;
+    }
+    setReceiptLogoUploading(true);
+    const extension = file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "png";
+    const path = `receipt-logos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const { data, error: uploadError } = await supabase.storage.from("product-images").upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type,
+    });
+    setReceiptLogoUploading(false);
+    if (uploadError) {
+      setReceiptError(uploadError.message);
+      return;
+    }
+    setReceiptLogoUrl(supabase.storage.from("product-images").getPublicUrl(data.path).data.publicUrl);
+    setReceiptMessage("Logo uploaded. Save receipt settings to use it on printed receipts.");
+  }
+
+  async function saveReceiptSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setReceiptError("");
+    setReceiptMessage("");
+    if (!restaurantName.trim()) {
+      setReceiptError("Enter the restaurant name shown on receipts.");
+      return;
+    }
+    setReceiptSaving(true);
+    const { error: saveError } = await supabase
+      .from("restaurant_settings")
+      .update({
+        restaurant_name: restaurantName.trim(),
+        receipt_logo_url: receiptLogoUrl.trim() || null,
+        receipt_address: receiptAddress.trim() || null,
+        receipt_phone: receiptPhone.trim() || null,
+        receipt_footer: receiptFooter.trim() || "Thank you for your visit!",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", 1);
+    setReceiptSaving(false);
+    if (saveError) setReceiptError(saveError.message);
+    else setReceiptMessage("Receipt settings saved. They will appear on the next printed receipt.");
   }
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -201,6 +273,43 @@ export default function SettingsClient() {
                 {locationSaving ? "Saving location…" : restaurantLatitude.trim() === "" && restaurantLongitude.trim() === "" ? "Save & allow orders without GPS" : "Save restaurant location"}
               </button>
             </div>
+          </form>}
+        </section>}
+
+        {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
+            <div><h2 className="font-semibold">Receipt appearance</h2><p className="text-sm text-[#514F42]">Customize the name, logo, contact details, and message on printed receipts.</p></div>
+          </div>
+          {receiptError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{receiptError}</p>}
+          {receiptMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{receiptMessage}</p>}
+          {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading receipt settings…</p> : <form onSubmit={saveReceiptSettings} className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-[#514F42]">Restaurant name
+              <input required maxLength={100} value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+            </label>
+            <label className="text-sm font-medium text-[#514F42]">Receipt phone
+              <input maxLength={40} value={receiptPhone} onChange={(event) => setReceiptPhone(event.target.value)} placeholder="Restaurant phone number" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+            </label>
+            <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Receipt address
+              <input maxLength={200} value={receiptAddress} onChange={(event) => setReceiptAddress(event.target.value)} placeholder="Restaurant address" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+            </label>
+            <div className="sm:col-span-2">
+              <p className="text-sm font-medium text-[#514F42]">Receipt logo</p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {receiptLogoUrl && <img src={receiptLogoUrl} alt="Receipt logo preview" className="h-16 w-16 rounded-xl border border-[#596333]/20 bg-white object-contain p-1" />}
+                <label className="cursor-pointer rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm font-semibold text-[#414923] transition hover:bg-[#F7F3E8]">
+                  {receiptLogoUploading ? "Uploading logo…" : "Choose logo image"}
+                  <input type="file" accept="image/*" disabled={receiptLogoUploading} onChange={(event) => { void uploadReceiptLogo(event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
+                </label>
+                {receiptLogoUrl && <button type="button" onClick={() => setReceiptLogoUrl("")} className="text-sm font-semibold text-red-800">Remove logo</button>}
+              </div>
+              <input value={receiptLogoUrl} onChange={(event) => setReceiptLogoUrl(event.target.value)} placeholder="Or paste a public logo image URL" className="mt-3 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+              <p className="mt-1 text-xs text-[#6A695A]">Upload an image up to 5 MB or use a public image URL.</p>
+            </div>
+            <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Footer message
+              <textarea maxLength={240} rows={2} value={receiptFooter} onChange={(event) => setReceiptFooter(event.target.value)} placeholder="Thank you for your visit!" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+            </label>
+            <div className="sm:col-span-2"><button disabled={receiptSaving || receiptLogoUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{receiptSaving ? "Saving receipt settings…" : "Save receipt settings"}</button></div>
           </form>}
         </section>}
 
