@@ -244,8 +244,10 @@ BEGIN
   END IF;
   SELECT * INTO v_table FROM public.restaurant_tables WHERE qr_token = p_qr_token FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'This table QR code is not valid.'; END IF;
-  SELECT id INTO v_session_id FROM public.table_sessions
-  WHERE restaurant_table_id = v_table.id AND session_token = p_session_token AND status = 'active'
+  SELECT visit.id INTO v_session_id FROM public.table_sessions AS visit
+  WHERE visit.restaurant_table_id = v_table.id
+    AND visit.session_token = p_session_token
+    AND visit.status = 'active'
   FOR UPDATE;
   IF v_session_id IS NULL THEN RAISE EXCEPTION 'This table visit has ended. Scan the table QR again to start a new visit.'; END IF;
 
