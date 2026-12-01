@@ -185,6 +185,14 @@ export default function POSPage() {
         return;
       }
 
+      // On laptop/desktop, let each CSS grid row size to its own tallest card.
+      // Sharing the tallest height across the entire menu creates large blank
+      // areas in shorter rows. Keep the previous shared sizing on phone/tablet.
+      if (window.matchMedia("(min-width: 1280px)").matches) {
+        grid.style.removeProperty("--pos-menu-card-height");
+        return;
+      }
+
       // Measure natural row heights first, then let every row use the tallest one.
       grid.style.removeProperty("--pos-menu-card-height");
       const tallestCard = Math.ceil(Math.max(...cards.map((card) => card.getBoundingClientRect().height)));
@@ -485,7 +493,7 @@ export default function POSPage() {
                     )}
                   </div>
 
-                  <div className="flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 lg:min-h-[160px]">
+                  <div className="flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 xl:min-h-[132px]">
                     <div className="mb-2 flex min-h-9 items-start justify-between gap-1.5 sm:min-h-10 sm:gap-2">
                       <h3 className="min-w-0 flex-1 pr-1 text-sm font-semibold leading-snug sm:text-base">{product.name}</h3>
                       <span className="flex max-w-[55%] shrink-0 flex-col items-end whitespace-nowrap text-right leading-tight text-[#6E6B58]">
@@ -502,7 +510,7 @@ export default function POSPage() {
                       </span>
                     </div>
 
-                    <p className="mb-4 h-8 shrink-0 overflow-hidden line-clamp-2 text-xs text-[#6E6B58]/55">
+                    <p className="mb-4 h-8 shrink-0 overflow-hidden line-clamp-2 text-xs text-[#6E6B58]/55 xl:mb-2">
                       {product.description?.trim() || (hasSizePrices(product)
                         ? `${product.name} · Choose your preferred size`
                         : product.name)}
