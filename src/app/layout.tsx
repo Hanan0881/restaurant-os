@@ -4,7 +4,7 @@ import "./globals.css";
 import AppShell from "@/components/app-shell";
 import GlassBackdrop from "@/components/glass-backdrop";
 import { RestaurantBrandingProvider } from "@/components/restaurant-branding-context";
-import PopupAnchorTracker from "@/components/popup-anchor-tracker";
+import DialogViewportPositioner from "@/components/popup-anchor-tracker";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <GlassBackdrop />
         <div className="relative z-[1] min-h-screen">
           <RestaurantBrandingProvider>
-            <PopupAnchorTracker />
+            <DialogViewportPositioner />
             <AppShell>{children}</AppShell>
           </RestaurantBrandingProvider>
         </div>
