@@ -2,6 +2,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/app-shell";
+import GlassBackdrop from "@/components/glass-backdrop";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,7 +26,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full">
-        <AppShell>{children}</AppShell>
+        <GlassBackdrop />
+        <div className="relative z-[1] min-h-screen">
+          <AppShell>{children}</AppShell>
+        </div>
       </body>
     </html>
   );

@@ -6,6 +6,7 @@ import { createClient } from "../lib/supabase-browser";
 import { canAccessPath, roleHome, type AppRole } from "../lib/app-roles";
 import AppSidebar from "./app-sidebar";
 import { AppRoleProvider } from "./app-role-context";
+import LoginReveal from "./login-reveal";
 
 type StaffProfile = {
   role: AppRole;
@@ -150,18 +151,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!authReady) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] text-[#28291F]">
-        <p className="text-sm text-[#6E6B58]">Checking sign-in and staff access…</p>
+      <main className="flex min-h-screen items-center justify-center px-5 text-[#240c16]">
+        <div className="ros-glass-card rounded-2xl px-6 py-4 text-sm font-medium text-[#240c16]/80">
+          Checking sign-in and staff access…
+        </div>
       </main>
     );
   }
 
   if (!profile) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 text-[#28291F]">
-        <div className="max-w-lg rounded-2xl border border-[#596333]/35 bg-[#FCFAF2] p-6 text-center">
+      <main className="flex min-h-screen items-center justify-center px-5 text-[#240c16]">
+        <div className="ros-glass-card max-w-lg rounded-3xl p-7 text-center">
           <h1 className="text-xl font-bold">{accessError ? "Could not verify restaurant access" : "Restaurant access is not assigned"}</h1>
-          <p className="mt-3 text-sm leading-6 text-[#6E6B58]">{accessError || "Ask the administrator to assign your staff role."}</p>
+          <p className="mt-3 text-sm leading-6 text-[#240c16]/70">{accessError || "Ask the administrator to assign your staff role."}</p>
           <button
             type="button"
             onClick={async () => {
@@ -172,7 +175,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               await supabase.auth.signOut({ scope: "local" });
               router.replace("/login");
             }}
-            className="mt-5 rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold hover:bg-[#748044]"
+            className="mt-5 rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#9f1d48]/30 hover:brightness-110"
           >
             {accessError ? "Try again" : "Return to sign in"}
           </button>
@@ -183,24 +186,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (profile.must_change_password && pathname !== "/change-password") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] text-sm text-[#6E6B58]">
-        Taking you to the required password setup…
+      <main className="flex min-h-screen items-center justify-center px-5 text-sm text-[#240c16]/80">
+        <div className="ros-glass-card rounded-2xl px-6 py-4 font-medium">
+          Taking you to the required password setup…
+        </div>
       </main>
     );
   }
 
   if (!canAccessPath(profile.role, pathname)) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] text-sm text-[#6E6B58]">
-        Opening your staff workspace…
+      <main className="flex min-h-screen items-center justify-center px-5 text-sm text-[#240c16]/80">
+        <div className="ros-glass-card rounded-2xl px-6 py-4 font-medium">
+          Opening your staff workspace…
+        </div>
       </main>
     );
   }
 
   return (
     <AppRoleProvider role={profile.role}>
+      <LoginReveal active={profile.role === "admin"} />
       {pathname === "/" ? children : (
-        <div className="flex min-h-screen flex-col bg-[#F7F3E8] lg:flex-row">
+        <div className="flex min-h-screen flex-col lg:flex-row">
           <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} />
           <div className="min-w-0 flex-1">{children}</div>
         </div>

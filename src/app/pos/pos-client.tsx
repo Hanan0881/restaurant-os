@@ -448,7 +448,7 @@ export default function POSPage() {
               <button
                 key={item}
                 onClick={() => setCategory(item)}
-                className={`shrink-0 rounded-xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-sm font-medium transition ${
+                className={`ros-hover-shine shrink-0 rounded-xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-sm font-medium transition ${
                   category === item
                     ? "bg-[#596333] text-white shadow-lg"
                     : "border border-[#596333]/25 bg-[#FCFAF2] text-[#6E6B58]/80 hover:text-white"
@@ -472,7 +472,7 @@ export default function POSPage() {
                   onClick={() => hasSizePrices(product)
                     ? setSelectedSizeProduct(product)
                     : addToCart(product)}
-                  className="group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
+                  className="ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
                   <div className="relative -mx-px -mt-px h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
@@ -593,7 +593,7 @@ export default function POSPage() {
                     <button
                       key={type}
                       onClick={() => setOrderType(type)}
-                      className={`rounded-lg border px-2 py-3 text-xs font-semibold ${
+                      className={`ros-hover-shine rounded-lg border px-2 py-3 text-xs font-semibold ${
                         orderType === type
                           ? "border-[#99A269] bg-[#596333]/50 text-white"
                           : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
@@ -712,7 +712,7 @@ export default function POSPage() {
                   <button
                     key={method}
                     onClick={() => setPayment(method)}
-                    className={`rounded-lg border px-3 py-3 text-sm font-semibold ${
+                    className={`ros-hover-shine rounded-lg border px-3 py-3 text-sm font-semibold ${
                       payment === method
                         ? "border-[#99A269] bg-[#596333]/40 text-white"
                         : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
@@ -747,7 +747,7 @@ export default function POSPage() {
             <button
               onClick={completeOrder}
               disabled={cart.length === 0 || saving}
-              className={`w-full rounded-xl py-4 text-sm font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
+              className={`ros-hover-shine w-full rounded-xl py-4 text-sm font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
             >
               {isWaiter && <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" className="mr-2 h-4 w-4" />}
               {saving ? "Saving Order..." : `${isWaiter ? "Confirm & Send to Kitchen" : "Complete Order"} - ${money(total)}`}
@@ -760,7 +760,7 @@ export default function POSPage() {
                 setError("");
               }}
               disabled={cart.length === 0 || saving}
-              className="w-full rounded-xl border border-[#596333]/25 py-3 text-xs font-semibold text-[#6E6B58]/70 disabled:opacity-30"
+              className="ros-hover-shine w-full rounded-xl border border-[#596333]/25 py-3 text-xs font-semibold text-[#6E6B58]/70 disabled:opacity-30"
             >
               Clear Cart
             </button>

@@ -101,6 +101,43 @@ type Order = {
 
 const statuses = ["All", "Pending", "Preparing", "Ready", "Completed", "Cancelled"];
 const workflowStages: OrderStatus[] = ["Pending", "Preparing", "Ready", "Completed"];
+
+function useCountUp(target: number, duration = 1000) {
+  const [display, setDisplay] = useState(0);
+  const rafRef = useRef<number>(0);
+  const startRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    startRef.current = null;
+    window.cancelAnimationFrame(rafRef.current);
+    if (!target) { setDisplay(0); return; }
+
+    const step = (now: number) => {
+      if (!startRef.current) startRef.current = now;
+      const p = Math.min((now - startRef.current) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 4); // easeOutQuart
+      setDisplay(Math.round(target * eased));
+      if (p < 1) rafRef.current = window.requestAnimationFrame(step);
+    };
+    rafRef.current = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafRef.current);
+  }, [target, duration]);
+  return display;
+}
+
+function AnimatedStatCard({ status, value, loading }: { status: string; value: number; loading: boolean }) {
+  const animatedValue = useCountUp(loading ? 0 : value);
+  return (
+    <div className="ros-hover-shine rounded-2xl border border-white/10 bg-[#FCFAF2] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-xl">
+      <p className="text-sm text-[#6A695A]">{status}</p>
+      {loading ? (
+        <div className="ros-skeleton mt-2 h-9 w-16 rounded-lg" />
+      ) : (
+        <p key={status} className="ros-num-pop mt-2 text-3xl font-bold">{animatedValue}</p>
+      )}
+    </div>
+  );
+}
 const defaultReceiptSettings: ReceiptSettings = {
   restaurant_name: "Restaurant",
   receipt_logo_url: null,
@@ -1161,13 +1198,7 @@ export default function OrdersPage() {
 
         <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {statuses.slice(1).map((status) => (
-            <div
-              key={status}
-              className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-5"
-            >
-              <p className="text-sm text-[#6A695A]">{status}</p>
-              <p className="mt-2 text-3xl font-bold">{count(status)}</p>
-            </div>
+            <AnimatedStatCard key={status} status={status} value={count(status)} loading={loading} />
           ))}
         </div>
 
@@ -1388,7 +1419,7 @@ export default function OrdersPage() {
                   setFilter(status);
                   setVisibleOrderLimit(15);
                 }}
-                className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                className={`ros-hover-shine rounded-xl px-4 py-2 text-sm font-medium transition ${
                   filter === status
                     ? "bg-[#99A269] text-white"
                     : "bg-[#F7F3E8] text-[#6A695A] hover:bg-[#E5DFC9]"
@@ -1406,7 +1437,7 @@ export default function OrdersPage() {
           ) : isAdmin || isCashier ? (
             <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
               {displayedOrders.map((order) => (
-                <article key={order.id} className="group rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl sm:p-5">
+                <article key={order.id} className="ros-hover-shine group rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl sm:p-5">
                   <header className="flex items-start justify-between gap-3 border-b border-[#596333]/15 pb-3">
                     <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6A695A]">Order</p><h3 className="mt-1 break-all text-base font-black text-[#28291F]">#{order.order_number}</h3><p className="mt-1 text-xs text-[#6A695A]">{new Date(order.time).toLocaleString()}</p></div>
                     <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><button type="button" onClick={() => printReceipt(order)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2 text-xs font-bold text-[#414923] transition hover:bg-[#EEE8D8]"><FontAwesomeIcon icon={faPrint} aria-hidden="true" />Print receipt</button></div>

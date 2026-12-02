@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faUtensils } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
+import { LOGIN_REVEAL_STORAGE_KEY } from "../../components/login-reveal";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,6 +41,11 @@ export default function LoginPage() {
         return;
       }
 
+      try {
+        window.sessionStorage.setItem(LOGIN_REVEAL_STORAGE_KEY, "1");
+      } catch {
+        // Ignore storage errors if blocked by browser privacy settings.
+      }
       router.replace("/");
     } catch (loginError) {
       setError(
@@ -52,25 +60,25 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 py-10 text-[#28291F]">
-      <div className="w-full max-w-md rounded-3xl border border-[#596333]/40 bg-[#FCFAF2] p-8 shadow-2xl">
+    <main className="flex min-h-screen items-center justify-center px-5 py-10 text-[#240c16]">
+      <section className="ros-glass-card w-full max-w-md rounded-3xl p-8 shadow-2xl">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#596333] text-3xl">
-            🍽️
+          <div className="ros-pulse-logo mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-2xl text-white shadow-lg shadow-[#9f1d48]/35">
+            <FontAwesomeIcon icon={faUtensils} aria-hidden="true" />
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight">
+          <h1 className="text-3xl font-bold tracking-tight text-[#240c16]">
             Restaurant OS
           </h1>
 
-          <p className="mt-2 text-sm text-[#6E6B58]">
+          <p className="mt-2 text-sm text-[#240c16]/65">
             Sign in to manage your restaurant
           </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label className="mb-2 block text-sm font-semibold text-[#240c16]/80">
               Email Address
             </label>
 
@@ -80,12 +88,12 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@restaurant.com"
               required
-              className="w-full rounded-xl border border-[#596333]/50 bg-[#F7F3E8] px-4 py-3 text-white outline-none transition focus:border-[#99A269] focus:ring-2 focus:ring-[#99A269]/20"
+              className="w-full rounded-xl border border-white/85 bg-white/65 px-4 py-3 text-sm text-[#240c16] outline-none backdrop-blur-md transition placeholder:text-[#240c16]/45 focus:border-[#d93b6b]/70 focus:bg-white/85"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label className="mb-2 block text-sm font-semibold text-[#240c16]/80">
               Password
             </label>
 
@@ -95,12 +103,12 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
               required
-              className="w-full rounded-xl border border-[#596333]/50 bg-[#F7F3E8] px-4 py-3 text-white outline-none transition focus:border-[#99A269] focus:ring-2 focus:ring-[#99A269]/20"
+              className="w-full rounded-xl border border-white/85 bg-white/65 px-4 py-3 text-sm text-[#240c16] outline-none backdrop-blur-md transition placeholder:text-[#240c16]/45 focus:border-[#d93b6b]/70 focus:bg-white/85"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            <div className="rounded-xl border border-[#c82848]/35 bg-[#c82848]/15 px-4 py-3 text-sm font-medium text-[#7a1134]">
               {error}
             </div>
           )}
@@ -108,16 +116,16 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-[#596333] px-4 py-3 font-semibold text-white transition hover:bg-[#99A269] disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-xl bg-gradient-to-r from-[#e84c7a] to-[#9f1d48] px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#9f1d48]/35 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-[#6E6B58]/70">
+        <p className="mt-6 text-center text-xs text-[#240c16]/55">
           Secure restaurant management system
         </p>
-      </div>
+      </section>
     </main>
   );
 }

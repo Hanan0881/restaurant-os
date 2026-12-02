@@ -5,8 +5,23 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faArrowRightFromBracket, faBookOpen, faBoxesStacked, faChartLine, faClockRotateLeft, faGaugeHigh, faReceipt, faTable, faUsers, faUserGear, faUtensils, faBars, faXmark, faGear } from "@fortawesome/free-solid-svg-icons";
-import { faCashRegister } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowRightFromBracket,
+  faBookOpen,
+  faBoxesStacked,
+  faChartLine,
+  faClockRotateLeft,
+  faGaugeHigh,
+  faReceipt,
+  faTable,
+  faUsers,
+  faUserGear,
+  faUtensils,
+  faBars,
+  faXmark,
+  faGear,
+  faCashRegister,
+} from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
 
@@ -91,106 +106,142 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
 
   return (
     <>
-    <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-[#65703A] px-4 py-3 text-white backdrop-blur lg:hidden">
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#929B58] to-[#414923] text-sm font-bold text-white">R</div>
-        <div>
-            <p className="text-sm font-bold text-white">Restaurant OS</p>
-          <p className="text-[11px] text-[#F3F0E4]/75">{roleLabels[role]}</p>
-        </div>
-      </div>
-      <button type="button" aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-xl border border-white/20 bg-[#505A2B] p-2.5 text-white">
-        <FontAwesomeIcon icon={mobileMenuOpen ? faXmark : faBars} aria-hidden="true" className="h-5 w-5" />
-      </button>
-    </div>
-    {mobileMenuOpen && <>
-      <button type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
-      <aside className="fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col overflow-hidden border-r border-white/10 bg-[#65703A] p-5 text-white shadow-2xl lg:hidden">
-        <div className="mb-7 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#929B58] to-[#414923] text-sm font-bold">R</div>
-            <div><p className="font-bold">Restaurant OS</p><p className="text-xs text-[#F3F0E4]/75">{roleLabels[role]}</p></div>
+      <div className="ros-glass-sidebar sticky top-0 z-40 flex items-center justify-between border-b border-white/60 px-4 py-3 text-[#240c16] lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <div className="ros-pulse-logo flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-sm font-bold text-white">
+            <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
           </div>
-          <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="rounded-lg px-2 py-1 text-xl text-[#F3F0E4]"><FontAwesomeIcon icon={faXmark} aria-hidden="true" /></button>
-        </div>
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-          {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => (
-            <Link key={item.path} href={item.path} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${pathname === item.path ? "active-nav-item bg-[#F1EAD5] text-[#3C4524]" : "text-[#F3F0E4]/85 hover:bg-[#505A2B] hover:text-white"}`}>
-              <NavIcon name={item.icon} /><span>{item.name}</span>
-            </Link>
-          ))}
-        </nav>
-        <div className="mt-4 border-t border-white/15 pt-4">
-          <p className="truncate text-sm font-semibold text-white">{accountTitle}</p>
-          <p className="truncate text-xs text-[#F3F0E4]/75">{accountRole}</p>
-          <button onClick={handleLogout} className="mt-3 w-full rounded-xl border border-red-500/20 px-4 py-3 text-left text-sm font-medium text-red-300">Log out</button>
-        </div>
-      </aside>
-    </>}
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-[#414923]/30 bg-[#65703A] p-5 text-white lg:flex">
-      <div className="mb-10 flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#929B58] to-[#414923] shadow-lg shadow-[#414923]/25">
-          <FontAwesomeIcon icon={faUtensils} className="h-6 w-6 text-[#28291F]" aria-hidden="true" />
-        </div>
-
-        <div className="min-w-0">
-          <h1 className="text-lg font-bold tracking-tight text-[#28291F]">
-            Restaurant OS
-          </h1>
-          <p className="text-xs text-[#F3F0E4]/75">
-            Management System
-          </p>
-        </div>
-      </div>
-
-      <p className="mb-4 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F3F0E4]/70">
-        Workspace
-      </p>
-
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-        {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => {
-          const active = pathname === item.path;
-
-          return (
-            <Link
-              key={item.path}
-              href={item.path}
-              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
-                active
-                  ? "active-nav-item bg-[#F1EAD5] text-[#3C4524] shadow-lg shadow-black/10"
-                  : "text-[#F3F0E4]/85 hover:bg-[#505A2B] hover:text-white"
-              }`}
-            >
-              <NavIcon name={item.icon} />
-              <span>{item.name}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="shrink-0 space-y-4 border-t border-white/15 pt-5">
-        <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-[#505A2B] p-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1EAD5] font-bold text-[#3C4524]">
-            {(accountTitle.charAt(0) || "U").toUpperCase()}
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-white">
-              {accountTitle}
-            </p>
-            <p className="truncate text-xs text-[#F3F0E4]/75">{accountRole}</p>
+          <div>
+            <p className="text-sm font-bold text-[#240c16]">Restaurant OS</p>
+            <p className="text-[11px] text-[#240c16]/65">{roleLabels[role]}</p>
           </div>
         </div>
-
         <button
-          onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-xl border border-red-500/20 px-4 py-3 text-left text-sm font-medium text-red-300 transition hover:bg-red-500/10"
+          type="button"
+          aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen((open) => !open)}
+          className="ros-glass-pill rounded-xl p-2.5 text-[#240c16]"
         >
-          <FontAwesomeIcon icon={faArrowRightFromBracket} className="h-5 w-5" aria-hidden="true" />
-          Logout
+          <FontAwesomeIcon icon={mobileMenuOpen ? faXmark : faBars} aria-hidden="true" className="h-5 w-5" />
         </button>
       </div>
-    </aside>
+
+      {mobileMenuOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close navigation"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-[#3c0818]/40 backdrop-blur-sm lg:hidden"
+          />
+          <aside className="ros-glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col overflow-hidden p-5 text-[#240c16] shadow-2xl lg:hidden">
+            <div className="mb-7 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="ros-pulse-logo flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-sm font-bold text-white">
+                  <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="font-bold text-[#240c16]">Restaurant OS</p>
+                  <p className="text-xs text-[#240c16]/65">{roleLabels[role]}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation"
+                className="rounded-lg px-2 py-1 text-xl text-[#240c16]/80"
+              >
+                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+              </button>
+            </div>
+            <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+              {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-sm font-medium transition ${
+                    pathname === item.path
+                      ? "active-nav-item font-semibold"
+                      : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]"
+                  }`}
+                >
+                  <NavIcon name={item.icon} />
+                  <span>{item.name}</span>
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-4 border-t border-[#9f1d48]/15 pt-4">
+              <p className="truncate text-sm font-semibold text-[#240c16]">{accountTitle}</p>
+              <p className="truncate text-xs text-[#240c16]/65">{accountRole}</p>
+              <button
+                onClick={handleLogout}
+                className="mt-3 w-full rounded-xl border border-[#c82848]/25 bg-white/40 px-4 py-3 text-left text-sm font-semibold text-[#c82848] transition hover:bg-[#c82848]/15"
+              >
+                Log out
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
+
+      {/* Desktop Hover-Expand Frosted Glass Sidebar */}
+      <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[224px] lg:flex">
+        <div className="mb-8 flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3">
+          <div className="ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-white">
+            <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+            <h1 className="text-base font-bold tracking-tight text-[#240c16]">Restaurant OS</h1>
+            <p className="text-[11px] text-[#240c16]/60">Management System</p>
+          </div>
+        </div>
+
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden">
+          {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => {
+            const active = pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                href={item.path}
+                className={`flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-sm font-medium transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
+                  active
+                    ? "active-nav-item font-semibold"
+                    : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"
+                }`}
+              >
+                <NavIcon name={item.icon} />
+                <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+                  {item.name}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mt-3 shrink-0 space-y-2 border-t border-[#9f1d48]/15 pt-4">
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-left text-sm font-semibold text-[#c82848] transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 hover:bg-white/45"
+          >
+            <FontAwesomeIcon icon={faArrowRightFromBracket} className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+              Logout
+            </span>
+          </button>
+
+          <div className="flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap py-1.5 transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-xs font-bold text-white shadow-md shadow-[#9f1d48]/30">
+              {(accountTitle.charAt(0) || "U").toUpperCase()}
+            </div>
+            <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+              <p className="truncate text-xs font-semibold text-[#240c16]">{accountTitle}</p>
+              <p className="truncate text-[11px] text-[#240c16]/60">{accountRole}</p>
+            </div>
+          </div>
+        </div>
+      </aside>
     </>
   );
 }

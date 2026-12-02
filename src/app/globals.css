@@ -1,11 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #F7F3E8;
-  --foreground: #292A21;
-  --surface: #EEE8D8;
-  --surface-raised: #FCFAF2;
-  --accent: #68733A;
+  --background: #a03e60;
+  --foreground: #240c16;
+  --surface: rgba(255, 226, 238, 0.56);
+  --surface-raised: rgba(255, 234, 242, 0.74);
+  --accent: #9f1d48;
+  --pink: #d93b6b;
+  --rose: #9f1d48;
+  --wine: #5e0d28;
+  --muted: rgba(36, 12, 22, 0.58);
+  --muted2: rgba(36, 12, 22, 0.36);
+  color-scheme: light;
 }
 
 @theme inline {
@@ -15,10 +21,16 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* ── Base Rose-Burgundy Backdrop (fallback + theme) ── */
 body {
-  background: var(--background);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", var(--font-geist-sans), sans-serif;
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(ellipse 58% 52% at 86% 6%, #ffe4ec 0%, rgba(255, 216, 229, 0.35) 38%, transparent 62%),
+    radial-gradient(ellipse 48% 52% at 6% 8%, #f8bfd0 0%, rgba(244, 170, 194, 0.32) 40%, transparent 60%),
+    radial-gradient(ellipse 62% 54% at 12% 92%, #5a112a 0%, rgba(90, 17, 42, 0.55) 38%, transparent 64%),
+    radial-gradient(ellipse 56% 48% at 92% 90%, #460a1f 0%, rgba(70, 10, 31, 0.5) 40%, transparent 62%),
+    radial-gradient(ellipse 90% 80% at 50% 48%, #cf6f90 0%, #a03e60 55%, #75213e 100%);
 }
 
 html,
@@ -35,10 +47,214 @@ body {
   }
 }
 
+/* ── Global Blurred Photo + Glassy Pink Layer ── */
+.ros-bg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ros-bg-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.05);
+  filter: blur(5px) saturate(1.15);
+}
+
+.ros-bg-pink-glass {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 58% 52% at 86% 6%, rgba(255, 228, 236, 0.72) 0%, rgba(255, 216, 229, 0.32) 38%, transparent 62%),
+    radial-gradient(ellipse 48% 52% at 6% 8%, rgba(248, 191, 208, 0.65) 0%, rgba(244, 170, 194, 0.28) 40%, transparent 60%),
+    radial-gradient(ellipse 62% 54% at 12% 92%, rgba(90, 17, 42, 0.68) 0%, rgba(90, 17, 42, 0.42) 38%, transparent 64%),
+    radial-gradient(ellipse 56% 48% at 92% 90%, rgba(70, 10, 31, 0.65) 0%, rgba(70, 10, 31, 0.40) 40%, transparent 62%),
+    radial-gradient(ellipse 90% 80% at 50% 48%, rgba(207, 111, 144, 0.48) 0%, rgba(160, 62, 96, 0.52) 55%, rgba(117, 33, 62, 0.62) 100%);
+  backdrop-filter: blur(8px) saturate(1.25);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+}
+
+.ros-bg-orb {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  filter: blur(70px);
+  opacity: 0.52;
+  animation: ros-orb-float 14s ease-in-out infinite alternate;
+}
+
+.ros-bg-orb-top {
+  width: 420px;
+  height: 420px;
+  top: -110px;
+  right: 8%;
+  background: radial-gradient(circle, rgba(255, 222, 233, 0.95), rgba(232, 120, 158, 0.25) 70%, transparent);
+}
+
+.ros-bg-orb-bottom {
+  width: 460px;
+  height: 460px;
+  bottom: -140px;
+  left: 6%;
+  background: radial-gradient(circle, rgba(145, 22, 64, 0.75), rgba(92, 12, 38, 0.25) 70%, transparent);
+  animation-delay: -7s;
+}
+
+/* ── Admin Login Video-Style Upward Reveal Animation ── */
+.ros-login-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  overflow: hidden;
+  animation: ros-reveal-fade 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ros-login-curtain {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 70% at 20% 80%, #3a0819 0%, #16030a 65%, #0b0105 100%);
+  animation: ros-curtain-lift 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ros-login-sweep {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -35%;
+  height: 45%;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, rgba(255, 224, 236, 0.95) 0%, rgba(232, 76, 122, 0.78) 45%, rgba(159, 29, 72, 0) 100%);
+  filter: blur(22px);
+  animation: ros-sweep-up 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ros-login-orb {
+  position: absolute;
+  left: 7%;
+  bottom: 8%;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffc4d8 48%, rgba(232, 76, 122, 0.2) 100%);
+  box-shadow: 0 0 42px 14px rgba(255, 165, 200, 0.75);
+  animation: ros-orb-shoot 0.86s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ros-curtain-lift {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  58% {
+    transform: translate3d(0, -102%, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -112%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ros-sweep-up {
+  0% {
+    transform: translate3d(0, 25%, 0) scaleX(0.92);
+    opacity: 0.95;
+  }
+  60% {
+    transform: translate3d(0, -240%, 0) scaleX(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, -320%, 0) scaleX(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes ros-orb-shoot {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 1;
+  }
+  30% {
+    transform: translate3d(18px, -38vh, 0) scale(1.15);
+    opacity: 1;
+  }
+  75% {
+    transform: translate3d(28px, -110vh, 0) scale(1.5);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(32px, -135vh, 0) scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes ros-reveal-fade {
+  0%, 82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── Shared V60 Keyframes ── */
+@keyframes ros-orb-float {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(28px, 18px, 0) scale(1.08); }
+}
+
+@keyframes ros-fade-up {
+  from { opacity: 0; transform: translateY(20px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ros-scale-in {
+  from { opacity: 0; transform: scale(0.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ros-row-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes ros-ping {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 59, 107, 0.75); }
+  60% { box-shadow: 0 0 0 8px rgba(217, 59, 107, 0); }
+}
+
+@keyframes ros-pulse {
+  0%, 100% { box-shadow: 0 4px 16px rgba(159, 29, 72, 0.42); }
+  50% { box-shadow: 0 6px 28px rgba(217, 59, 107, 0.78); }
+}
+
+@keyframes page-arrive {
+  /* Opacity-only on <main> so fixed dialogs stay anchored to the viewport. */
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes surface-glow {
+  0%, 100% { opacity: 0.45; transform: translate3d(0, 0, 0) scale(1); }
+  50% { opacity: 0.8; transform: translate3d(-12px, 8px, 0) scale(1.08); }
+}
+
 main {
   width: 100%;
   min-width: 0;
   max-width: 100vw;
+  animation: page-arrive 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+main.pos-page {
+  animation: none;
 }
 
 main :where(section, article) {
@@ -47,56 +263,283 @@ main :where(section, article) {
 
 main :where(input, select, textarea) {
   max-width: 100%;
+  color: var(--foreground);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-@keyframes page-arrive {
-  /* Keep this opacity-only: a persistent transform on <main> changes the
-     containing block for fixed dialogs, making them follow document scroll. */
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* ── Reusable Rose-Pink Glass Cards & Primitives ── */
+.ros-glass-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(255, 228, 240, 0.72) 0%, rgba(255, 178, 210, 0.52) 55%, rgba(242, 142, 182, 0.44) 100%);
+  backdrop-filter: blur(26px) saturate(1.85);
+  -webkit-backdrop-filter: blur(26px) saturate(1.85);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 10px 32px rgba(72, 10, 32, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.38);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    background 0.25s ease;
 }
 
-@keyframes surface-glow {
-  0%, 100% { opacity: .45; transform: translate3d(0, 0, 0) scale(1); }
-  50% { opacity: .8; transform: translate3d(-12px, 8px, 0) scale(1.08); }
+.ros-glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.46) 48%, transparent 72%);
+  transform: translateX(-120%);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-main {
-  animation: page-arrive .42s cubic-bezier(.2,.75,.25,1) both;
+.ros-glass-card:hover {
+  background: linear-gradient(145deg, rgba(255, 235, 244, 0.82) 0%, rgba(255, 192, 218, 0.62) 55%, rgba(246, 156, 192, 0.54) 100%);
+  border-color: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    0 18px 46px rgba(72, 10, 32, 0.24),
+    inset 0 1px 1px #ffffff,
+    inset 0 -1px 0 rgba(255, 255, 255, 0.52);
 }
 
-/* Keep fixed POS order controls anchored to the viewport while the menu scrolls. */
-main.pos-page {
-  animation: none;
+.ros-glass-card:hover::before {
+  transform: translateX(120%);
 }
 
+.ros-glass-stat {
+  background: linear-gradient(145deg, rgba(255, 226, 238, 0.78) 0%, rgba(255, 168, 204, 0.58) 58%, rgba(242, 134, 176, 0.50) 100%);
+}
+
+.ros-glass-stat:hover {
+  background: linear-gradient(145deg, rgba(255, 234, 243, 0.86) 0%, rgba(255, 182, 214, 0.68) 58%, rgba(246, 148, 186, 0.60) 100%);
+  transform: translateY(-5px);
+}
+
+.ros-glass-sidebar {
+  background: linear-gradient(180deg, rgba(255, 226, 238, 0.66) 0%, rgba(246, 162, 194, 0.46) 100%);
+  backdrop-filter: blur(30px) saturate(1.85);
+  -webkit-backdrop-filter: blur(30px) saturate(1.85);
+  border-right: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 4px 0 28px rgba(72, 10, 32, 0.14), inset -1px 0 0 rgba(255, 255, 255, 0.5);
+}
+
+.ros-glass-pill {
+  background: rgba(255, 232, 242, 0.64);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.92), 0 4px 14px rgba(72, 10, 32, 0.08);
+}
+
+.ros-crimson-box {
+  background: linear-gradient(145deg, #8b173d 0%, #580b25 100%);
+  border: 1px solid rgba(255, 195, 214, 0.28);
+  box-shadow: 0 12px 28px rgba(72, 8, 28, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.ros-animate-up {
+  animation: ros-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ros-pulse-logo {
+  animation: ros-pulse 3s ease-in-out infinite;
+}
+
+.ros-ping-dot {
+  animation: ros-ping 2.2s ease-in-out infinite;
+}
+
+/* ── Global Legacy Palette Override: Apply Rose-Pink Glass System to ALL Pages ── */
+
+/* Outer page wrappers become transparent so the blurred room photo & pink glass show everywhere */
+main[class*="bg-[#F7F3E8]"],
+div.min-h-screen[class*="bg-[#F7F3E8]"] {
+  background-color: transparent;
+  background-image: none;
+  color: var(--foreground);
+}
+
+/* Inner soft containers / inputs / tracks with #F7F3E8 */
+main [class*="bg-[#F7F3E8]"]:not(.min-h-screen),
+[class*="bg-[#F7F3E8]"]:not(.min-h-screen):not(main) {
+  background-color: rgba(255, 230, 240, 0.54);
+  border-color: rgba(255, 255, 255, 0.78);
+}
+
+/* All cream/surface cards (#FCFAF2, #EEE8D8, #EFE9D8, #F1EAD5, #E7E1D0, #EEE6D4) become vibrant pink glass */
+[class*="bg-[#FCFAF2]"],
+[class*="bg-[#EEE8D8]"],
+[class*="bg-[#EFE9D8]"],
+[class*="bg-[#F1EAD5]"],
+[class*="bg-[#E7E1D0]"],
+[class*="bg-[#EEE6D4]"] {
+  background: linear-gradient(145deg, rgba(255, 228, 240, 0.72) 0%, rgba(255, 178, 210, 0.52) 55%, rgba(242, 142, 182, 0.44) 100%);
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  border-color: rgba(255, 255, 255, 0.84);
+  box-shadow:
+    0 10px 30px rgba(72, 10, 32, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92);
+}
+
+/* Keep form inputs & selects crisp and readable */
+:is(input, select, textarea)[class*="bg-[#FCFAF2]"],
+:is(input, select, textarea)[class*="bg-[#F7F3E8]"],
+:is(input, select, textarea)[class*="bg-[#EEE8D8]"] {
+  background: rgba(255, 240, 246, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(255, 255, 255, 0.88);
+  color: var(--foreground);
+}
+
+/* Keep fixed modals/drawers highly legible over dark modal backdrops */
+[class*="fixed"][class*="inset-0"] [class*="bg-[#FCFAF2]"],
+[class*="fixed"][class*="inset-0"] [class*="bg-[#EEE8D8]"],
+[class*="fixed"][class*="inset-0"] [class*="bg-[#F7F3E8]"] {
+  background: linear-gradient(145deg, rgba(255, 238, 245, 0.94) 0%, rgba(255, 214, 230, 0.90) 100%);
+  backdrop-filter: blur(28px) saturate(1.85);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85);
+  border-color: rgba(255, 255, 255, 0.95);
+}
+
+/* Solid olive buttons & primary actions -> vibrant rose-crimson gradient */
+:is(button, a)[class*="bg-[#596333]"]:not([class*="bg-[#596333]/"]),
+:is(button, a)[class*="bg-[#65703A]"]:not([class*="bg-[#65703A]/"]),
+:is(button, a)[class*="bg-[#748044]"]:not([class*="bg-[#748044]/"]),
+:is(button, a)[class*="bg-[#414923]"]:not([class*="bg-[#414923]/"]),
+:is(button, a)[class*="bg-[#505A2B]"]:not([class*="bg-[#505A2B]/"]),
+:is(button, a)[class*="bg-[#99A269]"]:not([class*="bg-[#99A269]/"]),
+:is(button, a)[class*="from-[#596333]"] {
+  background: linear-gradient(135deg, #e84c7a, #9f1d48);
+  border-color: rgba(255, 220, 232, 0.65);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(159, 29, 72, 0.30);
+}
+
+:is(button, a)[class*="bg-[#596333]"]:not([class*="bg-[#596333]/"]):hover,
+:is(button, a)[class*="bg-[#748044]"]:not([class*="bg-[#748044]/"]):hover,
+:is(button, a)[class*="from-[#596333]"]:hover {
+  background: linear-gradient(135deg, #f05a88, #b32252);
+  box-shadow: 0 10px 26px rgba(159, 29, 72, 0.40);
+}
+
+/* Soft tinted olive badges/boxes -> soft pink glass tint */
+[class*="bg-[#596333]/"],
+[class*="bg-[#99A269]/"],
+[class*="bg-[#748044]/"],
+[class*="bg-[#65703A]/"] {
+  background-color: rgba(217, 59, 107, 0.14);
+}
+
+/* Solid olive bars & indicators */
+div[class*="bg-[#99A269]"]:not([class*="bg-[#99A269]/"]),
+span[class*="bg-[#99A269]"]:not([class*="bg-[#99A269]/"]),
+div[class*="bg-[#596333]"]:not([class*="bg-[#596333]/"]):not(button) {
+  background: linear-gradient(90deg, #e84c7a, #9f1d48);
+}
+
+/* Olive borders -> frosted white / rose borders */
+[class*="border-[#596333]"],
+[class*="border-[#414923]"],
+[class*="border-[#748044]"],
+[class*="border-[#99A269]"],
+[class*="border-[#6E6B58]"] {
+  border-color: rgba(255, 255, 255, 0.78);
+}
+
+/* Olive/brown text -> crisp plum & rose ink */
+[class*="text-[#28291F]"],
+[class*="text-[#292A21]"] {
+  color: var(--foreground);
+}
+
+main .text-white {
+  color: var(--foreground);
+}
+
+main :is(button, a).text-white,
+main :is(button, a) .text-white,
+.ros-crimson-box,
+.ros-crimson-box .text-white {
+  color: #ffffff;
+}
+
+main [class*="text-[#6E6B58]"],
+main [class*="text-[#6A695A]"],
+main [class*="text-[#514F42]"],
+[class*="text-[#6E6B58]"],
+[class*="text-[#6A695A]"],
+[class*="text-[#514F42]"] {
+  color: rgba(36, 12, 22, 0.68) !important;
+}
+
+[class*="text-[#596333]"],
+[class*="text-[#748044]"],
+[class*="text-[#99A269]"],
+[class*="text-[#6C7541]"],
+[class*="text-[#3C4524]"] {
+  color: var(--rose);
+}
+
+main [class*="placeholder:text-[#6E6B58]"]::placeholder {
+  color: rgba(36, 12, 22, 0.48);
+  opacity: 1;
+}
+
+main :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: rgba(217, 59, 107, 0.65);
+  box-shadow: 0 0 0 3px rgba(217, 59, 107, 0.22);
+}
+
+/* ── Staggered Entrance & Smooth Hover Animations Across All Pages ── */
+main > div > section,
+main > section,
 main section,
 main article {
-  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+  animation: ros-fade-up 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.28s ease;
+}
+
+main section:nth-of-type(2) { animation-delay: 0.06s; }
+main section:nth-of-type(3) { animation-delay: 0.12s; }
+main section:nth-of-type(4) { animation-delay: 0.18s; }
+
+main tbody tr {
+  transition: background-color 0.16s ease;
+}
+
+main tbody tr:hover {
+  background-color: rgba(255, 236, 244, 0.48);
 }
 
 main article img {
-  transition: transform .35s cubic-bezier(.2,.75,.25,1), filter .35s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
 }
 
 main button:not(:disabled),
 main a {
-  transition: transform .18s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease, color .2s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
 main button:not(:disabled):active,
 main a:active {
-  transform: scale(.98);
+  transform: scale(0.98);
 }
 
 main :is(button, a) .svg-inline--fa {
-  transition: transform .2s cubic-bezier(.2,.75,.25,1);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   main article:hover {
-    transform: translateY(-2px) scale(1.01);
-    box-shadow: 0 16px 32px rgb(4 8 15 / 18%);
+    transform: translateY(-4px);
+    box-shadow: 0 18px 42px rgba(72, 10, 32, 0.22);
   }
 
   main article:hover img {
@@ -106,42 +549,12 @@ main :is(button, a) .svg-inline--fa {
 
   main button:not(:disabled):hover,
   main a:hover {
-    transform: translateY(-1px) scale(1.02);
+    transform: translateY(-2px);
   }
 
   main :is(button, a):hover .svg-inline--fa {
     transform: scale(1.1);
   }
-}
-
-main :is(input, select, textarea) {
-  color: #28291F;
-  transition: border-color .18s ease, box-shadow .18s ease;
-}
-
-main .text-white {
-  color: #28291F;
-}
-
-main :is(button, a).text-white,
-main :is(button, a) .text-white {
-  color: #FFFFFF;
-}
-
-main [class*="text-[#6E6B58]"],
-main [class*="text-[#6A695A]"] {
-  color: #514F42 !important;
-}
-
-main [class*="placeholder:text-[#6E6B58]"]::placeholder {
-  color: #6A695A;
-  opacity: 1;
-}
-
-main :is(input, select, textarea):focus-visible {
-  outline: none;
-  border-color: #748044;
-  box-shadow: 0 0 0 3px rgb(116 128 68 / 20%);
 }
 
 .heading-glow {
@@ -151,7 +564,10 @@ main :is(input, select, textarea):focus-visible {
 .active-nav-item {
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgb(65 73 35 / 24%), inset 0 1px rgb(255 255 255 / 24%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 224, 236, 0.78)) !important;
+  color: var(--rose) !important;
+  border-color: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 6px 18px rgba(120, 20, 54, 0.14), inset 0 1px rgba(255, 255, 255, 0.9);
 }
 
 .active-nav-item::before {
@@ -159,7 +575,7 @@ main :is(input, select, textarea):focus-visible {
   inset: 20% auto 20% 0;
   width: 3px;
   border-radius: 0 4px 4px 0;
-  background: #748044;
+  background: linear-gradient(180deg, #e84c7a, #9f1d48);
   content: "";
 }
 
@@ -206,8 +622,6 @@ body::-webkit-scrollbar,
 
 @media (max-width: 639px) {
   main :where(h1, h2, h3) {
-    /* Let normal word wrapping happen; `anywhere` can turn tight flex text into
-       a character-by-character column when a neighboring badge expands. */
     overflow-wrap: break-word;
     word-break: normal;
   }
@@ -230,11 +644,138 @@ body::-webkit-scrollbar,
   transform-origin: 50% 15%;
 }
 
+/* ── Skeleton Loading Shimmer ── */
+@keyframes ros-skeleton-wave {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+.ros-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 220, 236, 0.45) 25%,
+    rgba(255, 255, 255, 0.76) 50%,
+    rgba(255, 220, 236, 0.45) 75%
+  );
+  background-size: 200% 100%;
+  animation: ros-skeleton-wave 1.5s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+/* ── One-shot Glass Shimmer on Click ── */
+@keyframes ros-shimmer-once {
+  0%   { transform: translateX(-150%) skewX(-16deg); opacity: 0; }
+  18%  { opacity: 1; }
+  100% { transform: translateX(150%) skewX(-16deg); opacity: 0; }
+}
+
+.ros-shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.ros-shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  width: 52%;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.82) 50%,
+    transparent 80%
+  );
+  transform: translateX(-150%) skewX(-16deg);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.ros-shimmer-btn.ros-shimmer-active::after {
+  animation: ros-shimmer-once 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ── Classy White Sweep on Hover (works on cards, buttons, stat tiles) ── */
+.ros-hover-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.ros-hover-shine::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  width: 52%;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.82) 50%,
+    transparent 80%
+  );
+  transform: translateX(-160%) skewX(-16deg);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .ros-hover-shine:hover::after {
+    transform: translateX(260%) skewX(-16deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ros-hover-shine::after {
+    display: none;
+  }
+}
+
+
+/* ── SVG Line Chart Draw-on Animation ── */
+@keyframes ros-path-draw {
+  from { stroke-dashoffset: 3000; }
+  to   { stroke-dashoffset: 0; }
+}
+
+.ros-chart-draw {
+  stroke-dasharray: 3000;
+  animation: ros-path-draw 1.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.1s;
+}
+
+@keyframes ros-area-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.ros-area-fade {
+  animation: ros-area-fade 1.1s ease-out 0.35s both;
+}
+
+@keyframes ros-point-pop {
+  from { opacity: 0; transform: scale(0); transform-box: fill-box; transform-origin: center; }
+  to   { opacity: 1; transform: scale(1); transform-box: fill-box; transform-origin: center; }
+}
+
+.ros-point-pop {
+  animation: ros-point-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Stat Number Pop-in ── */
+@keyframes ros-num-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.86); }
+  to   { opacity: 1; transform: translateY(0)   scale(1); }
+}
+
+.ros-num-pop {
+  display: inline-block;
+  animation: ros-num-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
-    animation-duration: .01ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -187,10 +187,10 @@ export default function AnalyticsPage() {
   const maxItemQuantity = Math.max(1, ...topItems.map((item) => item.quantity));
 
   const stats = [
-    { title: "Total Revenue", value: formatMoney(revenue), icon: faSackDollar, style: "from-[#E9BC63] to-[#C87942]" },
-    { title: "Total Orders", value: String(orders.length), icon: faReceipt, style: "from-[#79B9D0] to-[#477E96]" },
-    { title: "Average Paid Order", value: formatMoney(averageOrder), icon: faChartPie, style: "from-[#B49AD7] to-[#8065A5]" },
-    { title: "Customers", value: String(customerCount), icon: faUsers, style: "from-[#8DBA84] to-[#54875A]" },
+    { title: "Total Revenue", value: formatMoney(revenue), icon: faSackDollar, style: "from-[#f06292] to-[#9f1d48]" },
+    { title: "Total Orders", value: String(orders.length), icon: faReceipt, style: "from-[#e57373] to-[#b71c3a]" },
+    { title: "Average Paid Order", value: formatMoney(averageOrder), icon: faChartPie, style: "from-[#f48fb1] to-[#ad1457]" },
+    { title: "Customers", value: String(customerCount), icon: faUsers, style: "from-[#ef9a9a] to-[#8e1438]" },
   ];
 
   return (
@@ -203,7 +203,7 @@ export default function AnalyticsPage() {
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">Could not load analytics: {error}</p>}
 
         <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((stat) => <div key={stat.title} className="group rounded-2xl bg-[#FCFAF2] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-sm text-[#6A695A]">{stat.title}</p><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${stat.style} text-[#FCFAF2] shadow-md`}><FontAwesomeIcon icon={stat.icon} aria-hidden="true" /></span></div><h2 className="mt-3 text-2xl font-bold">{loading ? "Loading…" : stat.value}</h2><p className="mt-3 text-sm text-[#6A695A]">{period}</p></div>)}
+          {stats.map((stat) => <div key={stat.title} className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-sm text-[#6A695A]">{stat.title}</p><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${stat.style} text-[#FCFAF2] shadow-md`}><FontAwesomeIcon icon={stat.icon} aria-hidden="true" /></span></div><h2 className="mt-3 text-2xl font-bold">{loading ? "Loading…" : stat.value}</h2><p className="mt-3 text-sm text-[#6A695A]">{period}</p></div>)}
         </div>
 
         <div className="mb-8 rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
@@ -211,15 +211,15 @@ export default function AnalyticsPage() {
           <p className="mb-8 text-sm text-[#6A695A]">Paid orders by {period === "This Year" ? "month" : "day"}; cancelled orders are excluded.</p>
           {loading ? <p className="py-16 text-center text-sm text-[#6A695A]">Loading sales…</p> : (
             <div className="rounded-2xl bg-gradient-to-b from-[#F4E7C7]/45 via-[#EEF0DF]/35 to-transparent px-1 pt-2">
-              <svg viewBox="0 0 700 205" preserveAspectRatio="none" role="img" aria-label={`Paid sales line chart for ${period.toLowerCase()}`} className="h-48 w-full sm:h-60">
+              <svg key={period} viewBox="0 0 700 205" preserveAspectRatio="none" role="img" aria-label={`Paid sales line chart for ${period.toLowerCase()}`} className="h-48 w-full sm:h-60">
                 <defs>
-                  <linearGradient id="analytics-sales-line" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#D39445" /><stop offset="55%" stopColor="#8F9958" /><stop offset="100%" stopColor="#477E70" /></linearGradient>
-                  <linearGradient id="analytics-sales-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#D39445" stopOpacity=".25" /><stop offset="100%" stopColor="#8F9958" stopOpacity=".01" /></linearGradient>
+                  <linearGradient id="analytics-sales-line" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#e84c7a" /><stop offset="100%" stopColor="#9f1d48" /></linearGradient>
+                  <linearGradient id="analytics-sales-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#e84c7a" stopOpacity=".30" /><stop offset="100%" stopColor="#e84c7a" stopOpacity=".01" /></linearGradient>
                 </defs>
-                {[42, 92, 142, 192].map((y) => <line key={y} x1="24" x2="676" y1={y} y2={y} stroke="#596333" strokeOpacity=".12" strokeDasharray="4 6" />)}
-                {salesArea && <path d={salesArea} fill="url(#analytics-sales-area)" />}
-                {salesLine && <path d={salesLine} fill="none" stroke="url(#analytics-sales-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-                {salesChartPoints.map((point, index) => <circle key={`${point.label}-${index}`} cx={point.x} cy={point.y} r="4.5" fill="#FCFAF2" stroke="#71814A" strokeWidth="2.5" vectorEffect="non-scaling-stroke"><title>{`${point.label}: ${formatMoney(point.amount)}`}</title></circle>)}
+                {[42, 92, 142, 192].map((y) => <line key={y} x1="24" x2="676" y1={y} y2={y} stroke="#9f1d48" strokeOpacity=".12" strokeDasharray="4 6" />)}
+                {salesArea && <path d={salesArea} fill="url(#analytics-sales-area)" className="ros-area-fade" />}
+                {salesLine && <path d={salesLine} fill="none" stroke="url(#analytics-sales-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="ros-chart-draw" />}
+                {salesChartPoints.map((point, index) => <circle key={`${point.label}-${index}`} cx={point.x} cy={point.y} r="4.5" fill="#ffffff" stroke="#c82d62" strokeWidth="2.5" vectorEffect="non-scaling-stroke" className="ros-point-pop" style={{ animationDelay: `${0.5 + index * 0.04}s` }}><title>{`${point.label}: ${formatMoney(point.amount)}`}</title></circle>)}
               </svg>
               <div className="-mt-1 flex justify-between gap-1 px-1">
                 {sales.map((point, index) => (period !== "This Month" || index % 5 === 0 || index === sales.length - 1) && <span key={`${point.label}-${index}`} className="min-w-0 flex-1 truncate text-center text-[10px] font-medium text-[#6E6B58]/75 sm:text-xs">{point.label}</span>)}
