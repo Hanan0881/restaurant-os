@@ -783,12 +783,12 @@ export default function POSPage() {
 
       {selectedSizeProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-6 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="pos-size-title" className="w-full max-w-md rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-6 shadow-2xl">
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-3">
                   {selectedSizeProduct.image_url ? <img src={selectedSizeProduct.image_url} alt="" data-pos-size-product-image={selectedSizeProduct.id} className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEE8D8] text-2xl">🍽️</span>}
-                  <div><h2 className="text-xl font-bold">Choose a Size</h2><p className="mt-1 text-sm text-[#6E6B58]/65">{selectedSizeProduct.name}</p></div>
+                  <div><h2 id="pos-size-title" className="text-xl font-bold">Choose a Size</h2><p className="mt-1 text-sm text-[#6E6B58]/65">{selectedSizeProduct.name}</p></div>
                 </div>
               </div>
               <button

@@ -429,10 +429,13 @@ export default function MenuPage() {
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="menu-item-form-title"
               onSubmit={saveItem}
               className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-6"
             >
-              <h2 className="mb-6 text-xl font-bold">
+              <h2 id="menu-item-form-title" className="mb-6 text-xl font-bold">
                 {editingId !== null ? "Edit Food Item" : "Add New Food Item"}
               </h2>
 
