@@ -77,7 +77,7 @@ export function NavIcon({ name }: { name: IconName }) {
 
 export default function AppSidebar({ role, email, displayName }: { role: AppRole; email: string; displayName: string | null }) {
   const pathname = usePathname();
-  const { restaurantName } = useRestaurantBranding();
+  const { restaurantName, restaurantLogoUrl } = useRestaurantBranding();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const accountTitle = role === "admin" ? "Restaurant Owner" : displayName?.trim() || email;
@@ -110,12 +110,12 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
     <>
       <div className="ros-glass-sidebar sticky top-0 z-40 flex items-center justify-between border-b border-white/60 px-4 py-3 text-[#240c16] lg:hidden">
         <div className="flex items-center gap-2.5">
-          <div className="ros-pulse-logo flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-sm font-bold text-white">
-            <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
+          <div className={`ros-pulse-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
+            {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />}
           </div>
-          <div>
-            <p className="text-sm font-bold text-[#240c16]">{restaurantName}</p>
-            <p className="text-[11px] text-[#240c16]/65">{roleLabels[role]}</p>
+          <div className="min-w-0">
+            <p className="max-w-[min(55vw,14rem)] truncate text-base font-extrabold tracking-tight text-[#240c16]">{restaurantName}</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#240c16]/65">Management System</p>
           </div>
         </div>
         <button
@@ -140,12 +140,12 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
           <aside className="ros-glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col overflow-hidden p-5 text-[#240c16] shadow-2xl lg:hidden">
             <div className="mb-7 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="ros-pulse-logo flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-sm font-bold text-white">
-                  <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
+                <div className={`ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
+                  {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />}
                 </div>
-                <div>
-                  <p className="font-bold text-[#240c16]">{restaurantName}</p>
-                  <p className="text-xs text-[#240c16]/65">{roleLabels[role]}</p>
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-extrabold tracking-tight text-[#240c16]">{restaurantName}</p>
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#240c16]/65">Management System</p>
                 </div>
               </div>
               <button
@@ -191,12 +191,12 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
       {/* Desktop Hover-Expand Frosted Glass Sidebar */}
       <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[224px] lg:flex">
         <div className="mb-8 flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3">
-          <div className="ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-white">
-            <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />
+          <div className={`ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
+            {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />}
           </div>
           <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
-            <h1 className="text-base font-bold tracking-tight text-[#240c16]">{restaurantName}</h1>
-            <p className="text-[11px] text-[#240c16]/60">Management System</p>
+            <h1 className="max-w-[150px] truncate text-lg font-extrabold leading-tight tracking-tight text-[#240c16]">{restaurantName}</h1>
+            <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#240c16]/65">Management System</p>
           </div>
         </div>
 

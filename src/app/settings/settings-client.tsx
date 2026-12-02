@@ -142,16 +142,16 @@ export default function SettingsClient() {
       : "Restaurant location saved. Guest QR orders must now be placed within this radius.");
   }
 
-  async function uploadReceiptLogo(file?: File) {
+  async function uploadRestaurantLogo(file?: File) {
     if (!file) return;
-    setReceiptError("");
-    setReceiptMessage("");
+    setBrandingError("");
+    setBrandingMessage("");
     if (!file.type.startsWith("image/")) {
-      setReceiptError("Choose an image file for the receipt logo.");
+      setBrandingError("Choose an image file for the restaurant logo.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setReceiptError("The logo image must be 5 MB or smaller.");
+      setBrandingError("The logo image must be 5 MB or smaller.");
       return;
     }
     setReceiptLogoUploading(true);
@@ -164,11 +164,11 @@ export default function SettingsClient() {
     });
     setReceiptLogoUploading(false);
     if (uploadError) {
-      setReceiptError(uploadError.message);
+      setBrandingError(uploadError.message);
       return;
     }
     setReceiptLogoUrl(supabase.storage.from("product-images").getPublicUrl(data.path).data.publicUrl);
-    setReceiptMessage("Logo uploaded. Save receipt settings to use it on printed receipts.");
+    setBrandingMessage("Restaurant logo uploaded. Save website branding to apply it.");
   }
 
   async function uploadHeadingImage(file?: File) {
@@ -219,6 +219,7 @@ export default function SettingsClient() {
       .from("restaurant_settings")
       .update({
         restaurant_name: trimmedName,
+        receipt_logo_url: receiptLogoUrl.trim() || null,
         heading_background_image_url: headingImageUrl.trim() || null,
         heading_background_opacity: opacity,
         updated_at: new Date().toISOString(),
@@ -230,7 +231,7 @@ export default function SettingsClient() {
       return;
     }
     await refreshBranding();
-    setBrandingMessage("Website name and heading appearance saved across the app.");
+    setBrandingMessage("Restaurant name, logo, and heading appearance saved across the app.");
   }
 
   async function saveReceiptSettings(event: FormEvent<HTMLFormElement>) {
@@ -315,6 +316,19 @@ export default function SettingsClient() {
               <input required maxLength={100} value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} placeholder="Your restaurant name" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>
             <div className="sm:col-span-2">
+              <p className="text-sm font-medium text-[#514F42]">Restaurant logo</p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {receiptLogoUrl && <img src={receiptLogoUrl} alt="Restaurant logo preview" className="h-16 w-16 rounded-xl border border-[#596333]/20 bg-white object-contain p-1" />}
+                <label className="cursor-pointer rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm font-semibold text-[#414923] transition hover:bg-[#F7F3E8]">
+                  {receiptLogoUploading ? "Uploading logo…" : "Upload restaurant logo"}
+                  <input type="file" accept="image/*" disabled={receiptLogoUploading} onChange={(event) => { void uploadRestaurantLogo(event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
+                </label>
+                {receiptLogoUrl && <button type="button" onClick={() => setReceiptLogoUrl("")} className="text-sm font-semibold text-red-800">Remove logo</button>}
+              </div>
+              <input value={receiptLogoUrl} onChange={(event) => setReceiptLogoUrl(event.target.value)} placeholder="Or paste a public logo image URL" className="mt-3 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+              <p className="mt-1 text-xs text-[#6A695A]">This logo appears beside your restaurant name in the sidebar and on receipts. Upload up to 5 MB or use a public image URL.</p>
+            </div>
+            <div className="sm:col-span-2">
               <p className="text-sm font-medium text-[#514F42]">Page heading background image</p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 {headingImageUrl && <img src={headingImageUrl} alt="Page heading background preview" className="h-16 w-28 rounded-xl border border-[#596333]/20 object-cover" />}
@@ -331,7 +345,7 @@ export default function SettingsClient() {
               <input id="heading-image-opacity" type="range" min="0" max="50" step="1" value={headingImageOpacity} onChange={(event) => setHeadingImageOpacity(event.target.value)} className="mt-3 block w-full accent-[#9f1d48] sm:max-w-md" />
               <span className="mt-1 block text-xs font-normal text-[#6A695A]">Adjust how visible the image is under the pink tint.</span>
             </label>
-            <div className="sm:col-span-2"><button disabled={brandingSaving || headingImageUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{brandingSaving ? "Saving website branding…" : "Save website branding"}</button></div>
+            <div className="sm:col-span-2"><button disabled={brandingSaving || headingImageUploading || receiptLogoUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{brandingSaving ? "Saving website branding…" : "Save website branding"}</button></div>
           </form>}
         </section>}
 
@@ -386,19 +400,6 @@ export default function SettingsClient() {
             <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Receipt address
               <input maxLength={200} value={receiptAddress} onChange={(event) => setReceiptAddress(event.target.value)} placeholder="Restaurant address" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>
-            <div className="sm:col-span-2">
-              <p className="text-sm font-medium text-[#514F42]">Receipt logo</p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                {receiptLogoUrl && <img src={receiptLogoUrl} alt="Receipt logo preview" className="h-16 w-16 rounded-xl border border-[#596333]/20 bg-white object-contain p-1" />}
-                <label className="cursor-pointer rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm font-semibold text-[#414923] transition hover:bg-[#F7F3E8]">
-                  {receiptLogoUploading ? "Uploading logo…" : "Choose logo image"}
-                  <input type="file" accept="image/*" disabled={receiptLogoUploading} onChange={(event) => { void uploadReceiptLogo(event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
-                </label>
-                {receiptLogoUrl && <button type="button" onClick={() => setReceiptLogoUrl("")} className="text-sm font-semibold text-red-800">Remove logo</button>}
-              </div>
-              <input value={receiptLogoUrl} onChange={(event) => setReceiptLogoUrl(event.target.value)} placeholder="Or paste a public logo image URL" className="mt-3 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
-              <p className="mt-1 text-xs text-[#6A695A]">Upload an image up to 5 MB or use a public image URL.</p>
-            </div>
             <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Footer message
               <textarea maxLength={240} rows={2} value={receiptFooter} onChange={(event) => setReceiptFooter(event.target.value)} placeholder="Thank you for your visit!" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>
