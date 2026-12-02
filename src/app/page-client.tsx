@@ -529,7 +529,7 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <h3 className="text-2xl font-bold tracking-tight text-[#240c16] tabular-nums sm:text-[1.75rem]">
-                  <AnimatedNumber value={stat.value} loading={statsLoading} duration={450} className="ros-num-pop" />
+                  <AnimatedNumber value={stat.value} loading={statsLoading} duration={450} className="ros-num-pop whitespace-nowrap" />
                 </h3>
                 <p className="mt-1.5 text-xs text-[#240c16]/55">{stat.note}</p>
               </div>

@@ -13,9 +13,10 @@ export default function AnimatedNumber({
   duration?: number;
   className?: string;
 }) {
+  const currencyMatch = typeof value === "string" ? value.match(/^(Rs\.\s*)([\d,]+(?:\.\d+)?)$/) : null;
   const numericValue = typeof value === "number"
     ? value
-    : Number(value.replace(/,/g, "").replace(/[^\d.-]/g, ""));
+    : Number((currencyMatch?.[2] || value).replace(/,/g, "").replace(/[^\d.-]/g, ""));
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
@@ -36,7 +37,6 @@ export default function AnimatedNumber({
   if (loading) return <span className={className}>—</span>;
   if (!Number.isFinite(numericValue)) return <span className={className}>{value}</span>;
 
-  const prefix = typeof value === "string" ? value.match(/^[^\d-]*/)?.[0] || "" : "";
-  const suffix = typeof value === "string" ? value.match(/[^\d]*$/)?.[0] || "" : "";
-  return <span className={className}>{prefix}{display.toLocaleString("en-PK")}{suffix}</span>;
+  const prefix = currencyMatch?.[1] || "";
+  return <span className={className}>{prefix}{display.toLocaleString("en-PK")}</span>;
 }
