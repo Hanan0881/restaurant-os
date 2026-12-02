@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -161,7 +161,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function OrdersPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const appRole = useAppRole();
   const isAdmin = appRole === "admin";
   const isKitchen = appRole === "kitchen";
@@ -192,6 +192,7 @@ export default function OrdersPage() {
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
   const [pendingCancel, setPendingCancel] = useState<Order | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null);
+  const [formOptionsLoading, setFormOptionsLoading] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const [latestNewOrder, setLatestNewOrder] = useState<{
     orderNumber: string;
@@ -205,6 +206,7 @@ export default function OrdersPage() {
   const orderStatusRevisionRef = useRef(0);
   const loadingDataRef = useRef(false);
   const loadAgainRef = useRef(false);
+  const formOptionsLoadedRef = useRef(false);
 
   useEffect(() => {
     if (!canViewPaymentDetails) return;
@@ -247,6 +249,45 @@ export default function OrdersPage() {
     guestRequestSoundEnabledRef.current = enabled;
     setGuestRequestSoundEnabled(enabled);
   }, []);
+
+  useEffect(() => {
+    if (!showForm || !isAdmin || formOptionsLoadedRef.current) return;
+    let active = true;
+    setFormOptionsLoading(true);
+
+    void Promise.all([
+      supabase
+        .from("restaurant_tables")
+        .select("id, table_number")
+        .eq("status", "Available")
+        .order("table_number"),
+      supabase
+        .from("menu_items")
+        .select("id, name, price, price_medium, price_large, price_xl, discount_percentage, category")
+        .eq("is_available", true)
+        .order("name"),
+    ]).then(([tableResult, menuResult]) => {
+      if (!active) return;
+      if (tableResult.error || menuResult.error) {
+        setError(tableResult.error?.message || menuResult.error?.message || "Could not load order form options.");
+        return;
+      }
+
+      const tables = (tableResult.data || []) as RestaurantTable[];
+      setAvailableTables(tables);
+      setSelectedTableId((current) => current && tables.some((table) => String(table.id) === current)
+        ? current
+        : String(tables[0]?.id ?? ""));
+      setMenuItems((menuResult.data || []) as MenuItem[]);
+      formOptionsLoadedRef.current = true;
+    }).catch((loadError) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : "Could not load order form options.");
+    }).finally(() => {
+      if (active) setFormOptionsLoading(false);
+    });
+
+    return () => { active = false; };
+  }, [showForm, isAdmin, supabase]);
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -457,9 +498,18 @@ export default function OrdersPage() {
       return;
     }
 
-    const orderResult = isKitchen
-      ? await supabase.rpc("kitchen_orders_for_app")
-      : await supabase.from("orders").select("*").order("created_at", { ascending: false });
+    const inventoryRequest = isAdmin || isKitchen
+      ? supabase
+        .from("inventory")
+        .select("id, item_name, quantity, minimum_quantity, unit")
+        .order("item_name")
+      : Promise.resolve({ data: null, error: null });
+    const [orderResult, inventoryResult] = await Promise.all([
+      isKitchen
+        ? supabase.rpc("kitchen_orders_for_app")
+        : supabase.from("orders").select("*").order("created_at", { ascending: false }),
+      inventoryRequest,
+    ]);
     const { data: orderData, error: orderError } = orderResult;
 
     if (orderError) {
@@ -468,42 +518,8 @@ export default function OrdersPage() {
       return;
     }
 
-    const { data: tableData, error: tableError } = await supabase
-      .from("restaurant_tables")
-      .select("id, table_number")
-      .eq("status", "Available")
-      .order("table_number");
-
-    if (tableError) {
-      setError(tableError.message);
-      setLoading(false);
-      return;
-    }
-    const tables = (tableData || []) as RestaurantTable[];
-    setAvailableTables(tables);
-    setSelectedTableId((current) => current && tables.some((table) => String(table.id) === current)
-      ? current
-      : String(tables[0]?.id ?? ""));
-
-    const { data: menuData, error: menuError } = await supabase
-      .from("menu_items")
-      .select("id, name, price, price_medium, price_large, price_xl, discount_percentage, category")
-      .eq("is_available", true)
-      .order("name");
-
-    if (menuError) {
-      setError(menuError.message);
-      setLoading(false);
-      return;
-    }
-
-    setMenuItems((menuData || []) as MenuItem[]);
-
     if (isAdmin || isKitchen) {
-      const { data: inventoryData, error: inventoryError } = await supabase
-        .from("inventory")
-        .select("id, item_name, quantity, minimum_quantity, unit")
-        .order("item_name");
+      const { data: inventoryData, error: inventoryError } = inventoryResult;
       if (inventoryError) {
         setLowStockItems([]);
       } else {
@@ -540,34 +556,34 @@ export default function OrdersPage() {
         .filter((id): id is number => id != null)
         .map(Number))] : [];
 
-      if (menuItemIds.length > 0) {
-        const { data: recipes, error: recipeError } = await supabase
+      const recipeRequest = menuItemIds.length > 0
+        ? supabase
           .from("recipe_items")
           .select("menu_item_id, variant_size")
-          .in("menu_item_id", menuItemIds);
-
-        if (recipeError) {
-          setError(`Could not check menu recipes: ${recipeError.message}`);
-          setLoading(false);
-          return;
-        }
-        recipeData = recipes || [];
-      }
-
-      if (isAdmin) {
-        const { data: deductionData, error: deductionError } = await supabase
+          .in("menu_item_id", menuItemIds)
+        : Promise.resolve({ data: [], error: null });
+      const deductionRequest = isAdmin
+        ? supabase
           .from("inventory_transactions")
           .select("order_id")
           .eq("transaction_type", "order_deduction")
-          .in("order_id", rawOrders.map((order: any) => order.id));
+          .in("order_id", rawOrders.map((order: any) => order.id))
+        : Promise.resolve({ data: [], error: null });
+      const [recipeResult, deductionResult] = await Promise.all([recipeRequest, deductionRequest]);
 
-        if (deductionError) {
-          setError(deductionError.message);
-          setLoading(false);
-          return;
-        }
-        deductedOrderIds = new Set((deductionData || []).map((row) => Number(row.order_id)));
+      if (recipeResult.error) {
+        setError(`Could not check menu recipes: ${recipeResult.error.message}`);
+        setLoading(false);
+        return;
       }
+      recipeData = recipeResult.data || [];
+
+      if (deductionResult.error) {
+        setError(deductionResult.error.message);
+        setLoading(false);
+        return;
+      }
+      deductedOrderIds = new Set((deductionResult.data || []).map((row) => Number(row.order_id)));
     }
 
     const recipeKeys = new Set(recipeData.map((recipe) =>
@@ -1213,6 +1229,12 @@ export default function OrdersPage() {
                 Close
               </button>
             </div>
+
+            {formOptionsLoading && (
+              <p role="status" className="mb-4 rounded-xl border border-[#748044]/20 bg-[#F7F3E8] px-4 py-3 text-sm text-[#6A695A]">
+                Loading menu and table options…
+              </p>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
