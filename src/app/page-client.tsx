@@ -8,15 +8,9 @@ import {
   faCartShopping,
   faChartPie,
   faUsers,
-  faUtensils,
   faMagnifyingGlass,
-  faGear,
-  faArrowRightFromBracket,
-  faBars,
-  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
-import { NavIcon, type IconName } from "@/components/app-sidebar";
 import AnimatedNumber from "@/components/animated-number";
 
 type Period = "Today" | "This Week" | "This Month" | "This Year";
@@ -87,38 +81,12 @@ function salesLabels(period: Period, now: Date) {
   });
 }
 
-const navigation: { name: string; icon: IconName }[] = [
-  { name: "Dashboard", icon: "dashboard" },
-  { name: "Orders", icon: "orders" },
-  { name: "POS System", icon: "pos" },
-  { name: "Menu", icon: "menu" },
-  { name: "Inventory", icon: "inventory" },
-  { name: "Tables", icon: "tables" },
-  { name: "Customers", icon: "customers" },
-  { name: "Analytics", icon: "analytics" },
-  { name: "Staff Access", icon: "staff" },
-  { name: "Staff Activity", icon: "activity" },
-];
-
 export default function Dashboard() {
   const router = useRouter();
   const supabase = createClient();
 
-  async function handleLogout() {
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-
-    if (error) {
-      alert("Logout failed: " + error.message);
-      return;
-    }
-
-    window.location.replace("/login");
-  }
-
-  const [activePage, setActivePage] = useState("Dashboard");
   const [period, setPeriod] = useState<Period>("This Week");
   const [search, setSearch] = useState("");
-  const [mobileMenu, setMobileMenu] = useState(false);
   const [orders, setOrders] = useState<DashboardOrder[]>([]);
   const [products, setProducts] = useState<PopularProduct[]>([]);
   const [sales, setSales] = useState<{ day: string; amount: number }[]>([]);
@@ -315,135 +283,13 @@ export default function Dashboard() {
   const totalSummaryOrders = (summary.Completed || 0) + (summary.Preparing || 0) + (summary.Pending || 0);
   const labelStep = sales.length <= 12 ? 1 : sales.length <= 20 ? 2 : 4;
 
-  function navigateTo(name: string) {
-    const routes: Record<string, string> = {
-      "POS System": "/pos",
-      Orders: "/orders",
-      Menu: "/menu",
-      Inventory: "/inventory",
-      Tables: "/tables",
-      Customers: "/customers",
-      Analytics: "/analytics",
-      "Staff Access": "/staff",
-      "Staff Activity": "/activity",
-    };
-    if (routes[name]) {
-      router.push(routes[name]);
-      setMobileMenu(false);
-      return;
-    }
-    setActivePage(name);
-    setMobileMenu(false);
-  }
-
   return (
-    <div className="min-h-screen text-[#240c16] lg:flex">
-      {/* Mobile overlay */}
-      {mobileMenu && (
-        <div
-          className="fixed inset-0 z-40 bg-[#3c0818]/40 backdrop-blur-sm lg:hidden"
-          onClick={() => setMobileMenu(false)}
-        />
-      )}
+    <main className="min-h-screen min-w-0 flex-1 p-5 sm:p-6 lg:px-8 lg:py-7">
 
-      {/* Hover-Expand Frosted Glass Sidebar */}
-      <aside
-        className={`group/sidebar ros-glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[220px] flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[transform,width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] lg:sticky lg:top-0 lg:h-screen lg:w-[64px] lg:translate-x-0 lg:hover:w-[224px] ${
-          mobileMenu ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <div className="mb-7 flex items-center gap-3 overflow-hidden whitespace-nowrap px-0.5 lg:justify-center lg:gap-0 lg:px-0 lg:transition-all lg:duration-300 lg:group-hover/sidebar:justify-start lg:group-hover/sidebar:gap-3 lg:group-hover/sidebar:px-0.5">
-          <div className="ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-white">
-            <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-[#240c16] transition-all duration-200 lg:w-0 lg:overflow-hidden lg:opacity-0 lg:group-hover/sidebar:w-auto lg:group-hover/sidebar:opacity-100">
-            Restaurant OS
-          </span>
-          <button
-            className="ml-auto rounded-lg px-2 py-1 text-[#240c16]/75 lg:hidden"
-            onClick={() => setMobileMenu(false)}
-            aria-label="Close navigation"
-          >
-            <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-          </button>
-        </div>
-
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden">
-          {navigation.map((item) => {
-            const isActive = activePage === item.name;
-            return (
-              <button
-                key={item.name}
-                onClick={() => navigateTo(item.name)}
-                className={`flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 lg:justify-center lg:gap-0 lg:px-0 lg:duration-300 lg:group-hover/sidebar:justify-start lg:group-hover/sidebar:gap-3 lg:group-hover/sidebar:px-3 ${
-                  isActive
-                    ? "active-nav-item font-semibold"
-                    : "border-transparent text-[#240c16]/65 hover:translate-x-0.5 hover:bg-white/50 hover:text-[#9f1d48]"
-                }`}
-              >
-                <NavIcon name={item.icon} />
-                <span className="transition-all duration-200 lg:w-0 lg:overflow-hidden lg:opacity-0 lg:group-hover/sidebar:w-auto lg:group-hover/sidebar:opacity-100">
-                  {item.name}
-                </span>
-                {item.name === "Orders" && (
-                  <span className="ml-auto flex h-4 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] px-1.5 text-[10px] font-bold text-white transition-all duration-200 lg:ml-0 lg:w-0 lg:min-w-0 lg:overflow-hidden lg:px-0 lg:opacity-0 lg:group-hover/sidebar:ml-auto lg:group-hover/sidebar:w-auto lg:group-hover/sidebar:min-w-[18px] lg:group-hover/sidebar:px-1.5 lg:group-hover/sidebar:opacity-100">
-                    {loading ? "…" : summary.Pending || 0}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="mt-3 shrink-0 space-y-1.5 border-t border-[#9f1d48]/15 pt-3.5">
-          <button
-            onClick={() => router.push("/settings")}
-            className={`flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-all lg:justify-center lg:gap-0 lg:px-0 lg:duration-300 lg:group-hover/sidebar:justify-start lg:group-hover/sidebar:gap-3 lg:group-hover/sidebar:px-3 ${
-              activePage === "Settings"
-                ? "active-nav-item font-semibold"
-                : "border-transparent text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"
-            }`}
-          >
-            <FontAwesomeIcon icon={faGear} aria-hidden="true" className="h-5 w-5 shrink-0" />
-            <span className="transition-all duration-200 lg:w-0 lg:overflow-hidden lg:opacity-0 lg:group-hover/sidebar:w-auto lg:group-hover/sidebar:opacity-100">
-              Settings
-            </span>
-          </button>
-
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-semibold text-[#c82848] transition lg:justify-center lg:gap-0 lg:px-0 lg:duration-300 lg:group-hover/sidebar:justify-start lg:group-hover/sidebar:gap-3 lg:group-hover/sidebar:px-3 hover:bg-white/45"
-          >
-            <FontAwesomeIcon icon={faArrowRightFromBracket} aria-hidden="true" className="h-5 w-5 shrink-0" />
-            <span className="transition-all duration-200 lg:w-0 lg:overflow-hidden lg:opacity-0 lg:group-hover/sidebar:w-auto lg:group-hover/sidebar:opacity-100">
-              Logout
-            </span>
-          </button>
-
-          <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap px-2 py-1.5 lg:justify-center lg:gap-0 lg:px-0 lg:transition-all lg:duration-300 lg:group-hover/sidebar:justify-start lg:group-hover/sidebar:gap-3 lg:group-hover/sidebar:px-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-xs font-bold text-white shadow-md shadow-[#9f1d48]/35">
-              R
-            </div>
-            <div className="min-w-0 transition-all duration-200 lg:w-0 lg:overflow-hidden lg:opacity-0 lg:group-hover/sidebar:w-auto lg:group-hover/sidebar:opacity-100">
-              <p className="truncate text-xs font-semibold text-[#240c16]">Restaurant Owner</p>
-              <p className="truncate text-[11px] text-[#240c16]/60">Administrator</p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main */}
-      <main className="min-w-0 flex-1 p-5 sm:p-6 lg:px-8 lg:py-7">
         {/* Header */}
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileMenu(true)}
-              className="ros-glass-pill flex h-10 w-10 items-center justify-center rounded-xl text-[#240c16] lg:hidden"
-              aria-label="Open menu"
-            >
-              <FontAwesomeIcon icon={faBars} aria-hidden="true" className="h-4 w-4" />
-            </button>
+
             <div>
               <p className="mb-0.5 text-xs font-medium text-[#240c16]/60">Workspace / Overview</p>
               <h2 className="text-2xl font-bold tracking-tight text-[#240c16] sm:text-3xl">Dashboard</h2>
@@ -809,7 +655,6 @@ export default function Dashboard() {
         <footer className="py-6 text-center text-xs text-white/75">
           Restaurant OS &#169; 2026 &#183; Management Dashboard
         </footer>
-      </main>
-    </div>
+    </main>
   );
 }

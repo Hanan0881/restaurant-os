@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-browser";
 import { canAccessPath, roleHome, type AppRole } from "../lib/app-roles";
@@ -24,6 +24,9 @@ function withTimeout<T>(request: PromiseLike<T>, milliseconds: number, message: 
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const currentPathRef = useRef(pathname);
+  currentPathRef.current = pathname;
+  const isGuestRoute = pathname.startsWith("/guest/");
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [authReady, setAuthReady] = useState(false);
@@ -38,7 +41,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       if (checkingSession) return;
       checkingSession = true;
       try {
-      if (pathname.startsWith("/guest/")) {
+      if (isGuestRoute) {
         setAuthReady(true);
         return;
       }
@@ -55,7 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         await supabase.auth.signOut({ scope: "local" });
         if (!active) return;
         setAuthReady(true);
-        if (pathname !== "/login") router.replace("/login");
+        if (currentPathRef.current !== "/login") router.replace("/login");
         return;
       }
 
@@ -95,15 +98,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const nextProfile = { ...staff, must_change_password: Boolean(staff.must_change_password) } as StaffProfile;
       setProfile(nextProfile);
       setAccessError("");
-      if (nextProfile.must_change_password && pathname !== "/change-password") {
-        router.replace("/change-password");
-      } else if (!nextProfile.must_change_password && pathname === "/change-password") {
-        router.replace(roleHome[nextProfile.role]);
-      } else if (pathname === "/login") {
-        router.replace(roleHome[nextProfile.role]);
-      } else if (!canAccessPath(nextProfile.role, pathname)) {
-        router.replace(roleHome[nextProfile.role]);
-      }
       setAuthReady(true);
       } catch (checkError) {
         if (!active) return;
@@ -124,14 +118,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setAccessError("");
         setAuthReady(false);
-        if (!pathname.startsWith("/guest/")) router.replace("/login");
+        if (!currentPathRef.current.startsWith("/guest/")) router.replace("/login");
+      } else if (event === "SIGNED_IN") {
+        setAuthReady(false);
+        window.setTimeout(() => void checkSession(), 0);
       }
     });
 
     const recheckAccess = () => {
       if (document.visibilityState === "visible") void checkSession();
     };
-    const accessCheckInterval = pathname !== "/login" && !pathname.startsWith("/guest/")
+    const accessCheckInterval = !isGuestRoute
       ? window.setInterval(recheckAccess, 15000)
       : null;
     window.addEventListener("focus", recheckAccess);
@@ -144,10 +141,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", recheckAccess);
       authListener.subscription.unsubscribe();
     };
-  }, [pathname, router, supabase]);
+  }, [isGuestRoute, router, supabase]);
+
+  useEffect(() => {
+    if (!authReady || !profile || isGuestRoute) return;
+    if (profile.must_change_password && pathname !== "/change-password") {
+      router.replace("/change-password");
+    } else if (!profile.must_change_password && pathname === "/change-password") {
+      router.replace(roleHome[profile.role]);
+    } else if (pathname === "/login") {
+      router.replace(roleHome[profile.role]);
+    } else if (!canAccessPath(profile.role, pathname)) {
+      router.replace(roleHome[profile.role]);
+    }
+  }, [authReady, isGuestRoute, pathname, profile, router]);
 
   if (pathname === "/login") return <>{children}</>;
-  if (pathname.startsWith("/guest/")) return <>{children}</>;
+  if (isGuestRoute) return <>{children}</>;
 
   if (!authReady) {
     return (
@@ -207,12 +217,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AppRoleProvider role={profile.role}>
       <LoginReveal active={profile.role === "admin"} />
-      {pathname === "/" ? children : (
-        <div className="flex min-h-screen flex-col lg:flex-row">
-          <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} />
-          <div className="min-w-0 flex-1">{children}</div>
-        </div>
-      )}
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} />
+        <div key={pathname} className="app-route-content min-w-0 flex-1">{children}</div>
+      </div>
     </AppRoleProvider>
   );
 }

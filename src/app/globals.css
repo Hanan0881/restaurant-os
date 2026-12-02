@@ -725,6 +725,21 @@ body::-webkit-scrollbar,
   will-change: transform, opacity;
 }
 
+@keyframes app-route-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.app-route-content {
+  animation: app-route-enter 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-route-content {
+    animation: none;
+  }
+}
+
 .ros-hover-shine::after {
   content: "";
   position: absolute;
