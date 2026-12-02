@@ -1435,9 +1435,9 @@ export default function OrdersPage() {
               Loading orders from Supabase...
             </p>
           ) : isAdmin || isCashier ? (
-            <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               {displayedOrders.map((order) => (
-                <article key={order.id} className="ros-hover-shine group rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl sm:p-5">
+                <article key={order.id} className="ros-hover-shine group min-w-0 rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-3 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl">
                   <header className="flex items-start justify-between gap-3 border-b border-[#596333]/15 pb-3">
                     <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6A695A]">Order</p><h3 className="mt-1 break-all text-base font-black text-[#28291F]">#{order.order_number}</h3><p className="mt-1 text-xs text-[#6A695A]">{new Date(order.time).toLocaleString()}</p></div>
                     <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><button type="button" onClick={() => printReceipt(order)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2 text-xs font-bold text-[#414923] transition hover:bg-[#EEE8D8]"><FontAwesomeIcon icon={faPrint} aria-hidden="true" />Print receipt</button></div>
