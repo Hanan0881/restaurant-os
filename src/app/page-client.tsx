@@ -12,6 +12,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import AnimatedNumber from "@/components/animated-number";
+import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 
 type Period = "Today" | "This Week" | "This Month" | "This Year";
 type OrderRow = {
@@ -82,6 +83,7 @@ function salesLabels(period: Period, now: Date) {
 }
 
 export default function Dashboard() {
+  const { restaurantName, headingImageUrl, headingImageOpacity } = useRestaurantBranding();
   const router = useRouter();
   const supabase = createClient();
 
@@ -287,11 +289,13 @@ export default function Dashboard() {
     <main className="min-h-screen min-w-0 flex-1 p-5 sm:p-6 lg:px-8 lg:py-7">
 
         {/* Header */}
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="ros-glass-card relative isolate mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl px-5 py-4 sm:px-6">
+          {headingImageUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center" style={{ backgroundImage: `url("${headingImageUrl.replaceAll('"', "%22")}")`, opacity: headingImageOpacity / 100 }} />}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-[#ffe3ef]/70 via-[#fff1f7]/50 to-[#ffbfd8]/60" />
+          <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
 
             <div>
-              <p className="mb-0.5 text-xs font-medium text-[#240c16]/60">Workspace / Overview</p>
+              <p className="mb-0.5 text-xs font-medium text-[#240c16]/70">{restaurantName} / Overview</p>
               <h2 className="text-2xl font-bold tracking-tight text-[#240c16] sm:text-3xl">Dashboard</h2>
               <p className="mt-0.5 text-xs text-[#240c16]/65 sm:text-sm">
                 Welcome back! Here&apos;s what&apos;s happening today.
@@ -299,7 +303,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="relative z-10 flex items-center gap-2.5">
             <div className="ros-glass-pill hidden items-center gap-2 rounded-full px-4 py-2 sm:flex">
               <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" className="h-3.5 w-3.5 text-[#240c16]/55" />
               <input
@@ -653,7 +657,7 @@ export default function Dashboard() {
         </section>
 
         <footer className="py-6 text-center text-xs text-white/75">
-          Restaurant OS &#169; 2026 &#183; Management Dashboard
+          {restaurantName} &#169; 2026 &#183; Management Dashboard
         </footer>
     </main>
   );

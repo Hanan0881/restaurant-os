@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
+import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 
 type Item = {
   id: number;
@@ -39,6 +40,7 @@ type GuestOrder = {
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
 export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
+  const { restaurantName } = useRestaurantBranding();
   const [tableName, setTableName] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -561,7 +563,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </Link>
               )}
               <p className="truncate text-[10px] font-semibold uppercase tracking-[.18em] text-[#6E6B58]/75 sm:text-xs">
-                Restaurant OS · Guest menu{preview ? " preview" : ""}
+                {restaurantName} · Guest menu{preview ? " preview" : ""}
               </p>
               <h1 className="mt-0.5 text-xl font-black sm:text-2xl">Menu</h1>
               <p className="text-xs text-[#6E6B58] sm:text-sm">Table {tableName || "…"} · Dine in</p>

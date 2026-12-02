@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLock, faUser } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { useAppRole } from "@/components/app-role-context";
+import PageHeading from "@/components/page-heading";
 import { roleLabels } from "@/lib/app-roles";
+import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 
 export default function SettingsClient() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const role = useAppRole();
+  const { refreshBranding } = useRestaurantBranding();
   const [email, setEmail] = useState("Loading account…");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -34,6 +37,12 @@ export default function SettingsClient() {
   const [receiptLogoUploading, setReceiptLogoUploading] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [receiptError, setReceiptError] = useState("");
+  const [headingImageUrl, setHeadingImageUrl] = useState("");
+  const [headingImageOpacity, setHeadingImageOpacity] = useState("18");
+  const [brandingSaving, setBrandingSaving] = useState(false);
+  const [headingImageUploading, setHeadingImageUploading] = useState(false);
+  const [brandingMessage, setBrandingMessage] = useState("");
+  const [brandingError, setBrandingError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -53,7 +62,7 @@ export default function SettingsClient() {
     let active = true;
     void supabase
       .from("restaurant_settings")
-      .select("latitude, longitude, order_radius_m, restaurant_name, receipt_logo_url, receipt_address, receipt_phone, receipt_footer")
+      .select("latitude, longitude, order_radius_m, restaurant_name, receipt_logo_url, receipt_address, receipt_phone, receipt_footer, heading_background_image_url, heading_background_opacity")
       .eq("id", 1)
       .maybeSingle()
       .then(({ data, error: loadError }) => {
@@ -66,6 +75,8 @@ export default function SettingsClient() {
           setRestaurantLongitude(data.longitude == null ? "" : String(data.longitude));
           setOrderRadius(String(data.order_radius_m ?? 100));
           setRestaurantName(data.restaurant_name || "Restaurant");
+          setHeadingImageUrl(data.heading_background_image_url || "");
+          setHeadingImageOpacity(String(data.heading_background_opacity ?? 18));
           setReceiptLogoUrl(data.receipt_logo_url || "");
           setReceiptAddress(data.receipt_address || "");
           setReceiptPhone(data.receipt_phone || "");
@@ -160,19 +171,76 @@ export default function SettingsClient() {
     setReceiptMessage("Logo uploaded. Save receipt settings to use it on printed receipts.");
   }
 
+  async function uploadHeadingImage(file?: File) {
+    if (!file) return;
+    setBrandingError("");
+    setBrandingMessage("");
+    if (!file.type.startsWith("image/")) {
+      setBrandingError("Choose an image file for the page heading.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setBrandingError("The heading image must be 5 MB or smaller.");
+      return;
+    }
+    setHeadingImageUploading(true);
+    const extension = file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "jpg";
+    const path = `heading-backgrounds/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const { data, error: uploadError } = await supabase.storage.from("product-images").upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type,
+    });
+    setHeadingImageUploading(false);
+    if (uploadError) {
+      setBrandingError(uploadError.message);
+      return;
+    }
+    setHeadingImageUrl(supabase.storage.from("product-images").getPublicUrl(data.path).data.publicUrl);
+    setBrandingMessage("Heading image uploaded. Save website branding to apply it.");
+  }
+
+  async function saveWebsiteBranding(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBrandingError("");
+    setBrandingMessage("");
+    const trimmedName = restaurantName.trim();
+    const opacity = Number(headingImageOpacity);
+    if (!trimmedName) {
+      setBrandingError("Enter your restaurant name.");
+      return;
+    }
+    if (!Number.isInteger(opacity) || opacity < 0 || opacity > 50) {
+      setBrandingError("Image opacity must be between 0% and 50%.");
+      return;
+    }
+    setBrandingSaving(true);
+    const { error: saveError } = await supabase
+      .from("restaurant_settings")
+      .update({
+        restaurant_name: trimmedName,
+        heading_background_image_url: headingImageUrl.trim() || null,
+        heading_background_opacity: opacity,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", 1);
+    setBrandingSaving(false);
+    if (saveError) {
+      setBrandingError(saveError.message);
+      return;
+    }
+    await refreshBranding();
+    setBrandingMessage("Website name and heading appearance saved across the app.");
+  }
+
   async function saveReceiptSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setReceiptError("");
     setReceiptMessage("");
-    if (!restaurantName.trim()) {
-      setReceiptError("Enter the restaurant name shown on receipts.");
-      return;
-    }
     setReceiptSaving(true);
     const { error: saveError } = await supabase
       .from("restaurant_settings")
       .update({
-        restaurant_name: restaurantName.trim(),
         receipt_logo_url: receiptLogoUrl.trim() || null,
         receipt_address: receiptAddress.trim() || null,
         receipt_phone: receiptPhone.trim() || null,
@@ -213,11 +281,7 @@ export default function SettingsClient() {
   return (
     <main className="min-h-screen px-4 py-6 text-[#28291F] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
-        <header className="mb-7">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#68733A]">Restaurant OS</p>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Settings</h1>
-          <p className="mt-2 text-sm text-[#514F42]">Manage your sign-in account and password.</p>
-        </header>
+        <PageHeading title="Settings" subtitle="Manage restaurant branding, order location, receipts, and your sign-in password." />
 
         <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
@@ -238,6 +302,38 @@ export default function SettingsClient() {
             </div>
           </dl>
         </section>
+
+        {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
+            <div><h2 className="font-semibold">Website branding</h2><p className="text-sm text-[#514F42]">Set the restaurant name shown across the website and style the page headings.</p></div>
+          </div>
+          {brandingError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{brandingError}</p>}
+          {brandingMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{brandingMessage}</p>}
+          {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading website branding…</p> : <form onSubmit={saveWebsiteBranding} className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-[#514F42] sm:col-span-2">Restaurant name
+              <input required maxLength={100} value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} placeholder="Your restaurant name" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+            </label>
+            <div className="sm:col-span-2">
+              <p className="text-sm font-medium text-[#514F42]">Page heading background image</p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {headingImageUrl && <img src={headingImageUrl} alt="Page heading background preview" className="h-16 w-28 rounded-xl border border-[#596333]/20 object-cover" />}
+                <label className="cursor-pointer rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm font-semibold text-[#414923] transition hover:bg-[#F7F3E8]">
+                  {headingImageUploading ? "Uploading image…" : "Choose heading image"}
+                  <input type="file" accept="image/*" disabled={headingImageUploading} onChange={(event) => { void uploadHeadingImage(event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
+                </label>
+                {headingImageUrl && <button type="button" onClick={() => setHeadingImageUrl("")} className="text-sm font-semibold text-red-800">Remove image</button>}
+              </div>
+              <input value={headingImageUrl} onChange={(event) => setHeadingImageUrl(event.target.value)} placeholder="Or paste a public image URL" className="mt-3 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
+              <p className="mt-1 text-xs text-[#6A695A]">This image appears only behind page headings, with a soft pink tint. Upload up to 5 MB or paste a public image URL.</p>
+            </div>
+            <label className="text-sm font-medium text-[#514F42] sm:col-span-2" htmlFor="heading-image-opacity">Image opacity · {headingImageOpacity}%
+              <input id="heading-image-opacity" type="range" min="0" max="50" step="1" value={headingImageOpacity} onChange={(event) => setHeadingImageOpacity(event.target.value)} className="mt-3 block w-full accent-[#9f1d48] sm:max-w-md" />
+              <span className="mt-1 block text-xs font-normal text-[#6A695A]">Adjust how visible the image is under the pink tint.</span>
+            </label>
+            <div className="sm:col-span-2"><button disabled={brandingSaving || headingImageUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{brandingSaving ? "Saving website branding…" : "Save website branding"}</button></div>
+          </form>}
+        </section>}
 
         {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
@@ -279,14 +375,11 @@ export default function SettingsClient() {
         {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
-            <div><h2 className="font-semibold">Receipt appearance</h2><p className="text-sm text-[#514F42]">Customize the name, logo, contact details, and message on printed receipts.</p></div>
+            <div><h2 className="font-semibold">Receipt appearance</h2><p className="text-sm text-[#514F42]">Customize the logo, contact details, and message on printed receipts.</p></div>
           </div>
           {receiptError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{receiptError}</p>}
           {receiptMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{receiptMessage}</p>}
           {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading receipt settings…</p> : <form onSubmit={saveReceiptSettings} className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-[#514F42]">Restaurant name
-              <input required maxLength={100} value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
-            </label>
             <label className="text-sm font-medium text-[#514F42]">Receipt phone
               <input maxLength={40} value={receiptPhone} onChange={(event) => setReceiptPhone(event.target.value)} placeholder="Restaurant phone number" className="mt-2 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
             </label>

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/app-shell";
 import GlassBackdrop from "@/components/glass-backdrop";
+import { RestaurantBrandingProvider } from "@/components/restaurant-branding-context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Restaurant OS",
+  title: "Restaurant OS · Management System",
   description: "Restaurant Management System",
 };
 
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <GlassBackdrop />
         <div className="relative z-[1] min-h-screen">
-          <AppShell>{children}</AppShell>
+          <RestaurantBrandingProvider>
+            <AppShell>{children}</AppShell>
+          </RestaurantBrandingProvider>
         </div>
       </body>
     </html>

@@ -6,10 +6,12 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faUtensils } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import { LOGIN_REVEAL_STORAGE_KEY } from "../../components/login-reveal";
+import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 
 export default function LoginPage() {
   const router = useRouter();
   const supabase = createClient();
+  const { restaurantName } = useRestaurantBranding();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,7 +70,7 @@ export default function LoginPage() {
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight text-[#240c16]">
-            Restaurant OS
+            {restaurantName}
           </h1>
 
           <p className="mt-2 text-sm text-[#240c16]/65">

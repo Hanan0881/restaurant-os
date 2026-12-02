@@ -24,6 +24,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
+import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 
 export type IconName =
   | "dashboard"
@@ -76,6 +77,7 @@ export function NavIcon({ name }: { name: IconName }) {
 
 export default function AppSidebar({ role, email, displayName }: { role: AppRole; email: string; displayName: string | null }) {
   const pathname = usePathname();
+  const { restaurantName } = useRestaurantBranding();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const accountTitle = role === "admin" ? "Restaurant Owner" : displayName?.trim() || email;
@@ -112,7 +114,7 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
             <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
           </div>
           <div>
-            <p className="text-sm font-bold text-[#240c16]">Restaurant OS</p>
+            <p className="text-sm font-bold text-[#240c16]">{restaurantName}</p>
             <p className="text-[11px] text-[#240c16]/65">{roleLabels[role]}</p>
           </div>
         </div>
@@ -142,7 +144,7 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
                   <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="font-bold text-[#240c16]">Restaurant OS</p>
+                  <p className="font-bold text-[#240c16]">{restaurantName}</p>
                   <p className="text-xs text-[#240c16]/65">{roleLabels[role]}</p>
                 </div>
               </div>
@@ -193,7 +195,7 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
             <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
-            <h1 className="text-base font-bold tracking-tight text-[#240c16]">Restaurant OS</h1>
+            <h1 className="text-base font-bold tracking-tight text-[#240c16]">{restaurantName}</h1>
             <p className="text-[11px] text-[#240c16]/60">Management System</p>
           </div>
         </div>
