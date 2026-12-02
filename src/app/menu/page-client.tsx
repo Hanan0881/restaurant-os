@@ -293,19 +293,19 @@ export default function MenuPage() {
         )}
 
         <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-5">
+          <div className="ros-hover-shine group rounded-2xl border border-white/10 bg-[#FCFAF2] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
             <p className="text-sm text-[#6A695A]">Total Items</p>
             <p className="mt-2 text-3xl font-bold tabular-nums"><AnimatedNumber value={items.length} loading={loading} duration={400} /></p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-5">
+          <div className="ros-hover-shine group rounded-2xl border border-white/10 bg-[#FCFAF2] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
             <p className="text-sm text-[#6A695A]">Available</p>
             <p className="mt-2 text-3xl font-bold text-green-300">
               {items.filter((item) => item.available).length}
             </p>
           </div>
 
-          <div className="col-span-2 rounded-2xl border border-white/10 bg-[#FCFAF2] p-5 md:col-span-1">
+          <div className="ros-hover-shine group col-span-2 rounded-2xl border border-white/10 bg-[#FCFAF2] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg md:col-span-1">
             <p className="text-sm text-[#6A695A]">Unavailable</p>
             <p className="mt-2 text-3xl font-bold text-red-300">
               {items.filter((item) => !item.available).length}
@@ -313,7 +313,7 @@ export default function MenuPage() {
           </div>
         </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-5 lg:p-6">
+        <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-5 lg:p-6">
           <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-xl font-bold">Food Items</h2>
 
@@ -363,7 +363,7 @@ export default function MenuPage() {
                   filteredItems.map((item) => (
                     <tr
                       key={item.id}
-                      className="border-b border-white/5 hover:bg-white/[0.03]"
+                      className="ros-hover-shine-row border-b border-white/5 transition hover:bg-white/[0.03]"
                     >
                       <td className="p-4 font-semibold">{item.name}</td>
                       <td className="p-4 text-[#6A695A]">

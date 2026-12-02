@@ -700,6 +700,20 @@ body::-webkit-scrollbar,
   overflow: hidden;
 }
 
+.ros-hover-shine-row {
+  background-image: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.78) 50%, transparent 75%);
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  background-position: 180% 0;
+  transition: background-position 0.75s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+
+@media (hover: hover) {
+  .ros-hover-shine-row:hover {
+    background-position: -100% 0;
+  }
+}
+
 .ros-hover-shine::after {
   content: "";
   position: absolute;
@@ -758,6 +772,17 @@ body::-webkit-scrollbar,
 
 .ros-point-pop {
   animation: ros-point-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ros-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.ros-bar-grow {
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: ros-bar-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ── Stat Number Pop-in ── */

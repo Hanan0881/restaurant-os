@@ -202,7 +202,7 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
 
   return (
     <section className="mt-8 space-y-6">
-      <div className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+      <div className="ros-hover-shine rounded-2xl bg-[#FCFAF2] p-4 transition duration-300 hover:shadow-lg sm:p-6">
         <h2 className="text-xl font-bold">Stock Operations</h2>
         <p className="mt-2 text-sm text-[#6A695A]">
           Record incoming stock, outgoing stock and quantity corrections.

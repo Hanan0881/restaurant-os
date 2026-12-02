@@ -67,6 +67,7 @@ export default function KitchenDisplay() {
   const soundEnabledRef = useRef(false);
   const spokenEnabledRef = useRef(false);
   const knownOrderIdsRef = useRef<Set<number>>(new Set());
+  const knownOrderStatusesRef = useRef<Map<number, string>>(new Map());
   const knownItemCountsByOrderRef = useRef<Map<number, Map<string, number>>>(new Map());
   const hasLoadedOrdersRef = useRef(false);
   const refreshingRef = useRef(false);
@@ -133,13 +134,16 @@ export default function KitchenDisplay() {
     const requestRevision = statusRevisionRef.current;
     try {
       const orderRes = await withTimeout(
-        role === "kitchen" ? supabase.rpc("kitchen_orders_for_app") : supabase.from("orders").select("id, order_number, status, restaurant_table_id, created_at, estimated_minutes, ready_at").in("status", ["Preparing", "Ready"]).order("created_at"),
+        role === "kitchen" ? supabase.rpc("kitchen_orders_for_app") : supabase.from("orders").select("id, order_number, status, restaurant_table_id, created_at, estimated_minutes, ready_at").in("status", ["Pending", "Preparing", "Ready", "Completed"]).order("created_at", { ascending: false }).limit(120),
         15000,
         "Supabase is taking too long to load kitchen orders. Check your connection and retry."
       );
       if (orderRes.error) { setError(orderRes.error.message); return; }
       const raw = (orderRes.data || []) as RowOrder[];
-      const visible = raw.filter((o) => ["Preparing", "Ready"].includes(o.status));
+      const pendingOrders = raw.filter((order) => order.status === "Pending").slice(0, 20);
+      const activeOrders = raw.filter((order) => ["Preparing", "Ready"].includes(order.status));
+      const recentCompletedOrders = raw.filter((order) => order.status === "Completed").slice(0, 8);
+      const visible = [...pendingOrders, ...activeOrders, ...recentCompletedOrders];
       const initialLoad = !hasLoadedOrdersRef.current;
       const currentIds = new Set(visible.map((order) => order.id));
       const [itemRes, tableRes, menuRes] = await withTimeout(Promise.all([
@@ -154,8 +158,10 @@ export default function KitchenDisplay() {
       const loadedTables = (tableRes.data || []) as { id: number; table_number: string }[];
       const itemAnnouncements: { order: RowOrder; items: RowItem[]; isNewOrder: boolean }[] = [];
       const nextItemCountsByOrder = new Map<number, Map<string, number>>();
+      const nextOrderStatuses = new Map<number, string>();
       for (const order of visible) {
         const orderItems = loadedItems.filter((item) => item.order_id === order.id);
+        const enteredKitchen = order.status === "Preparing" && knownOrderStatusesRef.current.get(order.id) === "Pending";
         const previousCounts = knownItemCountsByOrderRef.current.get(order.id);
         const nextCounts = new Map<string, number>();
         const addedItems: RowItem[] = [];
@@ -166,16 +172,18 @@ export default function KitchenDisplay() {
           if (previousCounts && occurrence > (previousCounts.get(signature) || 0)) addedItems.push(item);
           else if (!previousCounts && !initialLoad) addedItems.push(item);
         }
-        if (!initialLoad && addedItems.length > 0) {
+        if (!initialLoad && (addedItems.length > 0 || enteredKitchen) && ["Preparing", "Ready"].includes(order.status)) {
           itemAnnouncements.push({
             order,
-            items: addedItems,
-            isNewOrder: !knownOrderIdsRef.current.has(order.id),
+            items: enteredKitchen ? orderItems : addedItems,
+            isNewOrder: enteredKitchen || !knownOrderIdsRef.current.has(order.id),
           });
         }
         nextItemCountsByOrder.set(order.id, nextCounts);
+        nextOrderStatuses.set(order.id, order.status);
       }
       knownItemCountsByOrderRef.current = nextItemCountsByOrder;
+      knownOrderStatusesRef.current = nextOrderStatuses;
       knownOrderIdsRef.current = currentIds;
       hasLoadedOrdersRef.current = true;
       if (itemAnnouncements.length > 0) {
@@ -225,7 +233,7 @@ export default function KitchenDisplay() {
       if (updateError) setError(updateError.message);
       else {
         setOrders((current) => next === "Completed"
-          ? current.filter((item) => item.id !== order.id)
+          ? current.map((item) => item.id === order.id ? { ...item, status: "Completed" } : item)
           : current.map((item) => item.id === order.id ? { ...item, status: next } : item));
         void refresh();
       }
@@ -273,17 +281,30 @@ export default function KitchenDisplay() {
     const seconds = Math.max(0, Math.floor((new Date(readyAt).getTime() - now) / 1000));
     return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   };
+  const compactOrderCard = (order: RowOrder, kind: "Pending" | "Completed") => {
+    const lines = items.filter((item) => item.order_id === order.id);
+    return <article key={order.id} className={`rounded-2xl border p-4 shadow-sm ${kind === "Pending" ? "border-amber-300 bg-amber-50" : "border-emerald-300 bg-emerald-50"}`}>
+      <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><p className="mt-1 break-all font-black">{order.order_number}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${kind === "Pending" ? "bg-amber-200 text-amber-950" : "bg-emerald-200 text-emerald-950"}`}>{kind}</span></div>
+      <div className="mt-3 space-y-1.5">{lines.slice(0, 4).map((line, index) => <p key={`${line.item_name}-${index}`} className="truncate text-xs font-medium">{line.quantity}× {line.item_name}</p>)}{lines.length > 4 && <p className="text-[10px] text-[#6E6B58]">+{lines.length - 4} more items</p>}</div>
+      {kind === "Pending" && <p className="mt-3 rounded-lg bg-amber-100 px-2.5 py-2 text-[10px] font-semibold text-amber-950">Waiting for waiter or administrator approval.</p>}
+    </article>;
+  };
+  const pendingOrders = orders.filter((order) => order.status === "Pending");
+  const activeOrders = orders.filter((order) => ["Preparing", "Ready"].includes(order.status));
+  const completedOrders = orders.filter((order) => order.status === "Completed");
 
   return <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8"><div className="mx-auto max-w-[1500px]">
     <PageHeading title="Kitchen Display" subtitle="Approved orders, table numbers, and preparation timers." action={<div className="flex flex-wrap items-center gap-3"><div className="flex flex-col gap-2"><button type="button" onClick={() => void toggleNotificationSound()} aria-pressed={soundEnabled} aria-label={soundEnabled ? "Turn order notification sound off" : "Turn order notification sound on"} title={soundEnabled ? "Turn sound off" : "Turn sound on"} className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 transition hover:-translate-y-0.5 ${soundEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}><span className={`relative flex h-7 w-7 items-center justify-center rounded-lg ${soundEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={`h-5 w-5 ${soundEnabled ? "bell-ring" : ""}`}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />{!soundEnabled && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}</svg>{newOrderCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-400 px-1 text-[9px] font-black text-[#F7F3E8]">{newOrderCount}</span>}</span><span className="text-[11px] font-semibold">Sound {soundEnabled ? "On" : "Off"}</span></button><button type="button" onClick={toggleSpokenAnnouncements} aria-pressed={spokenEnabled} aria-label={spokenEnabled ? "Turn voice announcements off" : "Turn voice announcements on"} title={spokenEnabled ? "Turn voice announcements off" : "Turn voice announcements on"} className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 transition hover:-translate-y-0.5 ${spokenEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}><span className={`flex h-7 w-7 items-center justify-center rounded-lg ${spokenEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}><FontAwesomeIcon icon={spokenEnabled ? faVolumeHigh : faVolumeXmark} aria-hidden="true" className="h-4 w-4" /></span><span className="text-[11px] font-semibold">Voice {spokenEnabled ? "On" : "Off"}</span></button></div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-4 py-2 text-sm font-bold text-emerald-800">● Live · refreshes every 5 sec</span></div>} />
     {error && <p role="alert" className="my-4 rounded-xl bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
     <div className="mb-5 flex flex-wrap gap-2">{stations.map((station) => <div key={station.name} className="rounded-xl border border-[#596333]/30 bg-[#FCFAF2] px-4 py-3 text-sm"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-300" />{station.name}<span className="ml-2 text-xs text-[#6E6B58]">{stationItems(station).length} items</span></div>)}</div>
-    {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No approved orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Orders appear here after an administrator or waiter reviews and sends them to the kitchen.</p></div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{orders.map((order) => {
+    {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No kitchen orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Pending orders await approval; approved orders move into preparation.</p></div> : <div className="grid items-start gap-4 lg:grid-cols-3">
+      <section className="rounded-3xl border border-amber-300/70 bg-amber-50/80 p-4"><header className="mb-4 flex items-center justify-between"><div><h2 className="font-black text-amber-950">Pending</h2><p className="text-[10px] text-amber-900/70">Awaiting approval</p></div><span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-black text-amber-950">{pendingOrders.length}</span></header>{pendingOrders.length ? <div className="space-y-3">{pendingOrders.map((order) => compactOrderCard(order, "Pending"))}</div> : <p className="rounded-xl bg-white/70 p-4 text-center text-xs text-amber-950/70">No pending orders</p>}</section>
+      <section className="rounded-3xl border border-[#596333]/25 bg-[#EEE8D8] p-4"><header className="mb-4 flex items-center justify-between"><div><h2 className="font-black">Preparing</h2><p className="text-[10px] text-[#6E6B58]">Timers and ready orders</p></div><span className="rounded-full bg-[#596333]/15 px-2.5 py-1 text-xs font-black text-[#414923]">{activeOrders.length}</span></header>{activeOrders.length ? <div className="space-y-3">{activeOrders.map((order) => {
       const lines = items.filter((i) => i.order_id === order.id);
       const next = order.status === "Preparing" ? "Mark ready" : "Complete order";
       const timeLeft = remaining(order.ready_at);
       const selectedMinutes = prepMinutes[order.id] || order.estimated_minutes || 15;
-      return <article key={order.id} className={`rounded-3xl border p-5 shadow-lg ${order.status === "Ready" ? "border-emerald-300/40 bg-emerald-400/[.07]" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
+      return <article key={order.id} className={`rounded-3xl border p-4 shadow-lg ${order.status === "Ready" ? "border-emerald-300/60 bg-emerald-50" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
         <header className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 flex-1"><p className="truncate text-xs uppercase tracking-[.18em] text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h2 className="mt-1 truncate text-xl font-black" title={order.order_number}>{order.order_number}</h2></div>
           <div className="shrink-0 text-right"><span className="whitespace-nowrap rounded-full bg-[#596333]/35 px-3 py-1 text-xs font-bold">{order.status}</span>
@@ -301,6 +322,8 @@ export default function KitchenDisplay() {
         <div className="mb-4 h-2 overflow-hidden rounded-full bg-black/20"><div className={`h-full rounded-full transition-all ${order.status === "Preparing" ? order.ready_at ? "w-2/3 bg-sky-300" : "w-1/4 bg-amber-300" : "w-full bg-emerald-300"}`} /></div>
         <button disabled={busy === order.id} onClick={() => void advance(order)} className="w-full rounded-2xl bg-[#748044] px-4 py-3 font-extrabold disabled:opacity-50">{busy === order.id ? "Updating…" : next}</button>
       </article>;
-    })}</div>}
+    })}</div> : <p className="rounded-xl bg-white/70 p-4 text-center text-xs text-[#6E6B58]">No orders in preparation</p>}</section>
+      <section className="rounded-3xl border border-emerald-300/70 bg-emerald-50/80 p-4"><header className="mb-4 flex items-center justify-between"><div><h2 className="font-black text-emerald-950">Completed</h2><p className="text-[10px] text-emerald-900/70">Latest completed orders</p></div><span className="rounded-full bg-emerald-200 px-2.5 py-1 text-xs font-black text-emerald-950">{completedOrders.length}</span></header>{completedOrders.length ? <div className="space-y-3">{completedOrders.map((order) => compactOrderCard(order, "Completed"))}</div> : <p className="rounded-xl bg-white/70 p-4 text-center text-xs text-emerald-950/70">No completed orders yet</p>}</section>
+    </div>}
   </div></main>;
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "../../lib/supabase-browser";
 import InventoryOperations from "./InventoryOperations";
 import PageHeading from "../../components/page-heading";
+import AnimatedNumber from "@/components/animated-number";
 
 type InventoryItem = {
   id: number;
@@ -242,24 +243,24 @@ export default function InventoryPage() {
 
         {/* Statistics */}
         <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+          <div className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-6">
             <p className="text-sm text-[#6A695A]">Total Items</p>
             <h2 className="mt-3 text-3xl font-bold">
-              {items.length}
+              <AnimatedNumber value={items.length} loading={loading} duration={400} />
             </h2>
           </div>
 
-          <div className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+          <div className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-6">
             <p className="text-sm text-[#6A695A]">Low Stock Items</p>
             <h2 className="mt-3 text-3xl font-bold text-red-400">
-              {lowStockItems.length}
+              <AnimatedNumber value={lowStockItems.length} loading={loading} duration={400} />
             </h2>
           </div>
 
-          <div className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+          <div className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-6">
             <p className="text-sm text-[#6A695A]">Total Stock Value</p>
             <h2 className="mt-3 text-3xl font-bold">
-              Rs. {totalStockValue.toLocaleString()}
+              <AnimatedNumber value={`Rs. ${Math.round(totalStockValue)}`} loading={loading} duration={450} />
             </h2>
           </div>
         </div>
@@ -317,7 +318,7 @@ export default function InventoryPage() {
               {filteredItems.map((item) => (
                 <tr
                   key={item.id}
-                  className="border-b border-[#414923]/50"
+                  className="ros-hover-shine-row border-b border-[#414923]/50 transition-colors hover:bg-white/40"
                 >
                   <td className="p-5 font-semibold">{item.name}</td>
                   <td className="p-5">{item.category}</td>

@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSackDollar, faReceipt, faChartPie, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
+import AnimatedNumber from "@/components/animated-number";
 
 type Period = "This Week" | "This Month" | "This Year";
 type OrderRow = {
@@ -203,7 +204,7 @@ export default function AnalyticsPage() {
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">Could not load analytics: {error}</p>}
 
         <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((stat) => <div key={stat.title} className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-sm text-[#6A695A]">{stat.title}</p><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${stat.style} text-[#FCFAF2] shadow-md`}><FontAwesomeIcon icon={stat.icon} aria-hidden="true" /></span></div><h2 className="mt-3 text-2xl font-bold">{loading ? "Loading…" : stat.value}</h2><p className="mt-3 text-sm text-[#6A695A]">{period}</p></div>)}
+          {stats.map((stat) => <div key={stat.title} className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-sm text-[#6A695A]">{stat.title}</p><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${stat.style} text-[#FCFAF2] shadow-md`}><FontAwesomeIcon icon={stat.icon} aria-hidden="true" /></span></div><h2 className="mt-3 text-2xl font-bold tabular-nums"><AnimatedNumber value={stat.value} loading={loading} duration={450} /></h2><p className="mt-3 text-sm text-[#6A695A]">{period}</p></div>)}
         </div>
 
         <div className="mb-8 rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
@@ -234,7 +235,7 @@ export default function AnalyticsPage() {
             {loading ? <p className="text-sm text-[#6A695A]">Loading items…</p> : topItems.length === 0 ? <p className="text-sm text-[#6A695A]">No order items in this period.</p> : topItems.map((item) => (
               <div key={item.name} className="mb-5">
                 <div className="mb-2 flex justify-between gap-3 text-sm"><span>{item.name}</span><span className="whitespace-nowrap text-[#6E6B58]">{item.quantity} sold</span></div>
-                <div className="h-2 rounded-full bg-[#F7F3E8]"><div className="h-2 rounded-full bg-[#99A269]" style={{ width: `${(item.quantity / maxItemQuantity) * 100}%` }} /></div>
+                <div className="h-2 rounded-full bg-[#F7F3E8]"><div key={`${period}-${item.name}-${item.quantity}`} className="ros-bar-grow h-2 rounded-full bg-[#99A269]" style={{ width: `${(item.quantity / maxItemQuantity) * 100}%` }} /></div>
               </div>
             ))}
           </div>

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
+import AnimatedNumber from "@/components/animated-number";
 
 const supabase = createClient();
 
@@ -96,22 +97,22 @@ export default function CustomersPage() {
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
 
         <div className="mb-6 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          <div className="rounded-2xl bg-[#FCFAF2] p-5">
+          <div className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
             <p className="text-sm text-[#6A695A]">Total Customers</p>
-            <h2 className="mt-2 text-3xl font-bold">{customers.length}</h2>
+            <h2 className="mt-2 text-3xl font-bold tabular-nums"><AnimatedNumber value={customers.length} loading={loading} duration={400} /></h2>
           </div>
 
-          <div className="rounded-2xl bg-[#FCFAF2] p-5">
+          <div className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
             <p className="text-sm text-[#6A695A]">Total Visits</p>
             <h2 className="mt-2 text-3xl font-bold">
-              {customers.reduce((sum, c) => sum + Number(c.total_orders || 0), 0)}
+              <AnimatedNumber value={customers.reduce((sum, c) => sum + Number(c.total_orders || 0), 0)} loading={loading} duration={400} />
             </h2>
           </div>
 
-          <div className="rounded-2xl bg-[#FCFAF2] p-5">
+          <div className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
             <p className="text-sm text-[#6A695A]">Total Spending</p>
             <h2 className="mt-2 text-3xl font-bold">
-              Rs. {customers.reduce((sum, c) => sum + Number(c.total_spent || 0), 0).toLocaleString()}
+              <AnimatedNumber value={`Rs. ${Math.round(customers.reduce((sum, c) => sum + Number(c.total_spent || 0), 0))}`} loading={loading} duration={450} />
             </h2>
           </div>
         </div>
@@ -185,7 +186,7 @@ export default function CustomersPage() {
 
             <tbody>
               {filtered.map((customer) => (
-                <tr key={customer.id} className="border-b border-[#414923]/50">
+                <tr key={customer.id} className="ros-hover-shine-row border-b border-[#414923]/50 transition-colors hover:bg-white/45">
                   <td className="p-5">
                     <p className="font-semibold">{customer.full_name}</p>
                     <p className="text-xs text-[#6A695A]">{customer.email || "—"}</p>

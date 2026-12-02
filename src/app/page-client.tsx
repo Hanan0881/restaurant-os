@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { NavIcon, type IconName } from "@/components/app-sidebar";
 import AnimatedNumber from "@/components/animated-number";
 
-type Period = "This Week" | "This Month" | "This Year";
+type Period = "Today" | "This Week" | "This Month" | "This Year";
 type OrderRow = {
   id: number;
   order_number: string;
@@ -71,6 +71,9 @@ function periodRange(period: Period, now: Date) {
 }
 
 function salesLabels(period: Period, now: Date) {
+  if (period === "Today") {
+    return Array.from({ length: 24 }, (_, hour) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour).toLocaleTimeString("en", { hour: "numeric" }));
+  }
   if (period === "This Year") {
     return Array.from({ length: 12 }, (_, month) =>
       new Date(now.getFullYear(), month, 1).toLocaleDateString("en", { month: "short" })
@@ -199,7 +202,8 @@ export default function Dashboard() {
         if (order.payment_status !== "Paid" || order.status === "Cancelled") return;
         const orderDate = new Date(order.created_at);
         let index: number;
-        if (period === "This Year") index = orderDate.getMonth();
+        if (period === "Today") index = orderDate.getHours();
+        else if (period === "This Year") index = orderDate.getMonth();
         else if (period === "This Month") index = orderDate.getDate() - 1;
         else index = Math.round((startOfDay(orderDate).getTime() - startOfDay(now).getTime()) / 86_400_000) + 6;
         if (points[index]) points[index].amount += Number(order.total_amount || 0);
@@ -551,6 +555,7 @@ export default function Dashboard() {
                 onChange={(e) => setPeriod(e.target.value as Period)}
                 className="rounded-full border border-white/90 bg-[#ffeef5]/80 px-3.5 py-1.5 text-xs font-semibold text-[#240c16] shadow-sm outline-none transition hover:bg-white"
               >
+                <option>Today</option>
                 <option>This Week</option>
                 <option>This Month</option>
                 <option>This Year</option>
@@ -566,6 +571,7 @@ export default function Dashboard() {
               </div>
               <div className="min-w-0 flex-1">
                 <svg
+                  key={period}
                   viewBox="0 0 660 190"
                   preserveAspectRatio="none"
                   role="img"
@@ -666,7 +672,7 @@ export default function Dashboard() {
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-[#9f1d48]/12">
                       <div
-                        className={`h-full rounded-full bg-gradient-to-r ${item.gradient} transition-all duration-700 ease-out`}
+                        className={`ros-bar-grow h-full rounded-full bg-gradient-to-r ${item.gradient} transition-all duration-700 ease-out`}
                         style={{
                           width: `${loading ? 0 : ((summary[item.name] || 0) / maxSummaryCount) * 100}%`,
                         }}
