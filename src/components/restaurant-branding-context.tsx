@@ -30,14 +30,30 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
 
   const refreshBranding = useCallback(async () => {
     const { data, error } = await supabase.rpc("restaurant_branding_for_app");
-    if (error || !data) return;
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!row) return;
-    setRestaurantName(typeof row.restaurant_name === "string" && row.restaurant_name.trim() ? row.restaurant_name.trim() : "Restaurant OS");
-    setRestaurantLogoUrl(typeof row.receipt_logo_url === "string" ? row.receipt_logo_url : "");
-    setHeadingImageUrl(typeof row.heading_background_image_url === "string" ? row.heading_background_image_url : "");
-    const opacity = Number(row.heading_background_opacity);
-    setHeadingImageOpacity(Number.isFinite(opacity) ? Math.max(0, Math.min(50, opacity)) : 18);
+    const row = !error && data ? (Array.isArray(data) ? data[0] : data) : null;
+    if (row) {
+      setRestaurantName(typeof row.restaurant_name === "string" && row.restaurant_name.trim() ? row.restaurant_name.trim() : "Restaurant OS");
+      setRestaurantLogoUrl(typeof row.receipt_logo_url === "string" ? row.receipt_logo_url : "");
+      setHeadingImageUrl(typeof row.heading_background_image_url === "string" ? row.heading_background_image_url : "");
+      const opacity = Number(row.heading_background_opacity);
+      setHeadingImageOpacity(Number.isFinite(opacity) ? Math.max(0, Math.min(50, opacity)) : 18);
+    }
+
+    // Older deployed RPC definitions may not yet return receipt_logo_url.
+    // The settings page already has access to this row, so use it as a fallback.
+    if (!row || typeof row.receipt_logo_url !== "string" || !row.receipt_logo_url) {
+      const { data: settings } = await supabase
+        .from("restaurant_settings")
+        .select("restaurant_name, receipt_logo_url, heading_background_image_url, heading_background_opacity")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!settings) return;
+      setRestaurantName(typeof settings.restaurant_name === "string" && settings.restaurant_name.trim() ? settings.restaurant_name.trim() : "Restaurant OS");
+      setRestaurantLogoUrl(settings.receipt_logo_url || "");
+      setHeadingImageUrl(settings.heading_background_image_url || "");
+      const opacity = Number(settings.heading_background_opacity);
+      setHeadingImageOpacity(Number.isFinite(opacity) ? Math.max(0, Math.min(50, opacity)) : 18);
+    }
   }, [supabase]);
 
   useEffect(() => {
