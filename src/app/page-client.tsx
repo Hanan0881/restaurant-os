@@ -134,6 +134,7 @@ export default function Dashboard() {
   ]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -142,6 +143,7 @@ export default function Dashboard() {
     async function loadDashboard() {
       setLoading(true);
       setStatsLoading(true);
+      setProductsLoading(true);
       setError("");
       const now = new Date();
       const { start, end } = periodRange(period, now);
@@ -161,6 +163,7 @@ export default function Dashboard() {
         setProducts([]);
         setSales(salesLabels(period, now).map((day) => ({ day, amount: 0 })));
         setStatsLoading(false);
+        setProductsLoading(false);
         setLoading(false);
         return;
       }
@@ -185,6 +188,33 @@ export default function Dashboard() {
         { title: "Total Customers", value: String(uniqueCustomers.size), icon: faUsers, note: period },
       ]);
       setStatsLoading(false);
+
+      const initialOrders = orderRows.map((order) => ({
+        id: order.order_number,
+        name: order.customer_name,
+        date: new Date(order.created_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }),
+        items: 0,
+        amount: money(Number(order.total_amount || 0)),
+        status: order.status,
+      }));
+      const points = salesLabels(period, now).map((day) => ({ day, amount: 0 }));
+      orderRows.forEach((order) => {
+        if (order.payment_status !== "Paid" || order.status === "Cancelled") return;
+        const orderDate = new Date(order.created_at);
+        let index: number;
+        if (period === "This Year") index = orderDate.getMonth();
+        else if (period === "This Month") index = orderDate.getDate() - 1;
+        else index = Math.round((startOfDay(orderDate).getTime() - startOfDay(now).getTime()) / 86_400_000) + 6;
+        if (points[index]) points[index].amount += Number(order.total_amount || 0);
+      });
+      const statusSummary = ["Completed", "Preparing", "Pending"].reduce<Record<string, number>>((result, status) => {
+        result[status] = orderRows.filter((order) => order.status === status).length;
+        return result;
+      }, {});
+      setOrders(initialOrders);
+      setSales(points);
+      setSummary(statusSummary);
+      setLoading(false);
 
       const orderIds = orderRows.map((order) => order.id);
       const stockQuery = supabase
@@ -229,16 +259,6 @@ export default function Dashboard() {
         amount: money(Number(order.total_amount || 0)),
         status: order.status,
       }));
-      const points = salesLabels(period, now).map((day) => ({ day, amount: 0 }));
-      orderRows.forEach((order) => {
-        if (order.payment_status !== "Paid" || order.status === "Cancelled") return;
-        const orderDate = new Date(order.created_at);
-        let index: number;
-        if (period === "This Year") index = orderDate.getMonth();
-        else if (period === "This Month") index = orderDate.getDate() - 1;
-        else index = Math.round((startOfDay(orderDate).getTime() - startOfDay(now).getTime()) / 86_400_000) + 6;
-        if (points[index]) points[index].amount += Number(order.total_amount || 0);
-      });
       const popularProducts = Array.from(popular.entries())
         .map(([name, item]) => ({
           name,
@@ -249,16 +269,9 @@ export default function Dashboard() {
         }))
         .sort((a, b) => b.sold - a.sold)
         .slice(0, 4);
-      const statusSummary = ["Completed", "Preparing", "Pending"].reduce<Record<string, number>>((result, status) => {
-        result[status] = orderRows.filter((order) => order.status === status).length;
-        return result;
-      }, {});
-
       setOrders(dashboardOrders);
       setProducts(popularProducts);
-      setSales(points);
-      setSummary(statusSummary);
-      setLoading(false);
+      setProductsLoading(false);
 
       if (popularProducts.length) {
         const { data: menuData } = await supabase.from("menu_items").select("name, image_url");
@@ -783,10 +796,10 @@ export default function Dashboard() {
                 </div>
               </div>
             ))}
-            {!loading && products.length === 0 && (
+            {!productsLoading && products.length === 0 && (
               <p className="text-sm text-[#240c16]/65">No menu items sold in this period.</p>
             )}
-            {loading && <p className="text-sm text-[#240c16]/65">Loading popular items…</p>}
+            {productsLoading && <p className="text-sm text-[#240c16]/65">Loading popular items…</p>}
           </div>
         </section>
 
