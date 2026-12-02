@@ -18,11 +18,11 @@ export default function PageHeading({ title, subtitle, action, compact = false }
           <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#240c16]/60">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#240c16]/70">
             Restaurant OS <span className="px-1 text-[#d93b6b]">·</span> Workspace
           </p>
           <h1 className={`${compact ? "mt-0.5 text-lg" : "mt-1 text-2xl sm:text-3xl"} font-bold leading-tight text-[#240c16]`}>{title}</h1>
-          <p className="mt-1 text-xs text-[#240c16]/65 sm:text-sm">{subtitle}</p>
+          <p className="mt-1 text-[12px] leading-5 text-[#240c16]/75 sm:text-[14px]">{subtitle}</p>
         </div>
       </div>
       {action && <div className="relative flex w-full max-w-full flex-wrap items-center gap-3 sm:w-auto">{action}</div>}

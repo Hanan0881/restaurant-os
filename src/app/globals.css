@@ -39,14 +39,6 @@ body {
   overflow-x: clip;
 }
 
-/* Use a denser desktop scale similar to viewing the app at 67% browser zoom.
-   Keep tablet and phone sizing at the normal 100% responsive scale. */
-@media (min-width: 1280px) {
-  html {
-    font-size: 67%;
-  }
-}
-
 /* ── Global Blurred Photo + Glassy Pink Layer ── */
 .ros-bg-stage {
   position: fixed;
@@ -738,6 +730,76 @@ body::-webkit-scrollbar,
   .app-route-content {
     animation: none;
   }
+}
+
+.orders-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.orders-button:focus-visible {
+  outline: 2px solid #414923;
+  outline-offset: 2px;
+}
+
+.orders-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.orders-button-primary {
+  background: #596333;
+  color: #fff;
+}
+
+.orders-button-primary:hover:not(:disabled) {
+  background: #414923;
+}
+
+.orders-button-secondary {
+  border-color: rgb(89 99 51 / 25%);
+  background: #fcfaf2;
+  color: #28291f;
+}
+
+.orders-button-secondary:hover:not(:disabled) {
+  background: #eee8d8;
+}
+
+.orders-button-danger {
+  border-color: rgb(143 39 39 / 24%);
+  background: #fcfaf2;
+  color: #8f2727;
+}
+
+.orders-button-danger:hover:not(:disabled) {
+  background: #fbe9e6;
+}
+
+.orders-button-filter {
+  border-color: rgb(89 99 51 / 20%);
+  background: #f7f3e8;
+  color: #414923;
+}
+
+.orders-button-filter[aria-pressed="true"] {
+  border-color: #596333;
+  background: #596333;
+  color: #fff;
+}
+
+.orders-button-filter:hover:not([aria-pressed="true"]) {
+  background: #e5dfc9;
 }
 
 .ros-hover-shine::after {
