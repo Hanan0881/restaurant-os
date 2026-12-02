@@ -25,6 +25,8 @@ import {
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
+import { motion } from "motion/react";
+import { tabIndicator } from "@/components/motion-presets";
 
 export type IconName =
   | "dashboard"
@@ -72,7 +74,7 @@ const navigationIcons: Record<IconName, IconDefinition> = {
 };
 
 export function NavIcon({ name }: { name: IconName }) {
-  return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="h-5 w-5 shrink-0" />;
+  return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="relative h-5 w-5 shrink-0" />;
 }
 
 export default function AppSidebar({ role, email, displayName }: { role: AppRole; email: string; displayName: string | null }) {
@@ -163,14 +165,23 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
                   key={item.path}
                   href={item.path}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-sm font-medium transition ${
+                  className={`relative flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-sm font-medium transition ${
                     pathname === item.path
-                      ? "active-nav-item font-semibold"
+                      ? "font-semibold text-[var(--rose)]"
                       : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]"
                   }`}
                 >
+                  {pathname === item.path && (
+                    <motion.span
+                      layoutId="activeTabIndicatorMobile"
+                      aria-hidden="true"
+                      transition={tabIndicator}
+                      className="active-nav-item absolute inset-0 rounded-xl"
+                      style={{ position: "absolute" }}
+                    />
+                  )}
                   <NavIcon name={item.icon} />
-                  <span>{item.name}</span>
+                  <span className="relative">{item.name}</span>
                 </Link>
               ))}
             </nav>
@@ -207,14 +218,23 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
               <Link
                 key={item.path}
                 href={item.path}
-                className={`flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-sm font-medium transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
+                className={`relative flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-sm font-medium transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
                   active
-                    ? "active-nav-item font-semibold"
+                    ? "font-semibold text-[var(--rose)]"
                     : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="activeTabIndicator"
+                    aria-hidden="true"
+                    transition={tabIndicator}
+                    className="active-nav-item absolute inset-0 rounded-xl"
+                    style={{ position: "absolute" }}
+                  />
+                )}
                 <NavIcon name={item.icon} />
-                <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+                <span className="relative w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
                   {item.name}
                 </span>
               </Link>
