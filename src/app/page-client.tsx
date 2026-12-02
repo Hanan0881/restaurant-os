@@ -281,6 +281,7 @@ export default function Dashboard() {
   const salesArea = salesChartPoints.length
     ? `${salesLine} L${salesChartPoints[salesChartPoints.length - 1].x.toFixed(1)},185 L${salesChartPoints[0].x.toFixed(1)},185 Z`
     : "";
+  const salesChartKey = `${period}-${sales.map((item) => `${item.day}:${item.amount}`).join("|")}`;
   const maxSummaryCount = Math.max(1, ...(Object.values(summary).length ? Object.values(summary) : [1]));
   const totalSummaryOrders = (summary.Completed || 0) + (summary.Preparing || 0) + (summary.Pending || 0);
   const labelStep = sales.length <= 12 ? 1 : sales.length <= 20 ? 2 : 4;
@@ -421,7 +422,7 @@ export default function Dashboard() {
               </div>
               <div className="min-w-0 flex-1">
                 <svg
-                  key={period}
+                  key={salesChartKey}
                   viewBox="0 0 660 190"
                   preserveAspectRatio="none"
                   role="img"
@@ -460,6 +461,7 @@ export default function Dashboard() {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
+                      pathLength="1"
                       className="ros-chart-draw"
                     />
                   )}

@@ -176,6 +176,7 @@ export default function AnalyticsPage() {
   const salesArea = salesChartPoints.length
     ? `${salesLine} L${salesChartPoints[salesChartPoints.length - 1].x},192 L${salesChartPoints[0].x},192 Z`
     : "";
+  const salesChartKey = `${period}-${sales.map((point) => `${point.label}:${point.amount}`).join("|")}`;
   const statusNames = ["Completed", "Pending", "Preparing", "Ready", "Cancelled"];
   const popularItems = items.reduce<Record<string, number>>((totals, item) => {
     totals[item.item_name] = (totals[item.item_name] || 0) + Number(item.quantity || 0);
@@ -212,14 +213,14 @@ export default function AnalyticsPage() {
           <p className="mb-8 text-sm text-[#6A695A]">Paid orders by {period === "This Year" ? "month" : "day"}; cancelled orders are excluded.</p>
           {loading ? <p className="py-16 text-center text-sm text-[#6A695A]">Loading sales…</p> : (
             <div className="rounded-2xl bg-gradient-to-b from-[#F4E7C7]/45 via-[#EEF0DF]/35 to-transparent px-1 pt-2">
-              <svg key={period} viewBox="0 0 700 205" preserveAspectRatio="none" role="img" aria-label={`Paid sales line chart for ${period.toLowerCase()}`} className="h-48 w-full sm:h-60">
+              <svg key={salesChartKey} viewBox="0 0 700 205" preserveAspectRatio="none" role="img" aria-label={`Paid sales line chart for ${period.toLowerCase()}`} className="h-48 w-full sm:h-60">
                 <defs>
                   <linearGradient id="analytics-sales-line" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stopColor="#e84c7a" /><stop offset="100%" stopColor="#9f1d48" /></linearGradient>
                   <linearGradient id="analytics-sales-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#e84c7a" stopOpacity=".30" /><stop offset="100%" stopColor="#e84c7a" stopOpacity=".01" /></linearGradient>
                 </defs>
                 {[42, 92, 142, 192].map((y) => <line key={y} x1="24" x2="676" y1={y} y2={y} stroke="#9f1d48" strokeOpacity=".12" strokeDasharray="4 6" />)}
                 {salesArea && <path d={salesArea} fill="url(#analytics-sales-area)" className="ros-area-fade" />}
-                {salesLine && <path d={salesLine} fill="none" stroke="url(#analytics-sales-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="ros-chart-draw" />}
+                {salesLine && <path d={salesLine} fill="none" stroke="url(#analytics-sales-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength="1" className="ros-chart-draw" />}
                 {salesChartPoints.map((point, index) => <circle key={`${point.label}-${index}`} cx={point.x} cy={point.y} r="4.5" fill="#ffffff" stroke="#c82d62" strokeWidth="2.5" vectorEffect="non-scaling-stroke" className="ros-point-pop" style={{ animationDelay: `${0.5 + index * 0.04}s` }}><title>{`${point.label}: ${formatMoney(point.amount)}`}</title></circle>)}
               </svg>
               <div className="-mt-1 flex justify-between gap-1 px-1">
