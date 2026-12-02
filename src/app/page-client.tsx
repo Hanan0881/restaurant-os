@@ -17,10 +17,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { NavIcon, type IconName } from "@/components/app-sidebar";
-
-function AnimatedStat({ value, loading }: { value: string | number; loading: boolean }) {
-  return <span className="ros-num-pop">{loading ? "—" : value}</span>;
-}
+import AnimatedNumber from "@/components/animated-number";
 
 type Period = "This Week" | "This Month" | "This Year";
 type OrderRow = {
@@ -532,7 +529,7 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <h3 className="text-2xl font-bold tracking-tight text-[#240c16] tabular-nums sm:text-[1.75rem]">
-                  <AnimatedStat value={stat.value} loading={statsLoading} />
+                  <AnimatedNumber value={stat.value} loading={statsLoading} duration={450} className="ros-num-pop" />
                 </h3>
                 <p className="mt-1.5 text-xs text-[#240c16]/55">{stat.note}</p>
               </div>

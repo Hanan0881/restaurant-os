@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
+import AnimatedNumber from "@/components/animated-number";
 
 type MenuItem = {
   id: number;
@@ -294,7 +295,7 @@ export default function MenuPage() {
         <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-5">
             <p className="text-sm text-[#6A695A]">Total Items</p>
-            <p className="mt-2 text-3xl font-bold">{items.length}</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums"><AnimatedNumber value={items.length} loading={loading} duration={400} /></p>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-5">
