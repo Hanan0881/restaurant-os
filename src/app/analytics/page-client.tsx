@@ -4,18 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSackDollar, faReceipt, faChartPie, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
-import { AnimatePresence, motion } from "motion/react";
 import PageHeading from "../../components/page-heading";
 import AnimatedNumber from "@/components/animated-number";
-import {
-  barTransition,
-  cardEnter,
-  cardStagger,
-  pageStagger,
-  rowEnter,
-  rowStagger,
-  tabExit,
-} from "@/components/motion-presets";
 
 type Period = "This Week" | "This Month" | "This Year";
 type OrderRow = {
@@ -216,13 +206,11 @@ export default function AnalyticsPage() {
 
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">Could not load analytics: {error}</p>}
 
-        <AnimatePresence mode="wait">
-          <motion.div key={period} variants={pageStagger} initial="hidden" animate="show" exit={{ opacity: 0, transition: tabExit }}>
-        <motion.div variants={cardStagger} className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((stat) => <motion.div variants={cardEnter} key={stat.title} className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-sm text-[#6A695A]">{stat.title}</p><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${stat.style} text-[#FCFAF2] shadow-md`}><FontAwesomeIcon icon={stat.icon} aria-hidden="true" /></span></div><h2 className="mt-3 text-2xl font-bold tabular-nums"><AnimatedNumber value={stat.value} loading={loading} duration={900} /></h2><p className="mt-3 text-sm text-[#6A695A]">{period}</p></motion.div>)}
-        </motion.div>
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {stats.map((stat) => <div key={stat.title} className="ros-hover-shine group rounded-2xl bg-[#FCFAF2] p-4 transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-sm text-[#6A695A]">{stat.title}</p><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${stat.style} text-[#FCFAF2] shadow-md`}><FontAwesomeIcon icon={stat.icon} aria-hidden="true" /></span></div><h2 className="mt-3 text-2xl font-bold tabular-nums"><AnimatedNumber value={stat.value} loading={loading} duration={450} /></h2><p className="mt-3 text-sm text-[#6A695A]">{period}</p></div>)}
+        </div>
 
-        <motion.div variants={cardEnter} className="mb-8 rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+        <div className="mb-8 rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
           <h2 className="mb-2 text-xl font-bold">Sales Overview</h2>
           <p className="mb-8 text-sm text-[#6A695A]">Paid orders by {period === "This Year" ? "month" : "day"}; cancelled orders are excluded.</p>
           {loading ? <p className="py-16 text-center text-sm text-[#6A695A]">Loading sales…</p> : (
@@ -242,31 +230,29 @@ export default function AnalyticsPage() {
               </div>
             </div>
           )}
-        </motion.div>
+        </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <motion.div variants={rowStagger} className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+          <div className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
             <h2 className="mb-5 text-xl font-bold">Popular Items</h2>
             {loading ? <p className="text-sm text-[#6A695A]">Loading items…</p> : topItems.length === 0 ? <p className="text-sm text-[#6A695A]">No order items in this period.</p> : topItems.map((item) => (
-              <motion.div variants={rowEnter} key={item.name} className="mb-5">
+              <div key={item.name} className="mb-5">
                 <div className="mb-2 flex justify-between gap-3 text-sm"><span>{item.name}</span><span className="whitespace-nowrap text-[#6E6B58]">{item.quantity} sold</span></div>
-                <div className="h-2 rounded-full bg-[#F7F3E8]"><motion.div key={`${period}-${item.name}-${item.quantity}`} className="h-2 rounded-full bg-[#99A269]" initial={{ width: 0 }} animate={{ width: `${(item.quantity / maxItemQuantity) * 100}%` }} transition={barTransition} /></div>
-              </motion.div>
+                <div className="h-2 rounded-full bg-[#F7F3E8]"><div key={`${period}-${item.name}-${item.quantity}`} className="ros-bar-grow h-2 rounded-full bg-[#99A269]" style={{ width: `${(item.quantity / maxItemQuantity) * 100}%` }} /></div>
+              </div>
             ))}
-          </motion.div>
+          </div>
 
-          <motion.div variants={rowStagger} className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
+          <div className="rounded-2xl bg-[#FCFAF2] p-4 sm:p-6">
             <h2 className="mb-5 text-xl font-bold">Order Summary</h2>
             {loading ? <p className="text-sm text-[#6A695A]">Loading orders…</p> : statusNames.map((name) => (
-              <motion.div variants={rowEnter} key={name} className="mb-5 flex items-center justify-between">
+              <div key={name} className="mb-5 flex items-center justify-between">
                 <div className="flex items-center gap-3"><span className={`h-3 w-3 rounded-full ${statusColors[name]}`} /><span>{name}</span></div>
                 <span className="font-semibold">{orders.filter((order) => order.status === name).length}</span>
-              </motion.div>
+              </div>
             ))}
-          </motion.div>
+          </div>
         </div>
-          </motion.div>
-        </AnimatePresence>
 
         <p className="mt-6 text-xs text-[#6A695A]">Figures come from orders saved in the selected period. Revenue counts paid orders and excludes cancelled orders.</p>
       </div>

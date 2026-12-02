@@ -11,19 +11,8 @@ import {
   faMagnifyingGlass,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
-import { AnimatePresence, motion } from "motion/react";
 import AnimatedNumber from "@/components/animated-number";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
-import {
-  barTransition,
-  cardEnter,
-  cardStagger,
-  pageStagger,
-  rowEnter,
-  rowStagger,
-  tabExit,
-  tap,
-} from "@/components/motion-presets";
 
 type Period = "Today" | "This Week" | "This Month" | "This Year";
 type OrderRow = {
@@ -299,19 +288,9 @@ export default function Dashboard() {
 
   return (
     <main className="min-h-screen min-w-0 flex-1 p-5 sm:p-6 lg:px-8 lg:py-7">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={period}
-          variants={pageStagger}
-          initial="hidden"
-          animate="show"
-          exit={{ opacity: 0, transition: tabExit }}
-        >
+
         {/* Header */}
-        <motion.header
-          variants={cardEnter}
-          className="ros-glass-card relative isolate mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl px-5 py-4 sm:px-6"
-        >
+        <header className="ros-glass-card relative isolate mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl px-5 py-4 sm:px-6">
           {headingImageUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center" style={{ backgroundImage: `url("${headingImageUrl.replaceAll('"', "%22")}")`, opacity: headingImageOpacity / 100 }} />}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-[#ffe3ef]/70 via-[#fff1f7]/50 to-[#ffbfd8]/60" />
           <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
@@ -335,20 +314,19 @@ export default function Dashboard() {
                 className="w-36 bg-transparent text-sm text-[#240c16] outline-none placeholder:text-[#240c16]/50"
               />
             </div>
-            <motion.button
-              whileTap={tap}
+            <button
               onClick={() => alert("No new notifications")}
               className="ros-glass-pill relative flex h-10 w-10 items-center justify-center rounded-full text-sm transition hover:-translate-y-0.5"
               aria-label="Notifications"
             >
               {"\uD83D\uDD14"}
               <span className="ros-ping-dot absolute right-2 top-2 h-2 w-2 rounded-full bg-[#d93b6b]" />
-            </motion.button>
+            </button>
             <div className="ros-glass-pill hidden rounded-full px-4 py-2 text-sm font-medium text-[#240c16] sm:block">
               {"\uD83D\uDCC5"} Today
             </div>
           </div>
-        </motion.header>
+        </header>
 
         {error && (
           <p role="alert" className="mb-5 rounded-2xl border border-[#c82848]/35 bg-[#c82848]/15 p-4 text-sm font-medium text-[#7a1134] backdrop-blur-md">
@@ -357,7 +335,7 @@ export default function Dashboard() {
         )}
 
         {lowStockItems.length > 0 && (
-          <motion.section variants={cardEnter} className="ros-glass-card mb-5 rounded-2xl border border-amber-400/40 p-5">
+          <section className="ros-glass-card mb-5 rounded-2xl border border-amber-400/40 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-[#7a1134]">
@@ -371,19 +349,18 @@ export default function Dashboard() {
                   {lowStockItems.length > 5 ? ` · +${lowStockItems.length - 5} more` : ""}
                 </p>
               </div>
-              <motion.button
-                whileTap={tap}
+              <button
                 onClick={() => router.push("/inventory")}
                 className="rounded-full bg-gradient-to-r from-[#e84c7a] to-[#9f1d48] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#9f1d48]/25 hover:brightness-110"
               >
                 Open Inventory
-              </motion.button>
+              </button>
             </div>
-          </motion.section>
+          </section>
         )}
 
         {/* Statistics */}
-        <motion.section variants={cardStagger} className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat, idx) => {
             const iconGradient =
               idx === 0
@@ -394,10 +371,8 @@ export default function Dashboard() {
                     ? "from-[#f48fb1] to-[#ad1457] shadow-[#ad1457]/35"
                     : "from-[#ef9a9a] to-[#8e1438] shadow-[#8e1438]/30";
             return (
-              <motion.div
+              <div
                 key={stat.title}
-                variants={cardEnter}
-                whileTap={tap}
                 className="ros-glass-card ros-glass-stat group rounded-[22px] p-5"
               >
                 <div className="mb-3.5 flex items-center justify-between">
@@ -409,18 +384,18 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <h3 className="text-2xl font-bold tracking-tight text-[#240c16] tabular-nums sm:text-[1.75rem]">
-                  <AnimatedNumber value={stat.value} loading={statsLoading} duration={900} className="ros-num-pop whitespace-nowrap" />
+                  <AnimatedNumber value={stat.value} loading={statsLoading} duration={450} className="ros-num-pop whitespace-nowrap" />
                 </h3>
                 <p className="mt-1.5 text-xs text-[#240c16]/55">{stat.note}</p>
-              </motion.div>
+              </div>
             );
           })}
-        </motion.section>
+        </section>
 
         {/* Sales + Summary */}
-        <motion.section variants={cardStagger} className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <section className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
           {/* Sales Overview Chart */}
-          <motion.div variants={cardEnter} className="ros-glass-card rounded-[22px] p-5 sm:p-6 xl:col-span-2">
+          <div className="ros-glass-card rounded-[22px] p-5 sm:p-6 xl:col-span-2">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold tracking-tight text-[#240c16]">Sales Overview</h3>
@@ -526,10 +501,10 @@ export default function Dashboard() {
                 Paid revenue · {period.toLowerCase()}
               </p>
             </div>
-          </motion.div>
+          </div>
 
           {/* Order Summary */}
-          <motion.div variants={cardEnter} className="ros-glass-card flex flex-col justify-between rounded-[22px] p-5 sm:p-6">
+          <div className="ros-glass-card flex flex-col justify-between rounded-[22px] p-5 sm:p-6">
             <div>
               <h3 className="text-base font-bold tracking-tight text-[#240c16]">Order Summary</h3>
               <p className="mt-0.5 text-xs text-[#240c16]/60">{period} order status</p>
@@ -548,11 +523,11 @@ export default function Dashboard() {
                       </span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-[#9f1d48]/12">
-                      <motion.div
-                        className={`h-full rounded-full bg-gradient-to-r ${item.gradient}`}
-                        initial={{ width: 0 }}
-                        animate={{ width: `${loading ? 0 : ((summary[item.name] || 0) / maxSummaryCount) * 100}%` }}
-                        transition={barTransition}
+                      <div
+                        className={`ros-bar-grow h-full rounded-full bg-gradient-to-r ${item.gradient} transition-all duration-700 ease-out`}
+                        style={{
+                          width: `${loading ? 0 : ((summary[item.name] || 0) / maxSummaryCount) * 100}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -567,23 +542,22 @@ export default function Dashboard() {
               </p>
               <p className="mt-1 text-[11px] text-[#ffe4ec]/70">Orders saved in this period</p>
             </div>
-          </motion.div>
-        </motion.section>
+          </div>
+        </section>
 
         {/* Recent Orders */}
-        <motion.section variants={cardEnter} className="ros-glass-card mb-5 overflow-hidden rounded-[22px]">
+        <section className="ros-glass-card mb-5 overflow-hidden rounded-[22px]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#9f1d48]/10 px-5 py-4 sm:px-6">
             <div>
               <h3 className="text-base font-bold tracking-tight text-[#240c16]">Recent Orders</h3>
               <p className="mt-0.5 text-xs text-[#240c16]/60">Monitor your latest customer orders</p>
             </div>
-            <motion.button
-              whileTap={tap}
+            <button
               onClick={() => router.push("/orders")}
               className="rounded-full border border-[#d93b6b]/25 bg-white/70 px-4 py-1.5 text-xs font-semibold text-[#9f1d48] transition hover:-translate-y-0.5 hover:bg-[#9f1d48] hover:text-white"
             >
               View All {"\u2192"}
-            </motion.button>
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -598,10 +572,9 @@ export default function Dashboard() {
                   <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
-              <motion.tbody variants={rowStagger}>
+              <tbody>
                 {filteredOrders.map((order) => (
-                  <motion.tr
-                    variants={rowEnter}
+                  <tr
                     key={order.id}
                     className="border-t border-[#9f1d48]/10 transition hover:bg-white/45"
                   >
@@ -624,7 +597,7 @@ export default function Dashboard() {
                         {order.status}
                       </span>
                     </td>
-                  </motion.tr>
+                  </tr>
                 ))}
                 {loading && (
                   <tr>
@@ -640,13 +613,13 @@ export default function Dashboard() {
                     </td>
                   </tr>
                 )}
-              </motion.tbody>
+              </tbody>
             </table>
           </div>
-        </motion.section>
+        </section>
 
         {/* Popular Products */}
-        <motion.section variants={cardStagger} className="ros-glass-card rounded-[22px] p-5 sm:p-6">
+        <section className="ros-glass-card rounded-[22px] p-5 sm:p-6">
           <div className="mb-4">
             <h3 className="text-base font-bold tracking-tight text-[#240c16]">Popular Menu Items</h3>
             <p className="mt-0.5 text-xs text-[#240c16]/60">Your best-selling restaurant products</p>
@@ -654,10 +627,8 @@ export default function Dashboard() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {products.map((product) => (
-              <motion.div
+              <div
                 key={product.name}
-                variants={rowEnter}
-                whileTap={tap}
                 className="group flex items-center gap-3 rounded-2xl border border-white/85 bg-gradient-to-br from-[#ffe8f2]/70 to-[#ffbad6]/45 p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-white hover:shadow-lg"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d93b6b]/20 bg-[#d93b6b]/12 text-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
@@ -678,20 +649,18 @@ export default function Dashboard() {
                   <p className="mt-0.5 text-xs text-[#240c16]/60">{product.sold} sold</p>
                   <p className="mt-0.5 text-xs font-bold text-[#9f1d48]">{product.price}</p>
                 </div>
-              </motion.div>
+              </div>
             ))}
             {!productsLoading && products.length === 0 && (
               <p className="text-sm text-[#240c16]/65">No menu items sold in this period.</p>
             )}
             {productsLoading && <p className="text-sm text-[#240c16]/65">Loading popular items…</p>}
           </div>
-        </motion.section>
+        </section>
 
         <footer className="py-6 text-center text-xs text-white/75">
           {restaurantName} &#169; 2026 &#183; Management Dashboard
         </footer>
-        </motion.div>
-      </AnimatePresence>
     </main>
   );
 }
