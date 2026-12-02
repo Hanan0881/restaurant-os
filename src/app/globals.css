@@ -714,6 +714,17 @@ body::-webkit-scrollbar,
   }
 }
 
+@keyframes cart-fly-arc {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  48% { opacity: 1; transform: translate3d(var(--cart-fly-mid-x), var(--cart-fly-mid-y), 0) scale(.82) rotate(-10deg); }
+  100% { opacity: 0; transform: translate3d(var(--cart-fly-end-x), var(--cart-fly-end-y), 0) scale(.16) rotate(12deg); }
+}
+
+.cart-fly-arc {
+  animation: cart-fly-arc 720ms cubic-bezier(.22, 1, .36, 1) both;
+  will-change: transform, opacity;
+}
+
 .ros-hover-shine::after {
   content: "";
   position: absolute;

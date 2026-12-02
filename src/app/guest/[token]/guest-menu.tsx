@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
+import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 
 type Item = {
   id: number;
@@ -41,6 +42,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [tableName, setTableName] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const cartTargetRef = useRef<HTMLButtonElement>(null);
+  const guestCartDetailsRef = useRef<HTMLDetailsElement>(null);
+  const selectedImageRef = useRef<HTMLImageElement>(null);
+  const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -345,6 +350,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   }
 
   function add(item: Item, chosenSize: string, price: number, qty = 1) {
+    flyToCart(selectedImageRef.current, item.image_url, item.name);
     setCart((old) => {
       const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize);
       return existing
@@ -540,6 +546,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         cart.length === 0 ? "pb-10" : cartExpanded ? "pb-72" : "pb-32"
       }`}
     >
+      {cartFlyLayer}
       <div className="mx-auto max-w-5xl">
         {/* Sticky Header */}
         <header className="sticky top-0 z-20 -mx-2.5 border-b border-[#596333]/30 bg-[#F7F3E8]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4">
@@ -561,6 +568,15 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             </div>
 
             <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
+              <button ref={cartTargetRef} type="button" aria-label={`Open cart, ${count} items`} onClick={() => {
+                const panel = guestCartDetailsRef.current;
+                if (!panel) return;
+                panel.open = !panel.open;
+                setCartExpanded(panel.open);
+                if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" }));
+              }} className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-[#748044]/45 bg-[#FCFAF2] px-3 py-2.5 text-sm font-black text-[#414923] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <span aria-hidden="true">🛒</span><span className="tabular-nums">{count}</span>
+              </button>
               {order && (
                 <button
                   onClick={() => setMyOrderOpen(true)}
@@ -710,7 +726,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       {cart.length > 0 &&
         createPortal(
           <aside className="fixed inset-x-2.5 bottom-2.5 z-30 mx-auto max-w-5xl rounded-3xl border border-[#8F9958]/60 bg-[#FCFAF2] p-3.5 shadow-2xl shadow-black/40 sm:inset-x-3 sm:bottom-6 sm:p-4">
-            <details onToggle={(event) => setCartExpanded(event.currentTarget.open)}>
+            <details ref={guestCartDetailsRef} onToggle={(event) => setCartExpanded(event.currentTarget.open)}>
               <summary className="cursor-pointer list-none">
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -786,7 +802,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             >
               <div className="relative mb-4 overflow-hidden rounded-2xl">
                 {selected.image_url ? (
-                  <img src={selected.image_url} alt={selected.name} className="h-44 w-full object-cover" />
+                  <img ref={selectedImageRef} src={selected.image_url} alt={selected.name} className="h-44 w-full object-cover" />
                 ) : (
                   <div className="flex h-36 items-center justify-center bg-gradient-to-br from-[#EFE9D8] to-[#EEE8D8] text-5xl">
                     🍽️

@@ -8,6 +8,7 @@ import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
+import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 
 const supabase = createClient();
 
@@ -71,6 +72,8 @@ export default function POSPage() {
   const isWaiter = appRole === "waiter";
   const isCashier = appRole === "cashier";
   const productGridRef = useRef<HTMLDivElement>(null);
+  const cartTargetRef = useRef<HTMLButtonElement>(null);
+  const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedSizeProduct, setSelectedSizeProduct] = useState<Product | null>(null);
@@ -217,10 +220,12 @@ export default function POSPage() {
   const addToCart = (
     product: Product,
     size: string | null = null,
-    unitPrice: number = priceAfterDiscount(product.price, product.discount_percentage)
+    unitPrice: number = priceAfterDiscount(product.price, product.discount_percentage),
+    sourceElement: HTMLElement | null = null
   ) => {
     setError("");
     setConfirmation(null);
+    flyToCart(sourceElement, product.image_url, product.name);
 
     setCart((current) => {
       const existing = current.find(
@@ -393,6 +398,7 @@ export default function POSPage() {
 
   return (
     <main className="pos-page min-h-screen bg-[#F7F3E8] text-[#28291F]">
+      {cartFlyLayer}
       <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 sm:px-6`}>
         <div className="mx-auto max-w-[1600px]">
           <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
@@ -422,10 +428,11 @@ export default function POSPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#596333]/25 bg-[#FCFAF2] px-3 py-2 text-xs sm:px-4 sm:text-sm">
-              <span className="text-[#6E6B58]/65">Items: </span>
-              <span className="font-bold">{itemCount}</span>
-            </div>
+            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-2 rounded-xl border border-[#596333]/25 bg-[#FCFAF2] px-3 py-2 text-xs transition hover:-translate-y-0.5 hover:shadow-md sm:px-4 sm:text-sm">
+              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="text-[#596333]" />
+              <span className="text-[#6E6B58]/65">Items:</span>
+              <span className="font-bold tabular-nums">{itemCount}</span>
+            </button>
           </div>
 
           <div className="mb-4 sm:mb-5">
@@ -469,9 +476,9 @@ export default function POSPage() {
                 <button
                   key={product.id}
                   data-pos-menu-card
-                  onClick={() => hasSizePrices(product)
+                  onClick={(event) => hasSizePrices(product)
                     ? setSelectedSizeProduct(product)
-                    : addToCart(product)}
+                    : addToCart(product, null, priceAfterDiscount(product.price, product.discount_percentage), event.currentTarget.querySelector("img") || event.currentTarget)}
                   className="ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
@@ -480,6 +487,7 @@ export default function POSPage() {
                       <img
                         src={product.image_url}
                         alt={product.name}
+                        data-pos-product-image={product.id}
                         className="absolute inset-0 block h-full w-full scale-110 object-cover object-center transition duration-300 group-hover:scale-[1.16]"
                       />
                     ) : (
@@ -778,10 +786,10 @@ export default function POSPage() {
           <div className="w-full max-w-md rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-6 shadow-2xl">
             <div className="mb-5 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold">Choose a Size</h2>
-                <p className="mt-1 text-sm text-[#6E6B58]/65">
-                  {selectedSizeProduct.name}
-                </p>
+                <div className="flex items-center gap-3">
+                  {selectedSizeProduct.image_url ? <img src={selectedSizeProduct.image_url} alt="" data-pos-size-product-image={selectedSizeProduct.id} className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEE8D8] text-2xl">🍽️</span>}
+                  <div><h2 className="text-xl font-bold">Choose a Size</h2><p className="mt-1 text-sm text-[#6E6B58]/65">{selectedSizeProduct.name}</p></div>
+                </div>
               </div>
               <button
                 onClick={() => setSelectedSizeProduct(null)}
@@ -795,7 +803,9 @@ export default function POSPage() {
                 <button
                   key={size.label}
                   onClick={() => {
-                    addToCart(selectedSizeProduct, size.label, size.price);
+                    const source = document.querySelector<HTMLElement>(`[data-pos-size-product-image="${selectedSizeProduct.id}"]`)
+                      || document.querySelector<HTMLElement>(`[data-pos-product-image="${selectedSizeProduct.id}"]`);
+                    addToCart(selectedSizeProduct, size.label, size.price, source);
                     setSelectedSizeProduct(null);
                   }}
                   className="flex w-full items-center justify-between rounded-xl border border-[#596333]/40 bg-[#F7F3E8] p-4 text-left transition hover:border-[#99A269] hover:bg-[#596333]/40"
