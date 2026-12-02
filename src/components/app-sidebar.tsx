@@ -187,14 +187,14 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
       )}
 
       {/* Desktop Hover-Expand Frosted Glass Sidebar */}
-      <aside className="ros-glass-sidebar sticky top-0 hidden h-screen w-[224px] shrink-0 flex-col overflow-hidden px-3 py-5 text-[#240c16] lg:flex">
-        <div className="mb-8 flex items-center gap-3 overflow-hidden whitespace-nowrap px-1">
+      <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[224px] lg:flex">
+        <div className="mb-8 flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3">
           <div className="ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-white">
             <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
             <h1 className="text-base font-bold tracking-tight text-[#240c16]">Restaurant OS</h1>
-            <p className="text-xs text-[#240c16]/70">Management System</p>
+            <p className="text-[11px] text-[#240c16]/60">Management System</p>
           </div>
         </div>
 
@@ -205,15 +205,16 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
               <Link
                 key={item.path}
                 href={item.path}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-sm font-medium transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
                   active
                     ? "active-nav-item font-semibold"
                     : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"
                 }`}
               >
                 <NavIcon name={item.icon} />
-                <span>{item.name}</span>
+                <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+                  {item.name}
+                </span>
               </Link>
             );
           })}
@@ -222,17 +223,19 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
         <div className="mt-3 shrink-0 space-y-2 border-t border-[#9f1d48]/15 pt-4">
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-semibold text-[#8f2727] transition-colors hover:bg-white/45"
+            className="flex w-full items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-left text-sm font-semibold text-[#c82848] transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 hover:bg-white/45"
           >
             <FontAwesomeIcon icon={faArrowRightFromBracket} className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>Logout</span>
+            <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+              Logout
+            </span>
           </button>
 
-          <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap px-2 py-1.5">
+          <div className="flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap py-1.5 transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-xs font-bold text-white shadow-md shadow-[#9f1d48]/30">
               {(accountTitle.charAt(0) || "U").toUpperCase()}
             </div>
-            <div className="min-w-0">
+            <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
               <p className="truncate text-xs font-semibold text-[#240c16]">{accountTitle}</p>
               <p className="truncate text-[11px] text-[#240c16]/60">{accountRole}</p>
             </div>

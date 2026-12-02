@@ -128,7 +128,7 @@ function useCountUp(target: number, duration = 1000) {
 function AnimatedStatCard({ status, value, loading }: { status: string; value: number; loading: boolean }) {
   const animatedValue = useCountUp(loading ? 0 : value);
   return (
-    <div className="ros-hover-shine rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 transition duration-200 hover:-translate-y-1 hover:shadow-xl">
+    <div className="ros-hover-shine rounded-2xl border border-white/10 bg-[#FCFAF2] p-5 transition duration-200 hover:-translate-y-1 hover:shadow-xl">
       <p className="text-sm text-[#6A695A]">{status}</p>
       {loading ? (
         <div className="ros-skeleton mt-2 h-9 w-16 rounded-lg" />
@@ -153,11 +153,11 @@ function escapeReceiptText(value: unknown) {
 }
 
 const statusColors: Record<string, string> = {
-  Pending: "bg-amber-100 text-amber-900",
-  Preparing: "bg-blue-100 text-blue-900",
-  Ready: "bg-violet-100 text-violet-900",
-  Completed: "bg-emerald-100 text-emerald-900",
-  Cancelled: "bg-red-100 text-red-900",
+  Pending: "bg-yellow-500/15 text-yellow-800",
+  Preparing: "bg-blue-500/15 text-blue-800",
+  Ready: "bg-purple-500/15 text-violet-800",
+  Completed: "bg-green-500/15 text-green-300",
+  Cancelled: "bg-red-500/15 text-red-300",
 };
 
 export default function OrdersPage() {
@@ -1081,11 +1081,11 @@ export default function OrdersPage() {
             aria-expanded={guestRequestsOpen}
             aria-label={`Guest help requests${guestHelpRequests.length ? `, ${guestHelpRequests.length} open` : ""}`}
             title="View guest help requests"
-            className={`orders-button relative h-12 ${guestRequestsOpen || guestHelpRequests.length > 0 ? "border-emerald-400/35 bg-emerald-50 text-emerald-900" : "orders-button-secondary"}`}
+            className={`relative flex h-12 items-center gap-2 rounded-xl border px-3 transition hover:-translate-y-0.5 ${guestRequestsOpen || guestHelpRequests.length > 0 ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-800" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A]"}`}
           >
             <FontAwesomeIcon icon={faBell} aria-hidden="true" className={`h-5 w-5 ${guestHelpRequests.length > 0 ? "bell-ring" : ""}`} />
             <span className="hidden text-xs font-semibold sm:inline">Help</span>
-            {guestHelpRequests.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-black text-white">{guestHelpRequests.length}</span>}
+            {guestHelpRequests.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">{guestHelpRequests.length}</span>}
           </button>}
           <button
             type="button"
@@ -1093,7 +1093,7 @@ export default function OrdersPage() {
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? "Turn order notification sound off" : "Turn order notification sound on"}
             title={soundEnabled ? "Turn sound off" : "Turn sound on"}
-            className={`orders-button h-12 ${soundEnabled ? "border-emerald-400/35 bg-emerald-50 text-emerald-900" : "orders-button-secondary"}`}
+            className={`flex h-12 items-center gap-2.5 rounded-xl border px-3 transition hover:-translate-y-0.5 ${soundEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}
           >
             <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${soundEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}>
               <FontAwesomeIcon icon={soundEnabled ? faBell : faBellSlash} aria-hidden="true" className={`h-5 w-5 ${soundEnabled ? "bell-ring" : ""}`} />
@@ -1105,7 +1105,7 @@ export default function OrdersPage() {
               setError("");
               setShowForm(true);
             }}
-            className="orders-button orders-button-primary"
+            className="rounded-xl bg-[#99A269] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#596333]"
           >
             + Add New Order
           </button>}
@@ -1115,7 +1115,7 @@ export default function OrdersPage() {
           <section className="mb-5 rounded-2xl border border-[#596333]/25 bg-[#EEE8D8] p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[.18em] text-[#6A695A]">Live guest support</p>
+                <p className="text-xs font-bold uppercase tracking-[.18em] text-[#6E6B58]">Live guest support</p>
                 <h2 className="mt-1 text-lg font-black">Help requests · {guestHelpRequests.length}</h2>
               </div>
               <div className="flex items-center gap-2">
@@ -1125,7 +1125,7 @@ export default function OrdersPage() {
                   aria-pressed={guestRequestSoundEnabled}
                   aria-label={guestRequestSoundEnabled ? "Turn guest request sound off" : "Turn guest request sound on"}
                   title={guestRequestSoundEnabled ? "Guest request sound on · click to turn off" : "Guest request sound off · click to turn on"}
-                className={`orders-button h-10 w-10 rounded-full !p-0 ${guestRequestSoundEnabled ? "border-emerald-400/35 bg-emerald-50 text-emerald-900" : "orders-button-secondary"}`}
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition ${guestRequestSoundEnabled ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-800" : "border-[#748044]/25 bg-[#F7F3E8] text-[#6E6B58]"}`}
                 >
                   <FontAwesomeIcon icon={guestRequestSoundEnabled ? faBell : faBellSlash} aria-hidden="true" className={`h-4 w-4 ${guestRequestSoundEnabled ? "bell-ring" : ""}`} />
                 </button>
@@ -1133,20 +1133,20 @@ export default function OrdersPage() {
               </div>
             </div>
             {guestHelpRequests.length === 0 ? (
-              <div className="rounded-xl bg-[#F7F3E8] p-6 text-center text-sm text-[#6A695A]">No open guest requests.</div>
+              <div className="rounded-xl bg-[#F7F3E8] p-6 text-center text-sm text-[#6E6B58]">No open guest requests.</div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {guestHelpRequests.map((request) => (
                   <article key={request.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#6A695A]">{guestRequestTables[request.restaurant_table_id] || `Table ${request.restaurant_table_id}`}</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#6E6B58]">{guestRequestTables[request.restaurant_table_id] || `Table ${request.restaurant_table_id}`}</p>
                         <p className="mt-1 font-extrabold">{guestRequestLabel(request.request_type)}</p>
-                        <p className="mt-1 text-xs text-[#6A695A]">{new Date(request.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {request.status}</p>
+                        <p className="mt-1 text-xs text-[#6E6B58]">{new Date(request.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {request.status}</p>
                       </div>
                       <div className="flex shrink-0 gap-2">
-                        {request.status === "Open" && <button type="button" disabled={resolvingGuestRequestId === request.id} onClick={() => void resolveGuestRequest(request, "Assigned")} className="orders-button orders-button-secondary">Take</button>}
-                        <button type="button" disabled={resolvingGuestRequestId === request.id} onClick={() => void resolveGuestRequest(request, "Done")} className="orders-button orders-button-primary">Done</button>
+                        {request.status === "Open" && <button type="button" disabled={resolvingGuestRequestId === request.id} onClick={() => void resolveGuestRequest(request, "Assigned")} className="rounded-lg bg-amber-300/20 px-2.5 py-1.5 text-xs font-bold text-amber-900 disabled:opacity-50">Take</button>}
+                        <button type="button" disabled={resolvingGuestRequestId === request.id} onClick={() => void resolveGuestRequest(request, "Done")} className="rounded-lg bg-emerald-300/25 px-2.5 py-1.5 text-xs font-bold text-emerald-900 disabled:opacity-50">Done</button>
                       </div>
                     </div>
                   </article>
@@ -1157,13 +1157,13 @@ export default function OrdersPage() {
         )}
 
         {error && (
-          <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">
+          <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
             {error}
           </div>
         )}
 
         {notice && (
-          <div role="status" className="mb-5 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-emerald-900">
+          <div role="status" className="mb-5 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
             {notice}
           </div>
         )}
@@ -1172,10 +1172,10 @@ export default function OrdersPage() {
           <section className="mb-5 rounded-xl border border-amber-300/25 bg-amber-300/[0.08] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-semibold text-amber-900">Low stock · {lowStockItems.length} {lowStockItems.length === 1 ? "ingredient" : "ingredients"}</p>
-                <p className="mt-1 text-sm text-[#6A695A]">{lowStockItems.slice(0, 4).map((item) => `${item.name}: ${item.quantity} ${item.unit}`).join(" · ")}{lowStockItems.length > 4 ? ` · +${lowStockItems.length - 4} more` : ""}</p>
+                <p className="font-semibold text-amber-800">Low stock · {lowStockItems.length} {lowStockItems.length === 1 ? "ingredient" : "ingredients"}</p>
+                <p className="mt-1 text-sm text-[#E7D8C1]">{lowStockItems.slice(0, 4).map((item) => `${item.name}: ${item.quantity} ${item.unit}`).join(" · ")}{lowStockItems.length > 4 ? ` · +${lowStockItems.length - 4} more` : ""}</p>
               </div>
-              <Link href="/inventory" className="orders-button orders-button-secondary">View stock</Link>
+              <Link href="/inventory" className="rounded-lg border border-amber-200/20 px-4 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-100/10">View stock</Link>
             </div>
           </section>
         )}
@@ -1183,17 +1183,17 @@ export default function OrdersPage() {
         {latestNewOrder && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/15 text-emerald-900">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/15 text-green-300">
                 <span className="text-xl inline-block animate-bounce">&#128276;</span>
               </div>
               <div>
-                <p className="font-semibold text-emerald-900">
+                <p className="font-semibold text-green-300">
                   New Order Received!
                 </p>
                 <p className="mt-1 text-sm text-[#6A695A]">
                   {latestNewOrder.orderNumber} | {latestNewOrder.customer}
                 </p>
-                <p className="mt-1 text-xs text-emerald-900">
+                <p className="mt-1 text-xs text-green-300">
                   {newOrderCount} new {newOrderCount === 1 ? "order" : "orders"} received
                 </p>
               </div>
@@ -1204,7 +1204,7 @@ export default function OrdersPage() {
                   setNewOrderCount(0);
                   setLatestNewOrder(null);
                 }}
-                className="orders-button orders-button-secondary"
+                className="rounded-lg border border-green-500/30 px-3 py-2 text-xs font-semibold text-green-300 hover:bg-green-500/10"
               >
                 Dismiss
               </button>
@@ -1212,7 +1212,7 @@ export default function OrdersPage() {
           </div>
         )}
 
-        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {statuses.slice(1).map((status) => (
             <AnimatedStatCard key={status} status={status} value={count(status)} loading={loading} />
           ))}
@@ -1224,7 +1224,7 @@ export default function OrdersPage() {
               <h2 className="text-xl font-bold">Create New Order</h2>
               <button
                 onClick={resetForm}
-                className="orders-button orders-button-secondary"
+                className="rounded-lg bg-[#F7F3E8] px-3 py-2 text-sm text-[#6E6B58] hover:bg-[#E5DFC9]"
               >
                 Close
               </button>
@@ -1312,7 +1312,7 @@ export default function OrdersPage() {
               <h3 className="mb-4 font-semibold">Add Menu Items</h3>
 
               {menuItems.length === 0 ? (
-                <p className="text-sm text-amber-900">
+                <p className="text-sm text-yellow-800">
                   No available menu items. Add items on the Menu page first.
                 </p>
               ) : (
@@ -1385,7 +1385,7 @@ export default function OrdersPage() {
                         </span>
                         <button
                           onClick={() => removeCartItem(item.menu_item_id, item.size)}
-                          className="orders-button orders-button-danger !min-h-8 !rounded-lg !px-2 !py-1 text-xs"
+                          className="text-red-300 hover:text-red-800"
                         >
                           Remove
                         </button>
@@ -1403,7 +1403,7 @@ export default function OrdersPage() {
             <div className="mt-5 flex flex-wrap justify-end gap-3">
               <button
                 onClick={resetForm}
-                className="orders-button orders-button-secondary"
+                className="rounded-xl border border-white/10 px-5 py-3 text-sm text-[#6A695A] hover:bg-white/5"
               >
                 Cancel
               </button>
@@ -1411,7 +1411,7 @@ export default function OrdersPage() {
               <button
                 onClick={createOrder}
                 disabled={saving || cart.length === 0}
-                className="orders-button orders-button-primary"
+                className="rounded-xl bg-[#99A269] px-6 py-3 text-sm font-semibold text-white hover:bg-[#596333] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? "Saving Order..." : "Save Order"}
               </button>
@@ -1420,7 +1420,7 @@ export default function OrdersPage() {
         )}
 
         <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-5 lg:p-6">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-xl font-bold">All Orders</h2>
             <input
               value={search}
@@ -1429,7 +1429,7 @@ export default function OrdersPage() {
                 setVisibleOrderLimit(15);
               }}
               placeholder="Search order or customer..."
-              className="w-full rounded-xl border border-[#596333]/25 bg-[#F7F3E8] px-4 py-3 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#596333] sm:max-w-xs"
+              className="w-full rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 text-sm outline-none focus:border-[#99A269] md:max-w-xs"
             />
           </div>
 
@@ -1437,13 +1437,15 @@ export default function OrdersPage() {
             {statuses.map((status) => (
               <button
                 key={status}
-                type="button"
-                aria-pressed={filter === status}
                 onClick={() => {
                   setFilter(status);
                   setVisibleOrderLimit(15);
                 }}
-                className="orders-button orders-button-filter ros-hover-shine"
+                className={`ros-hover-shine rounded-xl px-4 py-2 text-sm font-medium transition ${
+                  filter === status
+                    ? "bg-[#99A269] text-white"
+                    : "bg-[#F7F3E8] text-[#6A695A] hover:bg-[#E5DFC9]"
+                }`}
               >
                 {status} ({count(status)})
               </button>
@@ -1457,44 +1459,28 @@ export default function OrdersPage() {
           ) : isAdmin || isCashier ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {displayedOrders.map((order) => (
-              <article key={order.id} className="ros-hover-shine group min-w-0 rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-3 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl">
+                <article key={order.id} className="ros-hover-shine group min-w-0 rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-3 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl">
                   <header className="flex items-start justify-between gap-3 border-b border-[#596333]/15 pb-3">
-                    <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.12em] text-[#6A695A]">Order</p><h3 className="mt-1 break-all text-base font-black text-[#28291F]">#{order.order_number}</h3><time dateTime={new Date(order.time).toISOString()} className="mt-1 block text-[12px] text-[#6A695A]">{new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(order.time))}</time></div>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      {isAdmin ? (
-                        <select aria-label={`Update status for order ${order.order_number}`} value={order.status} onChange={(event) => void updateStatus(order.id, event.target.value as OrderStatus)} className={`orders-button orders-button-secondary max-w-36 text-sm font-bold ${statusColors[order.status] || ""}`}>
-                          <option value={order.status}>{order.status}</option>
-                          {statuses.slice(1).filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status}</option>)}
-                        </select>
-                      ) : <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${statusColors[order.status] || ""}`}>{order.status}</span>}
-                      <button type="button" onClick={() => printReceipt(order)} className="orders-button orders-button-secondary"><FontAwesomeIcon icon={faPrint} aria-hidden="true" />Print receipt</button>
-                    </div>
+                    <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6A695A]">Order</p><h3 className="mt-1 break-all text-base font-black text-[#28291F]">#{order.order_number}</h3><p className="mt-1 text-xs text-[#6A695A]">{new Date(order.time).toLocaleString()}</p></div>
+                    <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><button type="button" onClick={() => printReceipt(order)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2 text-xs font-bold text-[#414923] transition hover:bg-[#EEE8D8]"><FontAwesomeIcon icon={faPrint} aria-hidden="true" />Print receipt</button></div>
                   </header>
 
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs font-bold uppercase tracking-wide text-[#6A695A]">Customer</p><p className="mt-1 truncate font-semibold">{order.customer || "Walk-in Customer"}</p></div><div><p className="text-xs font-bold uppercase tracking-wide text-[#6A695A]">Order type</p><p className="mt-1 font-semibold">{order.type}</p></div></div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Customer</p><p className="mt-1 truncate font-semibold">{order.customer || "Walk-in Customer"}</p></div><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Order type</p><p className="mt-1 font-semibold">{order.type}</p></div></div>
 
-                  <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <div className="space-y-2">{order.lines.map((line, index) => <div key={`${line.item_name}-${index}`} className="flex items-start justify-between gap-3 text-sm"><span className="min-w-0"><strong>{line.quantity}×</strong> {line.item_name}</span><span className="shrink-0 font-semibold">Rs {Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>)}</div> : <p className="text-sm text-[#6A695A]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
+                  <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <div className="space-y-2">{order.lines.map((line, index) => <div key={`${line.item_name}-${index}`} className="flex items-start justify-between gap-3 text-sm"><span className="min-w-0"><strong>{line.quantity}×</strong> {line.item_name}</span><span className="shrink-0 font-semibold">Rs {Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>)}</div> : <p className="text-sm text-[#514F42]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
 
-                  <details className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] px-3 py-2">
-                    <summary className="cursor-pointer py-1 text-sm font-semibold text-[#414923]">Payment details · {order.paymentStatus}</summary>
-                    <div className="mt-2 grid gap-3 border-t border-[#596333]/15 pt-3 sm:grid-cols-2">
-                      <label className="text-xs font-semibold text-[#6A695A]">Payment method<select value={order.paymentMethod} onChange={(event) => void updatePaymentMethod(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-sm font-semibold text-[#28291F] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#596333]"><option value="">Select method</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Online">Online</option></select></label>
-                      <label className="text-xs font-semibold text-[#6A695A]">Payment status<select value={order.paymentStatus} onChange={(event) => void updatePaymentStatus(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-sm font-semibold text-[#28291F] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#596333]"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></label>
-                    </div>
-                  </details>
-
-                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#596333]/15 pt-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-semibold text-[#6A695A]">Order progress</span>
-                      <div className="flex w-28 gap-1" role="img" aria-label={`Progress: ${order.status}`}>{workflowStages.map((stage, index) => <span key={stage} title={stage} className={`h-1.5 flex-1 rounded-full ${index <= workflowStages.indexOf(order.status) ? "bg-[#99A269]" : "bg-[#596333]/15"}`} />)}</div>
-                    </div>
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="orders-button orders-button-primary">Approve QR</button>}
-                      {isAdmin && <details className="relative"><summary className="orders-button orders-button-secondary cursor-pointer list-none">More actions</summary><button type="button" onClick={() => setPendingDelete(order)} className="orders-button orders-button-danger mt-2 w-full">Delete order</button></details>}
-                    </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment method<select value={order.paymentMethod} onChange={(event) => void updatePaymentMethod(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="">Select method</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Online">Online</option></select></label>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment status<select value={order.paymentStatus} onChange={(event) => void updatePaymentStatus(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></label>
                   </div>
 
-                  {isAdmin && <div className="mt-3 flex flex-wrap items-center gap-2">{order.status === "Cancelled" ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-900">{order.inventoryDeducted ? "Stock returned" : "Cancelled"}</span> : order.inventoryDeducted ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">Stock deducted</span> : order.recipeTargets.filter((item) => !item.hasRecipe && item.menuItemId != null).map((item) => <Link key={`${item.menuItemId}-${item.variant}`} aria-label={`Add recipe for ${item.itemName}`} href={`/recipes?menuItemId=${item.menuItemId}&variant=${encodeURIComponent(item.variant)}&orderId=${order.id}&orderNumber=${encodeURIComponent(order.order_number)}`} className="orders-button orders-button-secondary text-xs">Add recipe · {item.itemName}</Link>)}</div>}
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#596333]/15 pt-3"><div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><div className="mt-2 flex w-28 gap-1" role="img" aria-label={`Progress: ${order.status}`}>{workflowStages.map((stage, index) => <span key={stage} title={stage} className={`h-1.5 flex-1 rounded-full ${index <= workflowStages.indexOf(order.status) ? "bg-[#99A269]" : "bg-[#596333]/15"}`} />)}</div></div><div className="flex flex-wrap justify-end gap-2">
+                    {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#414923]">Approve QR</button>}
+                    {isAdmin && <select value={order.status} onChange={(event) => void updateStatus(order.id, event.target.value as OrderStatus)} className="max-w-32 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2 py-2 text-xs font-semibold text-[#28291F] outline-none"><option value={order.status}>{order.status}</option>{statuses.slice(1).filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status}</option>)}</select>}
+                    {isAdmin && <button type="button" onClick={() => setPendingDelete(order)} className="rounded-lg border border-red-700/20 px-3 py-2 text-xs font-bold text-red-800 transition hover:bg-red-100">Delete</button>}
+                  </div></div>
+
+                  {isAdmin && <div className="mt-3 flex flex-wrap items-center gap-2">{order.status === "Cancelled" ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-bold text-red-800">{order.inventoryDeducted ? "Stock returned" : "Cancelled"}</span> : order.inventoryDeducted ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-900">Stock deducted</span> : order.recipeTargets.filter((item) => !item.hasRecipe && item.menuItemId != null).map((item) => <Link key={`${item.menuItemId}-${item.variant}`} href={`/recipes?menuItemId=${item.menuItemId}&variant=${encodeURIComponent(item.variant)}&orderId=${order.id}&orderNumber=${encodeURIComponent(order.order_number)}`} className="rounded-lg border border-amber-700/20 bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900">Add Recipe · {item.itemName}</Link>)}</div>}
                 </article>
               ))}
             </div>
@@ -1550,8 +1536,8 @@ export default function OrdersPage() {
                       {canViewPaymentDetails && <td className="p-4">
                         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
                           order.paymentStatus === "Paid"
-                            ? "bg-green-500/15 text-emerald-900"
-                            : "bg-yellow-500/15 text-amber-900"
+                            ? "bg-green-500/15 text-green-300"
+                            : "bg-yellow-500/15 text-yellow-800"
                         }`}>
                           {order.paymentStatus}
                         </span>
@@ -1575,7 +1561,7 @@ export default function OrdersPage() {
                           {order.status}
                         </span>
                         {order.status === "Cancelled" ? (
-                          <span className="mt-2 block text-xs text-red-800">Order cancelled</span>
+                          <span className="mt-2 block text-[10px] text-red-800/70">Order cancelled</span>
                         ) : (
                           <>
                             <div className="mt-2 flex w-28 gap-1" role="img" aria-label={`Progress: ${order.status}`}>
@@ -1583,7 +1569,7 @@ export default function OrdersPage() {
                                 <span key={stage} title={stage} className={`h-1.5 flex-1 rounded-full ${index <= workflowStages.indexOf(order.status) ? "bg-[#99A269]" : "bg-white/10"}`} />
                               ))}
                             </div>
-                            <span className="mt-1 block text-xs text-[#6A695A]">
+                            <span className="mt-1 block text-[10px] text-[#6A695A]/75">
                               {order.status === "Completed" ? "Order complete" : `Next: ${workflowStages[workflowStages.indexOf(order.status) + 1]}`}
                             </span>
                           </>
@@ -1591,18 +1577,18 @@ export default function OrdersPage() {
                       </td>
                       {isAdmin && <td className="p-4">
                         {order.status === "Cancelled" ? (
-                          <span className="rounded-full bg-[#F7F3E8] px-3 py-1 text-xs font-semibold text-[#6A695A]/70">
+                          <span className="rounded-full bg-[#F7F3E8] px-3 py-1 text-xs font-semibold text-[#6E6B58]/70">
                             {order.inventoryDeducted ? "Stock returned" : "Cancelled"}
                           </span>
                         ) : order.inventoryDeducted ? (
-                          <span className="rounded-full bg-green-500/15 px-3 py-1 text-xs font-semibold text-emerald-900">Deducted</span>
+                          <span className="rounded-full bg-green-500/15 px-3 py-1 text-xs font-semibold text-green-300">Deducted</span>
                         ) : (
                           <div className="flex min-w-32 flex-col items-start gap-2">
                             {order.recipeTargets.filter((item) => !item.hasRecipe && item.menuItemId != null).map((item) => (
                               <Link
                                 key={`${item.menuItemId}-${item.variant}`}
                                 href={`/recipes?menuItemId=${item.menuItemId}&variant=${encodeURIComponent(item.variant)}&orderId=${order.id}&orderNumber=${encodeURIComponent(order.order_number)}`}
-                                className="orders-button orders-button-secondary text-left text-xs text-amber-900"
+                                className="rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-left text-xs font-semibold text-amber-100 hover:bg-amber-300/20"
                                 aria-label={`Add recipe for ${item.itemName}`}
                                 title={`Add recipe for ${item.itemName}`}
                               >
@@ -1610,7 +1596,7 @@ export default function OrdersPage() {
                               </Link>
                             ))}
                             {!order.recipeTargets.some((item) => !item.hasRecipe && item.menuItemId != null) && (
-                              <span className="rounded-full bg-[#F7F3E8] px-3 py-1 text-xs font-semibold text-[#6A695A]/70">
+                              <span className="rounded-full bg-[#F7F3E8] px-3 py-1 text-xs font-semibold text-[#6E6B58]/70">
                                 {order.status === "Ready" || order.status === "Completed" ? "Recipe saved" : "When Ready or Completed"}
                               </span>
                             )}
@@ -1618,14 +1604,14 @@ export default function OrdersPage() {
                         )}
                       </td>}
                       {(isAdmin || isKitchen) && <td className="p-4"><div className="flex min-w-40 flex-col items-start gap-2">
-                        {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="orders-button orders-button-primary">Approve &amp; send to kitchen</button>}
+                        {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-xl bg-[#748044] px-4 py-2 text-xs font-bold text-white">Approve &amp; send to kitchen</button>}
                         <select value={order.status} onChange={(e) => updateStatus(order.id, e.target.value as OrderStatus)} className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none">{order.status === "Pending" && <option value="Pending" disabled>Pending review</option>}{(isKitchen ? ["Preparing", "Ready", "Completed"] : statuses.slice(1)).map((status) => <option key={status} value={status}>{status}</option>)}</select>
                       </div></td>}
-                      {isWaiter && <td className="p-3 sm:p-4">{order.isQrOrder && order.status === "Pending" ? <div className="min-w-48 rounded-xl border border-[#748044]/30 bg-[#EEE8D8] p-2.5"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-[#596333]">Guest order · awaiting review</p><button onClick={() => void updateStatus(order.id, "Preparing")} className="orders-button orders-button-primary w-full"><FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" className="h-4 w-4" />Approve &amp; send to kitchen</button></div> : <span className="text-xs text-[#6A695A]">{order.isQrOrder ? "Sent" : "Kitchen updates this order"}</span>}</td>}
+                      {isWaiter && <td className="p-3 sm:p-4">{order.isQrOrder && order.status === "Pending" ? <div className="min-w-48 rounded-xl border border-[#748044]/30 bg-[#EEE8D8] p-2.5"><p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-[#596333]">Guest order · awaiting review</p><button onClick={() => void updateStatus(order.id, "Preparing")} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] px-3 py-3 text-xs font-extrabold text-white shadow-lg shadow-[#596333]/20 transition hover:-translate-y-0.5 hover:shadow-xl"><FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" className="h-4 w-4" />Approve &amp; send to kitchen</button></div> : <span className="text-xs text-[#6A695A]">{order.isQrOrder ? "Sent" : "Kitchen updates this order"}</span>}</td>}
                       {isAdmin && <td className="p-4">
                         <button
                           onClick={() => setPendingDelete(order)}
-                          className="orders-button orders-button-danger"
+                          className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300 hover:bg-red-500/20"
                         >
                           Delete
                         </button>
@@ -1648,7 +1634,7 @@ export default function OrdersPage() {
               <button
                 type="button"
                 onClick={() => setVisibleOrderLimit((limit) => limit + 15)}
-                className="orders-button orders-button-secondary"
+                className="rounded-xl border border-[#748044]/35 bg-[#F7F3E8] px-5 py-2.5 text-sm font-bold text-[#414923] hover:bg-[#E5DFC9]"
               >
                 See more orders ({remainingOrderCount} remaining)
               </button>
@@ -1669,19 +1655,19 @@ export default function OrdersPage() {
             aria-labelledby="delete-order-title"
             className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40"
           >
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/10 text-red-800">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/10 text-red-300">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5">
                 <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            <h2 id="delete-order-title" className="text-lg font-bold text-[#28291F]">Do you really want to delete it?</h2>
+            <h2 id="delete-order-title" className="text-lg font-bold text-white">Do you really want to delete it?</h2>
             <p className="mt-2 text-sm text-[#6A695A]">Order #{pendingDelete.order_number} will be removed.</p>
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 disabled={deletingOrderId !== null}
                 onClick={() => setPendingDelete(null)}
-                className="orders-button orders-button-secondary"
+                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#41412F] hover:bg-white/5 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1689,7 +1675,7 @@ export default function OrdersPage() {
                 type="button"
                 disabled={deletingOrderId !== null}
                 onClick={() => void deleteOrder(pendingDelete.id)}
-                className="orders-button orders-button-danger"
+                className="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-400 disabled:cursor-wait disabled:opacity-60"
               >
                 {deletingOrderId === pendingDelete.id ? "Deleting…" : "Delete"}
               </button>
@@ -1701,12 +1687,12 @@ export default function OrdersPage() {
       {pendingCancel && (
         createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && cancellingOrderId === null) setPendingCancel(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="cancel-order-title" className="w-full max-w-sm rounded-2xl border border-[#748044]/40 bg-[#EEE8D8] p-6 shadow-2xl shadow-black/40">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-900"><span aria-hidden="true" className="text-xl">!</span></div>
-            <h2 id="cancel-order-title" className="text-lg font-bold text-[#28291F]">Cancel this order?</h2>
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-800"><span aria-hidden="true" className="text-xl">!</span></div>
+            <h2 id="cancel-order-title" className="text-lg font-bold text-white">Cancel this order?</h2>
             <p className="mt-2 text-sm text-[#6A695A]">Order #{pendingCancel.order_number} will be cancelled. Any ingredients already deducted will be returned to inventory.</p>
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" disabled={cancellingOrderId !== null} onClick={() => setPendingCancel(null)} className="orders-button orders-button-secondary">Keep order</button>
-              <button type="button" disabled={cancellingOrderId !== null} onClick={() => void updateStatus(pendingCancel.id, "Cancelled", true)} className="orders-button orders-button-danger">{cancellingOrderId === pendingCancel.id ? "Cancelling…" : "Cancel order"}</button>
+              <button type="button" disabled={cancellingOrderId !== null} onClick={() => setPendingCancel(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#41412F] hover:bg-white/5 disabled:opacity-50">Keep order</button>
+              <button type="button" disabled={cancellingOrderId !== null} onClick={() => void updateStatus(pendingCancel.id, "Cancelled", true)} className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-[#F7F3E8] transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60">{cancellingOrderId === pendingCancel.id ? "Cancelling…" : "Cancel order"}</button>
             </div>
           </section>
         </div>, document.body)
