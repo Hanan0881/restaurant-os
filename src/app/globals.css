@@ -579,6 +579,32 @@ main :is(button, a) .svg-inline--fa {
   content: "";
 }
 
+/* Sliding active-tab highlight. Same paint as .active-nav-item, but rendered as
+   its own layer so a shared layoutId can glide it between nav items. */
+.active-nav-pill {
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 224, 236, 0.78));
+  box-shadow: 0 6px 18px rgba(120, 20, 54, 0.14), inset 0 1px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+
+.active-nav-pill::before {
+  position: absolute;
+  inset: 20% auto 20% 0;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, #e84c7a, #9f1d48);
+  content: "";
+}
+
+.active-nav-label {
+  color: var(--rose) !important;
+}
+
 /* Keep pages and inner panels scrollable while hiding every scrollbar track. */
 html,
 body,
