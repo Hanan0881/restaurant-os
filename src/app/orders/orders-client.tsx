@@ -1435,7 +1435,7 @@ export default function OrdersPage() {
               Loading orders from Supabase...
             </p>
           ) : isAdmin || isCashier ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {displayedOrders.map((order) => (
                 <article key={order.id} className="ros-hover-shine group min-w-0 rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-3 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#748044]/50 hover:shadow-xl">
                   <header className="flex items-start justify-between gap-3 border-b border-[#596333]/15 pb-3">
