@@ -82,9 +82,9 @@ export default function DialogViewportPositioner() {
         });
         mutation.removedNodes.forEach(cleanRemovedDialogs);
         const dialog = mutation.target instanceof HTMLElement
-          ? mutation.target.closest<HTMLElement>('[role="dialog"][data-viewport-centered="true"]')
+          ? mutation.target.closest<HTMLElement>('[role="dialog"]')
           : null;
-        if (dialog) placeDialog(dialog);
+        if (dialog && !dialog.dataset.viewportCentered) placeDialog(dialog, true);
       }
     });
 

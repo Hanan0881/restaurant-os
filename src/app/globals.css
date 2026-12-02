@@ -734,6 +734,38 @@ body::-webkit-scrollbar,
   animation: app-route-enter 180ms ease-out both;
 }
 
+.tables-manage-overlay {
+  box-sizing: border-box;
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+
+.tables-manage-dialog {
+  box-sizing: border-box;
+  width: min(24rem, calc(100vw - 32px));
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@supports (height: 100dvh) {
+  .tables-manage-overlay {
+    min-height: 100dvh;
+  }
+
+  .tables-manage-dialog {
+    max-height: calc(100dvh - 32px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app-route-content {
     animation: none;
