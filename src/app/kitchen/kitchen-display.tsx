@@ -56,7 +56,7 @@ export default function KitchenDisplay() {
   const [categories, setCategories] = useState<Record<number, string>>({});
   const [images, setImages] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<number | null>(null);
   const [timerBusy, setTimerBusy] = useState<number | null>(null);
   const [prepMinutes, setPrepMinutes] = useState<Record<number, number>>({});
@@ -75,9 +75,11 @@ export default function KitchenDisplay() {
   const statusRevisionRef = useRef(0);
 
   useEffect(() => {
-    const enabled = window.localStorage.getItem("restaurant-kitchen-voice-announcements") === "on";
-    spokenEnabledRef.current = enabled;
-    setSpokenEnabled(enabled);
+    void (async () => {
+      const enabled = window.localStorage.getItem("restaurant-kitchen-voice-announcements") === "on";
+      spokenEnabledRef.current = enabled;
+      setSpokenEnabled(enabled);
+    })();
   }, []);
 
   function playBellSound(context: AudioContext) {
@@ -147,7 +149,7 @@ export default function KitchenDisplay() {
       const initialLoad = !hasLoadedOrdersRef.current;
       const currentIds = new Set(visible.map((order) => order.id));
       const [itemRes, tableRes, menuRes] = await withTimeout(Promise.all([
-        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [], error: null } as any),
+        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [] as RowItem[], error: null }),
         supabase.from("restaurant_tables").select("id, table_number"),
         supabase.from("menu_items").select("id, category, image_url"),
       ]), 15000, "Supabase is taking too long to load kitchen details. Check your connection and retry.");

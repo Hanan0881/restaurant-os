@@ -57,7 +57,9 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
   }, [supabase]);
 
   useEffect(() => {
-    void refreshBranding();
+    void (async () => {
+      await refreshBranding();
+    })();
   }, [refreshBranding]);
 
   useEffect(() => {

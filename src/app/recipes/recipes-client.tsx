@@ -134,20 +134,26 @@ export default function RecipesClient() {
       setLoading(false);
     }
 
-    void loadLists();
+    void (async () => {
+      await loadLists();
+    })();
   }, []);
 
   useEffect(() => {
-    setEditingId(null);
-    setQuantity("");
-    setVariant(new URLSearchParams(window.location.search).get("variant") || "");
-    void loadRecipes(menuItemId);
+    void (async () => {
+      setEditingId(null);
+      setQuantity("");
+      setVariant(new URLSearchParams(window.location.search).get("variant") || "");
+      await loadRecipes(menuItemId);
+    })();
   }, [menuItemId, loadRecipes]);
 
   useEffect(() => {
-    if (!variants.some((item) => item.value === variant)) {
-      setVariant(variants[0]?.value ?? "");
-    }
+    void (async () => {
+      if (!variants.some((item) => item.value === variant)) {
+        setVariant(variants[0]?.value ?? "");
+      }
+    })();
   }, [variant, variants]);
 
   function resetForm() {

@@ -101,18 +101,16 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
     setHistoryLoading(false);
   }, []);
 
-  useEffect(() => {
-    if (!itemId && items.length > 0) {
-      setItemId(String(items[0].id));
-    }
-  }, [items, itemId]);
+  const activeItemId = itemId || String(items[0]?.id ?? "");
 
   useEffect(() => {
-    void loadHistory(false);
+    void (async () => {
+      await loadHistory(false);
+    })();
   }, [loadHistory]);
 
   async function submitOperation() {
-    const selectedId = Number(itemId);
+    const selectedId = Number(activeItemId);
     const amount = Number(quantity);
     const selectedItem = items.find((item) => item.id === selectedId);
 
@@ -231,7 +229,7 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
                 Inventory Item
               </label>
               <select
-                value={itemId}
+                value={activeItemId}
                 onChange={(e) => setItemId(e.target.value)}
                 className="w-full rounded-lg border border-[#414923] bg-[#F7F3E8] p-3 outline-none"
               >

@@ -43,9 +43,11 @@ export default function TablesPage() {
   const requestSoundEnabledRef = useRef(false);
 
   useEffect(() => {
-    const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
-    requestSoundEnabledRef.current = enabled;
-    setRequestSoundEnabled(enabled);
+    void (async () => {
+      const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
+      requestSoundEnabledRef.current = enabled;
+      setRequestSoundEnabled(enabled);
+    })();
   }, []);
 
   function playRequestBell(context: AudioContext) {
@@ -109,7 +111,13 @@ export default function TablesPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { void refresh(true); const timer = window.setInterval(() => void refresh(), 6000); return () => window.clearInterval(timer); }, [refresh]);
+  useEffect(() => {
+    void (async () => {
+      await refresh(true);
+    })();
+    const timer = window.setInterval(() => void refresh(), 6000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
   async function setStatus(table: RestaurantTable, status: TableStatus) {
     setSaving(true); setError("");

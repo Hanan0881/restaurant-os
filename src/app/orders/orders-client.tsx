@@ -79,6 +79,37 @@ function guestRequestLabel(kind: string) {
   return ({ waiter: "Call waiter", water: "Water", napkins: "Napkins", bill: "Bill" } as Record<string, string>)[kind] || kind;
 }
 
+function temporaryOrderNumber(prefix: string) {
+  return `${prefix}-${Date.now()}`;
+}
+
+type OrderRow = {
+  id: number;
+  order_number: string;
+  customer_name: string | null;
+  subtotal: number | string | null;
+  total_amount: number | string | null;
+  tax: number | string | null;
+  discount: number | string | null;
+  created_at: string;
+  status: string;
+  order_type: string;
+  payment_method: string | null;
+  payment_status: string | null;
+  created_by: string | null;
+};
+
+type OrderItemRow = {
+  order_id: number;
+  menu_item_id: number | null;
+  item_name: string;
+  quantity: number;
+  unit_price: number | string | null;
+  total_price: number | string | null;
+};
+
+type OrderRecipeRow = { menu_item_id: number; variant_size: string | null };
+
 type Order = {
   id: number;
   order_number: string;
@@ -110,7 +141,10 @@ function useCountUp(target: number, duration = 1000) {
   useEffect(() => {
     startRef.current = null;
     window.cancelAnimationFrame(rafRef.current);
-    if (!target) { setDisplay(0); return; }
+    if (!target) {
+      rafRef.current = window.requestAnimationFrame(() => setDisplay(0));
+      return;
+    }
 
     const step = (now: number) => {
       if (!startRef.current) startRef.current = now;
@@ -180,6 +214,7 @@ export default function OrdersPage() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [lowStockItems, setLowStockItems] = useState<{ id: number; name: string; quantity: number; minimum: number; unit: string }[]>([]);
   const [availableTables, setAvailableTables] = useState<RestaurantTable[]>([]);
+  const [selectedTableId, setSelectedTableId] = useState("");
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [visibleOrderLimit, setVisibleOrderLimit] = useState(15);
@@ -245,46 +280,51 @@ export default function OrdersPage() {
   }, []);
 
   useEffect(() => {
-    const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
-    guestRequestSoundEnabledRef.current = enabled;
-    setGuestRequestSoundEnabled(enabled);
+    void (async () => {
+      const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
+      guestRequestSoundEnabledRef.current = enabled;
+      setGuestRequestSoundEnabled(enabled);
+    })();
   }, []);
 
   useEffect(() => {
     if (!showForm || !isAdmin || formOptionsLoadedRef.current) return;
     let active = true;
-    setFormOptionsLoading(true);
 
-    void Promise.all([
-      supabase
-        .from("restaurant_tables")
-        .select("id, table_number")
-        .eq("status", "Available")
-        .order("table_number"),
-      supabase
-        .from("menu_items")
-        .select("id, name, price, price_medium, price_large, price_xl, discount_percentage, category")
-        .eq("is_available", true)
-        .order("name"),
-    ]).then(([tableResult, menuResult]) => {
-      if (!active) return;
-      if (tableResult.error || menuResult.error) {
-        setError(tableResult.error?.message || menuResult.error?.message || "Could not load order form options.");
-        return;
+    void (async () => {
+      setFormOptionsLoading(true);
+      try {
+        const [tableResult, menuResult] = await Promise.all([
+          supabase
+            .from("restaurant_tables")
+            .select("id, table_number")
+            .eq("status", "Available")
+            .order("table_number"),
+          supabase
+            .from("menu_items")
+            .select("id, name, price, price_medium, price_large, price_xl, discount_percentage, category")
+            .eq("is_available", true)
+            .order("name"),
+        ]);
+        if (!active) return;
+        if (tableResult.error || menuResult.error) {
+          setError(tableResult.error?.message || menuResult.error?.message || "Could not load order form options.");
+          return;
+        }
+
+        const tables = (tableResult.data || []) as RestaurantTable[];
+        setAvailableTables(tables);
+        setSelectedTableId((current) => current && tables.some((table) => String(table.id) === current)
+          ? current
+          : String(tables[0]?.id ?? ""));
+        setMenuItems((menuResult.data || []) as MenuItem[]);
+        formOptionsLoadedRef.current = true;
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load order form options.");
+      } finally {
+        if (active) setFormOptionsLoading(false);
       }
-
-      const tables = (tableResult.data || []) as RestaurantTable[];
-      setAvailableTables(tables);
-      setSelectedTableId((current) => current && tables.some((table) => String(table.id) === current)
-        ? current
-        : String(tables[0]?.id ?? ""));
-      setMenuItems((menuResult.data || []) as MenuItem[]);
-      formOptionsLoadedRef.current = true;
-    }).catch((loadError) => {
-      if (active) setError(loadError instanceof Error ? loadError.message : "Could not load order form options.");
-    }).finally(() => {
-      if (active) setFormOptionsLoading(false);
-    });
+    })();
 
     return () => { active = false; };
   }, [showForm, isAdmin, supabase]);
@@ -292,7 +332,6 @@ export default function OrdersPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [orderType, setOrderType] = useState("Dine In");
-  const [selectedTableId, setSelectedTableId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [selectedMenuId, setSelectedMenuId] = useState("");
   const [selectedMenuSize, setSelectedMenuSize] = useState("");
@@ -529,9 +568,9 @@ export default function OrdersPage() {
       }
     }
 
-    const rawOrders = (orderData || []).filter((order: any) => !isKitchen || order.status !== "Pending");
-    let itemData: any[] = [];
-    let recipeData: any[] = [];
+    const rawOrders = ((orderData || []) as OrderRow[]).filter((order) => !isKitchen || order.status !== "Pending");
+    let itemData: OrderItemRow[] = [];
+    let recipeData: OrderRecipeRow[] = [];
     let deductedOrderIds = new Set<number>();
 
     if (rawOrders.length > 0) {
@@ -540,7 +579,7 @@ export default function OrdersPage() {
         : await supabase
           .from("order_items")
           .select("order_id, menu_item_id, item_name, quantity, unit_price, total_price")
-          .in("order_id", rawOrders.map((order: any) => order.id));
+          .in("order_id", rawOrders.map((order) => order.id));
       const { data, error: itemError } = itemResult;
 
       if (itemError) {
@@ -549,7 +588,7 @@ export default function OrdersPage() {
         return;
       }
 
-      itemData = data || [];
+      itemData = (data || []) as OrderItemRow[];
 
       const menuItemIds = isAdmin ? [...new Set(itemData
         .map((item) => item.menu_item_id)
@@ -567,7 +606,7 @@ export default function OrdersPage() {
           .from("inventory_transactions")
           .select("order_id")
           .eq("transaction_type", "order_deduction")
-          .in("order_id", rawOrders.map((order: any) => order.id))
+          .in("order_id", rawOrders.map((order) => order.id))
         : Promise.resolve({ data: [], error: null });
       const [recipeResult, deductionResult] = await Promise.all([recipeRequest, deductionRequest]);
 
@@ -576,7 +615,7 @@ export default function OrdersPage() {
         setLoading(false);
         return;
       }
-      recipeData = recipeResult.data || [];
+      recipeData = (recipeResult.data || []) as OrderRecipeRow[];
 
       if (deductionResult.error) {
         setError(deductionResult.error.message);
@@ -590,7 +629,7 @@ export default function OrdersPage() {
       `${Number(recipe.menu_item_id)}:${recipe.variant_size || ""}`
     ));
 
-    const formattedOrders: Order[] = rawOrders.map((order: any) => {
+    const formattedOrders: Order[] = rawOrders.map((order) => {
       const matchingItems = itemData.filter(
         (item) => item.order_id === order.id
       );
@@ -628,7 +667,7 @@ export default function OrdersPage() {
         paymentMethod: order.payment_method || "",
         paymentStatus: order.payment_status || "Unpaid",
         inventoryDeducted: deductedOrderIds.has(Number(order.id)),
-        isQrOrder: order.created_by == null && order.customer_name?.startsWith("Table ") && order.order_type === "Dine In",
+        isQrOrder: order.created_by == null && (order.customer_name ?? "").startsWith("Table ") && order.order_type === "Dine In",
         lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price || 0), total_price: Number(item.total_price || 0) })),
       };
     });
@@ -792,7 +831,7 @@ export default function OrdersPage() {
     setSaving(true);
     setError("");
 
-    const orderNumber = `ORD-${Date.now()}`;
+    const orderNumber = temporaryOrderNumber("ORD");
     let customerId: number | null = null;
 
     if (customerPhone.trim()) {

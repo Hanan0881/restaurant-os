@@ -25,7 +25,9 @@ function withTimeout<T>(request: PromiseLike<T>, milliseconds: number, message: 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const currentPathRef = useRef(pathname);
-  currentPathRef.current = pathname;
+  useEffect(() => {
+    currentPathRef.current = pathname;
+  }, [pathname]);
   const isGuestRoute = pathname.startsWith("/guest/");
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);

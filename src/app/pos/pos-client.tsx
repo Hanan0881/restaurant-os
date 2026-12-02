@@ -12,6 +12,10 @@ import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 
 const supabase = createClient();
 
+function temporaryOrderNumber(prefix: string) {
+  return `${prefix}-${Date.now()}`;
+}
+
 type Product = {
   id: number;
   name: string;
@@ -311,7 +315,7 @@ export default function POSPage() {
       return;
     }
 
-    const orderNumber = `POS-${Date.now()}`;
+    const orderNumber = temporaryOrderNumber("POS");
     let customerId: number | null = null;
 
     if (customerPhone.trim() && !isCashier) {

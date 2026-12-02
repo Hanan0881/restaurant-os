@@ -160,7 +160,9 @@ export default function AnalyticsPage() {
   }, [period]);
 
   useEffect(() => {
-    void loadAnalytics();
+    void (async () => {
+      await loadAnalytics();
+    })();
   }, [loadAnalytics]);
 
   const paidOrders = orders.filter((order) => order.payment_status === "Paid" && order.status !== "Cancelled");

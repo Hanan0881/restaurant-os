@@ -56,7 +56,9 @@ export default function StaffAccessClient() {
   }, []);
 
   useEffect(() => {
-    void loadMembers();
+    void (async () => {
+      await loadMembers();
+    })();
   }, [loadMembers]);
 
   async function saveRole(event: FormEvent<HTMLFormElement>) {

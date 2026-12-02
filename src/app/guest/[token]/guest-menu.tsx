@@ -50,7 +50,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(sessionError);
   const [visitEnded, setVisitEnded] = useState(false);
   const [locationPermissionBlocked, setLocationPermissionBlocked] = useState(false);
   const [notice, setNotice] = useState("");
@@ -69,7 +69,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [myOrderOpen, setMyOrderOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [readyOrderStorageKey, setReadyOrderStorageKey] = useState<string | null>(null);
-  const orderStorageKey = `restaurant-guest-active-order:${token}:${sessionToken}`;
+  const orderStorageKey = useMemo(
+    () => `restaurant-guest-active-order:${token}:${sessionToken}`,
+    [token, sessionToken]
+  );
   const autoOpenedOrderRef = useRef<string | null>(null);
 
   const [helpOpen, setHelpOpen] = useState(false);
@@ -86,7 +89,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     setSelected(null);
     setCancelConfirm(false);
     try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
-  }, [orderStorageKey]);
+  }, [orderStorageKey, setCancelConfirm, setHelpOpen, setMyOrderOpen]);
 
   useEffect(() => {
     if (sessionToken || sessionError) return;
@@ -95,22 +98,20 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   }, [preview, sessionError, sessionToken, token]);
 
   useEffect(() => {
-    if (sessionError) setError(sessionError);
-  }, [sessionError]);
-
-  useEffect(() => {
     if (!sessionToken || visitEnded) return;
-    try {
-      const key = `restaurant-guest-cart-retry:${token}:${sessionToken}`;
-      const savedCart = window.sessionStorage.getItem(key);
-      if (savedCart) {
-        const parsed = JSON.parse(savedCart) as CartLine[];
-        if (Array.isArray(parsed)) setCart(parsed);
-        window.sessionStorage.removeItem(key);
+    void (async () => {
+      try {
+        const key = `restaurant-guest-cart-retry:${token}:${sessionToken}`;
+        const savedCart = window.sessionStorage.getItem(key);
+        if (savedCart) {
+          const parsed = JSON.parse(savedCart) as CartLine[];
+          if (Array.isArray(parsed)) setCart(parsed);
+          window.sessionStorage.removeItem(key);
+        }
+      } catch {
+        // Continue with an empty cart if session storage is unavailable.
       }
-    } catch {
-      // Continue with an empty cart if session storage is unavailable.
-    }
+    })();
   }, [sessionToken, token, visitEnded]);
 
   const loadMenu = useCallback(async () => {
@@ -136,7 +137,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   }, [markVisitEnded, sessionToken, token, visitEnded]);
 
   useEffect(() => {
-    void loadMenu();
+    void (async () => {
+      await loadMenu();
+    })();
   }, [loadMenu]);
 
   const fetchSavedOrderStatus = useCallback(async (savedOrder: GuestOrder, qrToken: string, visitToken: string) => {
@@ -296,25 +299,21 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   // Sync remaining seconds whenever kitchen updates ready_at or estimated_minutes
   useEffect(() => {
-    if (!order) {
-      setSecondsLeft(null);
-      return;
-    }
-    if (order.status === "Ready" || order.status === "Completed" || order.status === "Served") {
-      setSecondsLeft(0);
-      return;
-    }
-    if (order.ready_at) {
-      const diff = Math.max(0, Math.floor((new Date(order.ready_at).getTime() - Date.now()) / 1000));
-      setSecondsLeft(diff);
-    } else if (typeof order.estimated_minutes === "number" && order.estimated_minutes > 0) {
-      const createdMs = new Date(order.created_at).getTime();
-      const targetMs = createdMs + order.estimated_minutes * 60 * 1000;
-      const diff = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
-      setSecondsLeft(diff);
-    } else {
-      setSecondsLeft(null);
-    }
+    const nextSeconds = (() => {
+      if (!order) return null;
+      if (order.status === "Ready" || order.status === "Completed" || order.status === "Served") return 0;
+      if (order.ready_at) {
+        return Math.max(0, Math.floor((new Date(order.ready_at).getTime() - Date.now()) / 1000));
+      }
+      if (typeof order.estimated_minutes === "number" && order.estimated_minutes > 0) {
+        const targetMs = new Date(order.created_at).getTime() + order.estimated_minutes * 60 * 1000;
+        return Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+      }
+      return null;
+    })();
+    void (async () => {
+      setSecondsLeft(nextSeconds);
+    })();
   }, [order?.ready_at, order?.estimated_minutes, order?.status, order?.created_at]);
 
   // Live 1-second countdown ticker

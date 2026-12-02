@@ -71,7 +71,9 @@ export default function InventoryPage() {
   }, []);
 
   useEffect(() => {
-    void loadItems();
+    void (async () => {
+      await loadItems();
+    })();
   }, [loadItems]);
 
   const filteredItems = items.filter((item) => {

@@ -22,7 +22,7 @@ export default function SettingsClient() {
   const [restaurantLatitude, setRestaurantLatitude] = useState("");
   const [restaurantLongitude, setRestaurantLongitude] = useState("");
   const [orderRadius, setOrderRadius] = useState("100");
-  const [locationLoading, setLocationLoading] = useState(true);
+  const [locationLoading, setLocationLoading] = useState(role === "admin");
   const [locationSaving, setLocationSaving] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
@@ -32,7 +32,7 @@ export default function SettingsClient() {
   const [receiptAddress, setReceiptAddress] = useState("");
   const [receiptPhone, setReceiptPhone] = useState("");
   const [receiptFooter, setReceiptFooter] = useState("Thank you for your visit!");
-  const [receiptLoading, setReceiptLoading] = useState(true);
+  const [receiptLoading, setReceiptLoading] = useState(role === "admin");
   const [receiptSaving, setReceiptSaving] = useState(false);
   const [receiptLogoUploading, setReceiptLogoUploading] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
@@ -54,11 +54,7 @@ export default function SettingsClient() {
   }, [supabase]);
 
   useEffect(() => {
-    if (role !== "admin") {
-      setLocationLoading(false);
-      setReceiptLoading(false);
-      return;
-    }
+    if (role !== "admin") return;
     let active = true;
     void supabase
       .from("restaurant_settings")

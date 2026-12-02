@@ -90,7 +90,9 @@ export default function MenuPage() {
   }
 
   useEffect(() => {
-    loadItems();
+    void (async () => {
+      await loadItems();
+    })();
   }, []);
 
   useEffect(() => {

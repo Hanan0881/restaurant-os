@@ -41,7 +41,9 @@ export default function CustomersPage() {
   }, []);
 
   useEffect(() => {
-    void loadCustomers();
+    void (async () => {
+      await loadCustomers();
+    })();
   }, [loadCustomers]);
 
   const filtered = customers.filter((customer) =>
