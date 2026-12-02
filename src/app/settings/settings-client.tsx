@@ -167,8 +167,19 @@ export default function SettingsClient() {
       setBrandingError(uploadError.message);
       return;
     }
-    setReceiptLogoUrl(supabase.storage.from("product-images").getPublicUrl(data.path).data.publicUrl);
-    setBrandingMessage("Restaurant logo uploaded. Save website branding to apply it.");
+    const publicUrl = supabase.storage.from("product-images").getPublicUrl(data.path).data.publicUrl;
+    setReceiptLogoUrl(publicUrl);
+    // Apply the logo immediately so the sidebar updates as soon as the upload completes.
+    const { error: saveError } = await supabase
+      .from("restaurant_settings")
+      .update({ receipt_logo_url: publicUrl, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    if (saveError) {
+      setBrandingError(`Logo uploaded, but it could not be saved to restaurant settings: ${saveError.message}`);
+      return;
+    }
+    await refreshBranding();
+    setBrandingMessage("Restaurant logo saved and applied to the sidebar.");
   }
 
   async function uploadHeadingImage(file?: File) {
@@ -326,7 +337,7 @@ export default function SettingsClient() {
                 {receiptLogoUrl && <button type="button" onClick={() => setReceiptLogoUrl("")} className="text-sm font-semibold text-red-800">Remove logo</button>}
               </div>
               <input value={receiptLogoUrl} onChange={(event) => setReceiptLogoUrl(event.target.value)} placeholder="Or paste a public logo image URL" className="mt-3 w-full rounded-xl border border-[#596333]/30 bg-white px-4 py-3 text-sm text-[#28291F] outline-none focus:border-[#68733A] focus:ring-2 focus:ring-[#68733A]/15" />
-              <p className="mt-1 text-xs text-[#6A695A]">This logo appears beside your restaurant name in the sidebar and on receipts. Upload up to 5 MB or use a public image URL.</p>
+              <p className="mt-1 text-xs text-[#6A695A]">Uploaded logos are saved and applied to the sidebar immediately. If you paste a URL or remove the logo, select Save website branding. Upload up to 5 MB or use a public image URL.</p>
             </div>
             <div className="sm:col-span-2">
               <p className="text-sm font-medium text-[#514F42]">Page heading background image</p>
