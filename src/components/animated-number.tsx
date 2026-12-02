@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 export default function AnimatedNumber({
   value,
   loading = false,
-  duration = 900,
+  duration = 450,
   className,
 }: {
   value: number | string;

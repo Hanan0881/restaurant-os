@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { motion } from "motion/react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
@@ -73,10 +72,8 @@ const navigationIcons: Record<IconName, IconDefinition> = {
 };
 
 export function NavIcon({ name }: { name: IconName }) {
-  return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="relative h-5 w-5 shrink-0" />;
+  return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="h-5 w-5 shrink-0" />;
 }
-
-const TAB_SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.6 } as const;
 
 export default function AppSidebar({ role, email, displayName }: { role: AppRole; email: string; displayName: string | null }) {
   const pathname = usePathname();
@@ -161,32 +158,21 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
               </button>
             </div>
             <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-              {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => {
-                const active = pathname === item.path;
-                return (
-                  <Link
-                    key={item.path}
-                    href={item.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`relative flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-sm font-medium transition ${
-                      active
-                        ? "active-nav-label font-semibold"
-                        : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="activeTabIndicatorMobile"
-                        transition={TAB_SPRING}
-                        aria-hidden="true"
-                        className="active-nav-pill"
-                      />
-                    )}
-                    <NavIcon name={item.icon} />
-                    <span className="relative">{item.name}</span>
-                  </Link>
-                );
-              })}
+              {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-sm font-medium transition ${
+                    pathname === item.path
+                      ? "active-nav-item font-semibold"
+                      : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]"
+                  }`}
+                >
+                  <NavIcon name={item.icon} />
+                  <span>{item.name}</span>
+                </Link>
+              ))}
             </nav>
             <div className="mt-4 border-t border-[#9f1d48]/15 pt-4">
               <p className="truncate text-sm font-semibold text-[#240c16]">{accountTitle}</p>
@@ -221,22 +207,14 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
               <Link
                 key={item.path}
                 href={item.path}
-                className={`relative flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-sm font-medium transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
+                className={`flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-sm font-medium transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
                   active
-                    ? "active-nav-label font-semibold"
+                    ? "active-nav-item font-semibold"
                     : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="activeTabIndicator"
-                    transition={TAB_SPRING}
-                    aria-hidden="true"
-                    className="active-nav-pill"
-                  />
-                )}
                 <NavIcon name={item.icon} />
-                <span className="relative w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+                <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
                   {item.name}
                 </span>
               </Link>
