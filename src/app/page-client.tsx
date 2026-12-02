@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -18,42 +18,8 @@ import {
 import { createClient } from "@/lib/supabase-browser";
 import { NavIcon, type IconName } from "@/components/app-sidebar";
 
-function useCountUp(target: number | string, duration = 800) {
-  const numericTarget =
-    typeof target === "string" ? Number(target.replace(/^Rs\.?\s*/, "").replace(/,/g, "")) : target;
-  const [display, setDisplay] = useState(0);
-  const rafRef = useRef<number>(0);
-  const startRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    startRef.current = null;
-    window.cancelAnimationFrame(rafRef.current);
-    if (!numericTarget || isNaN(numericTarget)) { setDisplay(0); return; }
-
-    const step = (now: number) => {
-      if (!startRef.current) startRef.current = now;
-      const p = Math.min((now - startRef.current) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3); // easeOutCubic
-      setDisplay(Math.round(numericTarget * eased));
-      if (p < 1) rafRef.current = window.requestAnimationFrame(step);
-    };
-    rafRef.current = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafRef.current);
-  }, [numericTarget, duration]);
-
-  if (typeof target === "string" && target.includes("Rs.")) {
-    return `Rs. ${display.toLocaleString("en-PK")}`;
-  }
-  return String(display);
-}
-
 function AnimatedStat({ value, loading }: { value: string | number; loading: boolean }) {
-  const animatedValue = useCountUp(loading ? 0 : value);
-  return (
-    <span key={loading ? "loading" : "ready"} className="ros-num-pop">
-      {loading ? "Loading…" : animatedValue}
-    </span>
-  );
+  return <span className="ros-num-pop">{loading ? "—" : value}</span>;
 }
 
 type Period = "This Week" | "This Month" | "This Year";
@@ -166,6 +132,7 @@ export default function Dashboard() {
     { title: "Average Order", value: "—", icon: faChartPie, note: "" },
     { title: "Total Customers", value: "—", icon: faUsers, note: "" },
   ]);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -174,6 +141,7 @@ export default function Dashboard() {
 
     async function loadDashboard() {
       setLoading(true);
+      setStatsLoading(true);
       setError("");
       const now = new Date();
       const { start, end } = periodRange(period, now);
@@ -192,36 +160,55 @@ export default function Dashboard() {
         setOrders([]);
         setProducts([]);
         setSales(salesLabels(period, now).map((day) => ({ day, amount: 0 })));
+        setStatsLoading(false);
         setLoading(false);
         return;
       }
 
       const orderRows = (data || []) as OrderRow[];
-      const { data: stockData, error: stockError } = await supabase
+      const paidOrders = orderRows.filter((order) => order.payment_status === "Paid" && order.status !== "Cancelled");
+      const revenue = paidOrders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+      const uniqueCustomers = new Set(
+        orderRows
+          .filter((order) => order.status !== "Cancelled")
+          .map((order) => order.customer_id
+            ? `id:${order.customer_id}`
+            : order.customer_phone?.trim()
+              ? `phone:${order.customer_phone.trim()}`
+              : order.customer_name.trim().toLowerCase())
+          .filter((key) => key !== "walk-in customer")
+      );
+      setStats([
+        { title: "Total Revenue", value: money(revenue), icon: faSackDollar, note: `paid · ${period.toLowerCase()}` },
+        { title: "Total Orders", value: String(orderRows.length), icon: faCartShopping, note: period },
+        { title: "Average Order", value: money(paidOrders.length ? revenue / paidOrders.length : 0), icon: faChartPie, note: "paid orders" },
+        { title: "Total Customers", value: String(uniqueCustomers.size), icon: faUsers, note: period },
+      ]);
+      setStatsLoading(false);
+
+      const orderIds = orderRows.map((order) => order.id);
+      const stockQuery = supabase
         .from("inventory")
         .select("id, item_name, unit, quantity, minimum_quantity")
         .order("item_name");
-      if (!active) return;
-      if (stockError) {
-        setLowStockItems([]);
-        setError(`Could not load low-stock alerts: ${stockError.message}`);
-      } else {
-        setLowStockItems(
-          (stockData || []).filter((item) => Number(item.quantity) <= Number(item.minimum_quantity)) as typeof lowStockItems
-        );
-      }
-      const orderIds = orderRows.map((order) => order.id);
-      let itemRows: OrderItemRow[] = [];
-
-      if (orderIds.length) {
-        const { data: itemData, error: itemError } = await supabase
-          .from("order_items")
-          .select("order_id, item_name, quantity, unit_price")
-          .in("order_id", orderIds);
+      const itemsQuery = orderIds.length
+        ? supabase.from("order_items").select("order_id, item_name, quantity, unit_price").in("order_id", orderIds)
+        : Promise.resolve({ data: [], error: null });
+      void stockQuery.then(({ data: stockData, error: stockError }) => {
         if (!active) return;
-        if (itemError) setError(itemError.message);
-        else itemRows = (itemData || []) as OrderItemRow[];
-      }
+        if (stockError) {
+          setLowStockItems([]);
+          setError(`Could not load low-stock alerts: ${stockError.message}`);
+        } else {
+          setLowStockItems(
+            (stockData || []).filter((item) => Number(item.quantity) <= Number(item.minimum_quantity)) as typeof lowStockItems
+          );
+        }
+      });
+      const { data: itemData, error: itemError } = await itemsQuery;
+      if (!active) return;
+      if (itemError) setError(itemError.message);
+      const itemRows = (itemData || []) as OrderItemRow[];
 
       const itemCounts = new Map<number, number>();
       const popular = new Map<string, { quantity: number; value: number }>();
@@ -242,31 +229,6 @@ export default function Dashboard() {
         amount: money(Number(order.total_amount || 0)),
         status: order.status,
       }));
-      const paidOrders = orderRows.filter((order) => order.payment_status === "Paid" && order.status !== "Cancelled");
-      const revenue = paidOrders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
-      const uniqueCustomers = new Set(
-        orderRows
-          .filter((order) => order.status !== "Cancelled")
-          .map((order) =>
-            order.customer_id
-              ? `id:${order.customer_id}`
-              : order.customer_phone?.trim()
-                ? `phone:${order.customer_phone.trim()}`
-                : order.customer_name.trim().toLowerCase()
-          )
-          .filter((key) => key !== "walk-in customer")
-      );
-      const metricCards = [
-        { title: "Total Revenue", value: money(revenue), icon: faSackDollar, note: `paid · ${period.toLowerCase()}` },
-        { title: "Total Orders", value: String(orderRows.length), icon: faCartShopping, note: period },
-        {
-          title: "Average Order",
-          value: money(paidOrders.length ? revenue / paidOrders.length : 0),
-          icon: faChartPie,
-          note: "paid orders",
-        },
-        { title: "Total Customers", value: String(uniqueCustomers.size), icon: faUsers, note: period },
-      ];
       const points = salesLabels(period, now).map((day) => ({ day, amount: 0 }));
       orderRows.forEach((order) => {
         if (order.payment_status !== "Paid" || order.status === "Cancelled") return;
@@ -287,6 +249,17 @@ export default function Dashboard() {
         }))
         .sort((a, b) => b.sold - a.sold)
         .slice(0, 4);
+      const statusSummary = ["Completed", "Preparing", "Pending"].reduce<Record<string, number>>((result, status) => {
+        result[status] = orderRows.filter((order) => order.status === status).length;
+        return result;
+      }, {});
+
+      setOrders(dashboardOrders);
+      setProducts(popularProducts);
+      setSales(points);
+      setSummary(statusSummary);
+      setLoading(false);
+
       if (popularProducts.length) {
         const { data: menuData } = await supabase.from("menu_items").select("name, image_url");
         if (!active) return;
@@ -301,18 +274,8 @@ export default function Dashboard() {
             .sort((a, b) => b.name.length - a.name.length)[0];
           product.imageUrl = match?.image_url || null;
         }
+        setProducts([...popularProducts]);
       }
-      const statusSummary = ["Completed", "Preparing", "Pending"].reduce<Record<string, number>>((result, status) => {
-        result[status] = orderRows.filter((order) => order.status === status).length;
-        return result;
-      }, {});
-
-      setOrders(dashboardOrders);
-      setProducts(popularProducts);
-      setSales(points);
-      setStats(metricCards);
-      setSummary(statusSummary);
-      setLoading(false);
     }
 
     void loadDashboard();
@@ -556,7 +519,7 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <h3 className="text-2xl font-bold tracking-tight text-[#240c16] tabular-nums sm:text-[1.75rem]">
-                  <AnimatedStat value={stat.value} loading={loading} />
+                  <AnimatedStat value={stat.value} loading={statsLoading} />
                 </h3>
                 <p className="mt-1.5 text-xs text-[#240c16]/55">{stat.note}</p>
               </div>
