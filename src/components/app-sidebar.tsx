@@ -75,13 +75,13 @@ export function NavIcon({ name }: { name: IconName }) {
   return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="h-5 w-5 shrink-0" />;
 }
 
-export default function AppSidebar({ role, email, displayName }: { role: AppRole; email: string; displayName: string | null }) {
+export default function AppSidebar({ role, email, displayName, canManageAdmins }: { role: AppRole; email: string; displayName: string | null; canManageAdmins: boolean }) {
   const pathname = usePathname();
   const { restaurantName, restaurantLogoUrl } = useRestaurantBranding();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const accountTitle = displayName?.trim() || (role === "admin" ? "Restaurant Owner" : email);
-  const accountRole = role === "admin" ? "Administrator" : roleLabels[role];
+  const accountRole = role === "admin" ? (canManageAdmins ? "First Administrator" : "Second Administrator") : roleLabels[role];
 
   async function handleLogout() {
     try {
