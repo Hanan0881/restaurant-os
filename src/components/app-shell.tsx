@@ -229,7 +229,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AppRoleProvider role={profile.role}>
       <LoginReveal active={profile.role === "admin"} />
-      <WaiterActivityNotifications enabled={profile.role === "waiter" || profile.role === "admin"} />
+      <WaiterActivityNotifications
+        enabled={profile.role === "waiter" || profile.role === "admin" || profile.role === "kitchen"}
+        includeOrderNotifications={profile.role === "waiter" || profile.role === "admin"}
+      />
       <KitchenActivityNotifications enabled={profile.role === "admin" || profile.role === "kitchen"} role={profile.role} />
       <div className="flex min-h-screen flex-col lg:flex-row">
         <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} />

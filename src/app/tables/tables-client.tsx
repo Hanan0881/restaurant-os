@@ -101,8 +101,6 @@ export default function TablesPage() {
         const incoming = nextRequests.filter((request) => !knownIds.has(request.id));
         if (incoming.length) {
           setNewRequestCount((count) => count + incoming.length);
-          const context = getNotificationAudioContext();
-          if (requestSoundEnabledRef.current && context.state === "running") playRequestBell(context);
         }
       }
       knownRequestIdsRef.current = new Set(nextRequests.map((request) => request.id));

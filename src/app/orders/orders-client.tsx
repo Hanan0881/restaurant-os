@@ -246,8 +246,6 @@ export default function OrdersPage() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const soundEnabledRef = useRef(false);
-  const guestRequestSoundEnabledRef = useRef(false);
-  const knownGuestRequestIdsRef = useRef<Set<number> | null>(null);
   const orderStatusRevisionRef = useRef(0);
   const loadingDataRef = useRef(false);
   const loadAgainRef = useRef(false);
@@ -297,10 +295,30 @@ export default function OrdersPage() {
   useEffect(() => {
     void (async () => {
       const enabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
-      guestRequestSoundEnabledRef.current = enabled;
       setGuestRequestSoundEnabled(enabled);
     })();
   }, []);
+
+  useEffect(() => {
+    const openHelpRequests = () => setGuestRequestsOpen(true);
+    const openFromHash = () => {
+      if (window.location.hash === "#guest-help-requests") openHelpRequests();
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    window.addEventListener("restaurant:open-guest-help-requests", openHelpRequests);
+    return () => {
+      window.removeEventListener("hashchange", openFromHash);
+      window.removeEventListener("restaurant:open-guest-help-requests", openHelpRequests);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!guestRequestsOpen || window.location.hash !== "#guest-help-requests") return;
+    window.requestAnimationFrame(() => {
+      document.getElementById("guest-help-requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, [guestRequestsOpen]);
 
   useEffect(() => {
     if (!showForm || !isAdmin || formOptionsLoadedRef.current) return;
@@ -395,7 +413,6 @@ export default function OrdersPage() {
     if (soundEnabledRef.current) {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
-      guestRequestSoundEnabledRef.current = false;
       setGuestRequestSoundEnabled(false);
       window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
       return;
@@ -408,7 +425,6 @@ export default function OrdersPage() {
 
     soundEnabledRef.current = true;
     setSoundEnabled(true);
-    guestRequestSoundEnabledRef.current = true;
     setGuestRequestSoundEnabled(true);
     window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
     playBellSound(context);
@@ -463,16 +479,6 @@ export default function OrdersPage() {
         }
 
         const nextRequests = (requestResult.data || []) as GuestHelpRequest[];
-        const knownIds = knownGuestRequestIdsRef.current;
-        if (knownIds) {
-          const newRequests = nextRequests.filter((request) => !knownIds.has(request.id));
-          if (newRequests.length > 0 && guestRequestSoundEnabledRef.current) {
-            const context = audioContextRef.current ?? getNotificationAudioContext();
-            audioContextRef.current = context;
-            if (context.state === "running") playBellSound(context);
-          }
-        }
-        knownGuestRequestIdsRef.current = new Set(nextRequests.map((request) => request.id));
         setGuestHelpRequests(nextRequests);
         setGuestRequestTables(Object.fromEntries((tableResult.data || []).map((table) => [table.id, table.table_number])));
       } catch (loadError) {
@@ -1178,7 +1184,7 @@ export default function OrdersPage() {
         </>} />
 
         {canSeeGuestRequests && guestRequestsOpen && (
-          <section className="mb-5 rounded-2xl border border-[#596333]/25 bg-[#EEE8D8] p-4 sm:p-5">
+          <section id="guest-help-requests" className="mb-5 scroll-mt-6 rounded-2xl border border-[#596333]/25 bg-[#EEE8D8] p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[.18em] text-[#6E6B58]">Live guest support</p>

@@ -15,13 +15,13 @@ type WaiterNotice = {
   type: "order" | "help";
   title: string;
   message: string;
-  href: "/orders" | "/tables";
+  href: "/orders" | "/orders#guest-help-requests";
   action: string;
 };
 
-type Props = { enabled: boolean };
+type Props = { enabled: boolean; includeOrderNotifications: boolean };
 
-export default function WaiterActivityNotifications({ enabled }: Props) {
+export default function WaiterActivityNotifications({ enabled, includeOrderNotifications }: Props) {
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   const supabase = useMemo(() => createClient(), []);
@@ -48,13 +48,13 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
       polling = true;
       try {
         const [orderResult, requestResult, tableResult] = await Promise.all([
-          supabase.from("orders")
+          includeOrderNotifications ? supabase.from("orders")
             .select("id, order_number, customer_name, restaurant_table_id, created_at")
             .eq("status", "Pending")
             .eq("order_type", "Dine In")
             .is("created_by", null)
             .order("created_at", { ascending: false })
-            .limit(30),
+            .limit(30) : Promise.resolve({ data: [], error: null }),
           supabase.from("guest_requests")
             .select("id, restaurant_table_id, request_type, created_at")
             .neq("status", "Done")
@@ -74,7 +74,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
         seenRequestIdsRef.current = new Set(requests.map((request) => Number(request.id)));
 
         const newNotices: WaiterNotice[] = [];
-        if (previousOrders && pathnameRef.current !== "/orders") {
+        if (includeOrderNotifications && previousOrders && pathnameRef.current !== "/orders") {
           for (const order of [...orders].reverse()) {
             if (previousOrders.has(Number(order.id))) continue;
             const tableName = tableNames.get(Number(order.restaurant_table_id)) || "Your table";
@@ -98,7 +98,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
               type: "help",
               title: request.request_type === "bill" ? "Guest requested the bill" : "Guest needs help",
               message: `${tableName} · ${requestLabel}`,
-              href: "/tables",
+              href: "/orders#guest-help-requests",
               action: "View help request",
             });
           }
@@ -107,7 +107,6 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
         if (newNotices.length) {
           setNotices((current) => [...current, ...newNotices].slice(-3));
           const hasAudibleNewActivity = newNotices.some((notice) => {
-            if (notice.href === pathnameRef.current) return false;
             const orderSoundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
             const helpSoundOn = orderSoundOn;
             return notice.type === "order" ? orderSoundOn : helpSoundOn;
@@ -145,7 +144,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
       active = false;
       window.clearInterval(interval);
     };
-  }, [enabled, supabase]);
+  }, [enabled, includeOrderNotifications, supabase]);
 
   useEffect(() => {
     if (!notices.length) return;
@@ -169,7 +168,13 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
               <p className={`text-[10px] font-extrabold uppercase tracking-[0.16em] ${notice.type === "order" ? "text-rose-800" : "text-emerald-800"}`}>Restaurant OS · New activity</p>
               <h2 className="mt-1 font-extrabold">{notice.title}</h2>
               <p className="mt-1 break-words text-sm text-[#514F42]">{notice.message}</p>
-              <Link href={notice.href} className="mt-3 inline-flex rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#414923]">
+              <Link
+                href={notice.href}
+                onClick={() => {
+                  if (notice.type === "help") window.dispatchEvent(new Event("restaurant:open-guest-help-requests"));
+                }}
+                className="mt-3 inline-flex rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#414923]"
+              >
                 {notice.action}
               </Link>
             </div>
