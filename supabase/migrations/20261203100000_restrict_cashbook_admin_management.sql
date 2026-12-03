@@ -25,7 +25,7 @@ REVOKE ALL ON FUNCTION public.current_staff_can_manage_admins() FROM PUBLIC, ano
 GRANT EXECUTE ON FUNCTION public.current_staff_can_manage_admins() TO authenticated;
 
 DROP FUNCTION IF EXISTS public.assign_staff_role(text, text, text);
-CREATE FUNCTION public.assign_staff_role(
+CREATE OR REPLACE FUNCTION public.assign_staff_role(
   p_email text,
   p_role text,
   p_display_name text DEFAULT NULL,

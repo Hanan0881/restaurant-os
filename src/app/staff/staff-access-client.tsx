@@ -9,11 +9,14 @@ type StaffMember = {
   user_id: string;
   email: string;
   display_name: string | null;
-  role: AppRole;
+  role: AppRole | "owner";
   can_manage_admins: boolean;
   must_change_password: boolean;
   assigned_at: string;
 };
+
+type AssignableRole = AppRole | "owner";
+const staffRoleLabels: Record<AssignableRole, string> = { ...roleLabels, owner: "Restaurant Owner" };
 
 const supabase = createClient();
 
@@ -22,7 +25,7 @@ export default function StaffAccessClient() {
   const [currentUserId, setCurrentUserId] = useState("");
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState<AppRole>("waiter");
+  const [role, setRole] = useState<AssignableRole>("waiter");
   const [currentCanManageAdminAccounts, setCurrentCanManageAdminAccounts] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -119,7 +122,7 @@ export default function StaffAccessClient() {
         return;
       }
 
-      setNotice(`Login created and ${roleLabels[role]} access assigned to ${email.trim()}. Give the starter password securely; they will choose a new one at first sign-in.`);
+      setNotice(`Login created and ${staffRoleLabels[role]} access assigned to ${email.trim()}. Give the starter password securely; they will choose a new one at first sign-in.`);
     } else {
       const { error: saveError } = await supabase.rpc("assign_staff_role", {
         p_email: email.trim(),
@@ -218,7 +221,7 @@ export default function StaffAccessClient() {
         />
 
         <div className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-[#E7D8C1]">
-          Create staff logins or assign roles to existing accounts here. There is one First Administrator and one Second Administrator. Both have full access to the restaurant; only the First Administrator can manage administrator access. New staff choose their own password after their first sign-in.
+          The First Administrator can create Restaurant Owner logins. Restaurant Owners have full restaurant access and can create Kitchen &amp; Inventory, Waiter, and Cashier logins, but cannot create or change Administrator or Restaurant Owner accounts. New staff choose their own password after their first sign-in.
         </div>
 
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
@@ -240,7 +243,8 @@ export default function StaffAccessClient() {
           </label>
           <label className="text-sm font-medium text-[#6E6B58]">
             Role
-            <select value={role} onChange={(event) => setRole(event.target.value as AppRole)} className="mt-2 w-full rounded-xl border border-[#596333]/40 bg-[#F7F3E8] px-4 py-3 text-sm text-white outline-none focus:border-[#99A269]">
+            <select value={role} onChange={(event) => setRole(event.target.value as AssignableRole)} className="mt-2 w-full rounded-xl border border-[#596333]/40 bg-[#F7F3E8] px-4 py-3 text-sm text-white outline-none focus:border-[#99A269]">
+              {currentCanManageAdminAccounts && <option value="owner">Restaurant Owner · Full access</option>}
               {currentCanManageAdminAccounts && editingUserId && members.some((member) => member.user_id === editingUserId && member.role === "admin") && <option value="admin">{members.find((member) => member.user_id === editingUserId)?.can_manage_admins ? "First Administrator" : "Second Administrator"}</option>}
               <option value="kitchen">Kitchen &amp; Inventory Staff</option>
               <option value="waiter">Waiter</option>
@@ -281,9 +285,9 @@ export default function StaffAccessClient() {
                     <p className="truncate text-sm text-[#6A695A]/75">{member.email}</p>
                   </div>
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
-                    <span className="rounded-full border border-[#6E6B58]/15 bg-[#F7F3E8] px-3 py-1.5 text-xs font-semibold text-[#6C7541]">{member.role === "admin" ? (member.can_manage_admins ? "First Administrator" : "Second Administrator") : roleLabels[member.role]}</span>
+                    <span className="rounded-full border border-[#6E6B58]/15 bg-[#F7F3E8] px-3 py-1.5 text-xs font-semibold text-[#6C7541]">{member.role === "admin" ? (member.can_manage_admins ? "First Administrator" : "Second Administrator") : staffRoleLabels[member.role]}</span>
                     {member.must_change_password && <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1.5 text-xs font-semibold text-amber-800">Password setup pending</span>}
-                    {member.user_id !== currentUserId && (member.role !== "admin" || currentCanManageAdminAccounts) && (
+                    {member.user_id !== currentUserId && (!(["admin", "owner"] as string[]).includes(member.role) || currentCanManageAdminAccounts) && (
                       <div className="flex flex-wrap items-center gap-2">
                         <button type="button" onClick={() => editRole(member)} className="rounded-lg border border-[#6E6B58]/20 px-3 py-2 text-xs font-semibold text-[#41412F] hover:bg-white/5">Change role</button>
                         <button type="button" onClick={() => setPendingRemove(member)} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">Delete login</button>

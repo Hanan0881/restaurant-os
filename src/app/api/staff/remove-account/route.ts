@@ -56,19 +56,21 @@ export async function POST(request: Request) {
   if (!target) {
     return Response.json({ error: "This person no longer has restaurant access." }, { status: 404 });
   }
-  if (target.role === "admin") {
+  if (target.role === "admin" || target.role === "owner") {
     const { data: canManageAdminRoles, error: capabilityError } = await userClient.rpc("current_staff_can_manage_admins");
     if (capabilityError || canManageAdminRoles !== true) {
       return Response.json({ error: "This account cannot change or remove Administrator access." }, { status: 403 });
     }
-    const { count, error: countError } = await userClient.from("staff_members")
-      .select("user_id", { count: "exact", head: true })
-      .eq("role", "admin");
-    if (countError) {
-      return Response.json({ error: `Could not verify the administrator accounts: ${countError.message}` }, { status: 500 });
-    }
-    if ((count ?? 0) <= 1) {
-      return Response.json({ error: "The restaurant must keep at least one administrator login." }, { status: 400 });
+    if (target.role === "admin") {
+      const { count, error: countError } = await userClient.from("staff_members")
+        .select("user_id", { count: "exact", head: true })
+        .eq("role", "admin");
+      if (countError) {
+        return Response.json({ error: `Could not verify the administrator accounts: ${countError.message}` }, { status: 500 });
+      }
+      if ((count ?? 0) <= 1) {
+        return Response.json({ error: "The restaurant must keep at least one administrator login." }, { status: 400 });
+      }
     }
   }
 

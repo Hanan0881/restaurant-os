@@ -10,6 +10,7 @@ import LoginReveal from "./login-reveal";
 
 type StaffProfile = {
   role: AppRole;
+  isRestaurantOwner: boolean;
   email: string;
   display_name: string | null;
   can_manage_admins: boolean;
@@ -88,7 +89,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         setAuthReady(true);
         return;
       }
-      if (!staff || !["admin", "kitchen", "waiter", "cashier"].includes(staff.role)) {
+      if (!staff || !["admin", "owner", "kitchen", "waiter", "cashier"].includes(staff.role)) {
         setProfile(null);
         setAccessError("");
         await supabase.auth.signOut({ scope: "local" });
@@ -98,7 +99,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const nextProfile = { ...staff, can_manage_admins: Boolean(staff.can_manage_admins), must_change_password: Boolean(staff.must_change_password) } as StaffProfile;
+      const nextProfile = {
+        ...staff,
+        role: (staff.role === "owner" ? "admin" : staff.role) as AppRole,
+        isRestaurantOwner: staff.role === "owner",
+        can_manage_admins: Boolean(staff.can_manage_admins),
+        must_change_password: Boolean(staff.must_change_password),
+      } as StaffProfile;
       setProfile(nextProfile);
       setAccessError("");
       setAuthReady(true);
@@ -221,7 +228,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <AppRoleProvider role={profile.role}>
       <LoginReveal active={profile.role === "admin"} />
       <div className="flex min-h-screen flex-col lg:flex-row">
-        <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} />
+        <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} />
         <div key={pathname} className="app-route-content min-w-0 flex-1">{children}</div>
       </div>
     </AppRoleProvider>

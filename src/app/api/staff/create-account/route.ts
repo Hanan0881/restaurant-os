@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-const allowedRoles = ["kitchen", "waiter", "cashier"] as const;
+const allowedRoles = ["owner", "kitchen", "waiter", "cashier"] as const;
 
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization");
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Additional Administrator logins are disabled. Use the existing Second Administrator account." }, { status: 400 });
   }
   if (!allowedRoles.includes(role as (typeof allowedRoles)[number])) {
-    return Response.json({ error: "Choose Kitchen & Inventory Staff, Waiter, or Cashier." }, { status: 400 });
+    return Response.json({ error: "Choose Restaurant Owner, Kitchen & Inventory Staff, Waiter, or Cashier." }, { status: 400 });
   }
 
   const userClient = createClient(supabaseUrl, publishableKey, {
@@ -66,7 +66,13 @@ export async function POST(request: Request) {
     return Response.json({ error: `Could not verify administrator access: ${roleError.message}` }, { status: 403 });
   }
   if (callerRole !== "admin") {
-    return Response.json({ error: "Only an administrator can create staff logins." }, { status: 403 });
+    return Response.json({ error: "Only a restaurant administrator or owner can create staff logins." }, { status: 403 });
+  }
+  if (role === "owner") {
+    const { data: canManageAdminRoles, error: capabilityError } = await userClient.rpc("current_staff_can_manage_admins");
+    if (capabilityError || canManageAdminRoles !== true) {
+      return Response.json({ error: "Only the First Administrator can create Restaurant Owner logins." }, { status: 403 });
+    }
   }
   const adminClient = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
