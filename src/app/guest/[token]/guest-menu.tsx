@@ -725,7 +725,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                         }}
                         className="w-full rounded-lg bg-[#748044] py-1.5 text-[11px] font-extrabold text-white sm:rounded-xl sm:py-2 sm:text-xs"
                       >
-                        + Select
+                        {item.deal_id ? "View deal" : "Customize item"}
                       </button>
                     </div>
                   </article>
@@ -805,15 +805,15 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         createPortal(
           <div
             onClick={() => setSelected(null)}
-            className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+            className="guest-item-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-black/70"
           >
             <section
               role="dialog"
               aria-modal="true"
               aria-labelledby="guest-item-detail-title"
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[#748044]/50 bg-[#FCFAF2] p-5 shadow-2xl sm:rounded-3xl"
-              style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+              className="guest-item-modal-panel w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-[#748044]/50 bg-[#FCFAF2] p-4 shadow-2xl sm:p-5"
+              style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             >
               <div className="relative mb-4 overflow-hidden rounded-2xl">
                 {selected.image_url ? (

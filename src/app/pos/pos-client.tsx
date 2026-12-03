@@ -492,7 +492,7 @@ export default function POSPage() {
       <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 sm:px-6`}>
         <div className="mx-auto max-w-[1600px]">
           <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
-            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border border-transparent bg-transparent px-5 py-3 text-sm font-semibold text-[#28291F] transition hover:-translate-y-0.5 hover:bg-white/25">
+            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border-0 bg-transparent px-5 py-3 text-sm font-semibold text-[#28291F] shadow-none transition hover:-translate-y-0.5 hover:bg-transparent active:bg-transparent">
               <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="h-5 w-5 text-[#596333]" />
               <span>Items</span>
               <span className="min-w-7 rounded-full bg-[#596333]/15 px-2 py-1 text-center font-extrabold tabular-nums text-[#414923]">{itemCount}</span>
