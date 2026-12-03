@@ -96,7 +96,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
             newNotices.push({
               id: `help-${request.id}`,
               type: "help",
-              title: "Guest needs help",
+              title: request.request_type === "bill" ? "Guest requested the bill" : "Guest needs help",
               message: `${tableName} · ${requestLabel}`,
               href: "/tables",
               action: "View help request",
