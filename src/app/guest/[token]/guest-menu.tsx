@@ -48,6 +48,7 @@ const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
   const { restaurantName } = useRestaurantBranding();
   const [tableName, setTableName] = useState("");
+  const tableLabel = tableName || "Visit";
   const [items, setItems] = useState<Item[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const cartTargetRef = useRef<HTMLButtonElement>(null);
@@ -532,7 +533,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 text-[#28291F]">
         <section className="w-full max-w-md rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] p-7 text-center shadow-xl">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">Table {tableName || "visit"}</p>
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">{tableLabel}</p>
           <h1 className="mt-2 text-2xl font-black">This visit has ended</h1>
           <p className="mt-3 text-sm leading-6 text-[#514F42]">This menu can no longer view orders or send requests for this table. To order during a new visit, scan the table QR code again.</p>
         </section>
@@ -576,7 +577,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 {restaurantName} · Guest menu{preview ? " preview" : ""}
               </p>
               <h1 className="mt-0.5 text-xl font-black sm:text-2xl">Menu</h1>
-              <p className="text-xs text-[#6E6B58] sm:text-sm">Table {tableName || "…"} · Dine in</p>
+              <p className="text-xs text-[#6E6B58] sm:text-sm">{tableName ? `${tableName} · Dine in` : "Opening table…"}</p>
             </div>
 
             <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
@@ -943,7 +944,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">
-                    Order #{order.order_number} · Table {tableName}
+                    Order #{order.order_number} · {tableLabel}
                   </p>
                   <h2 id="my-order-title" className="mt-1 text-2xl font-black text-[#28291F]">
                     {order.status === "Pending"
@@ -1054,7 +1055,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               aria-labelledby="guest-help-title"
               className="my-auto w-full max-w-sm rounded-3xl border border-[#748044]/40 bg-[#FCFAF2] p-6"
             >
-              <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">Table {tableName}</p>
+              <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">{tableLabel}</p>
               <h2 id="guest-help-title" className="mt-2 text-2xl font-black">
                 Need something?
               </h2>
