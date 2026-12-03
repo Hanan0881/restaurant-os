@@ -351,8 +351,9 @@ export default function POSPage() {
 
   const completeOrder = async () => {
     if (cart.length === 0 || saving) return;
-    if (orderType === "Dine In" && !tableId) {
-      setError("Please create or mark a table as available before placing a dine-in order.");
+    const selectedTable = restaurantTables.find((table) => String(table.id) === tableId);
+    if (orderType === "Dine In" && (!selectedTable || selectedTable.status !== "Available")) {
+      setError("Select an available table from the table list before placing this dine-in order.");
       return;
     }
 
@@ -477,8 +478,9 @@ export default function POSPage() {
     }
 
     if (orderType === "Dine In") {
-      setRestaurantTables((current) => current.filter((item) => item.id !== Number(tableId)));
-      setTableId("");
+      const remainingTables = restaurantTables.filter((item) => item.id !== Number(tableId));
+      setRestaurantTables(remainingTables);
+      setTableId(String(remainingTables[0]?.id ?? ""));
     }
 
     setConfirmation({
@@ -719,9 +721,12 @@ export default function POSPage() {
                   disabled={tablesLoading || restaurantTables.length === 0}
                   className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
                 >
-                  {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available tables</option> : restaurantTables.map((item) => (
+                  {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available tables</option> : <>
+                    <option value="">Choose an available table</option>
+                    {restaurantTables.map((item) => (
                     <option key={item.id} value={item.id}>{item.table_number}{isWaiter && item.status === "Occupied" ? " · Occupied" : " · Available"}</option>
-                  ))}
+                    ))}
+                  </>}
                 </select>
                 {!tablesLoading && restaurantTables.length === 0 && <p className="mt-2 text-xs text-amber-800">{isWaiter ? "Ask the administrator to add a table, or use Tables to update a table’s status." : "Use Table Management to add a table or mark one as available."}</p>}
               </div>
@@ -895,21 +900,24 @@ export default function POSPage() {
         document.body
       )}
 
-      {confirmation && (
+      {confirmation && createPortal(
         <div
-          className="fixed right-5 top-5 z-50 flex items-center gap-3 rounded-xl border border-green-500/30 bg-[#FCFAF2] px-5 py-4 shadow-2xl"
-          style={{ animation: "toastSlideIn 300ms ease-out" }}
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 top-4 z-[200] flex w-[calc(100vw-2rem)] max-w-sm items-center gap-3 rounded-xl border border-green-700/25 bg-[#FCFAF2] px-4 py-3 text-[#28291F] shadow-2xl sm:right-5 sm:top-5 sm:w-auto sm:px-5 sm:py-4"
+          style={{ top: "max(1rem, env(safe-area-inset-top))", right: "max(1rem, env(safe-area-inset-right))", animation: "toastSlideIn 300ms ease-out" }}
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-500/15 text-green-400">
+          <div aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-700/10 text-green-800">
             <span className="text-xl font-bold">&#10003;</span>
           </div>
-          <div>
-            <h3 className="text-sm font-bold text-white">{isWaiter ? "Order Sent to Kitchen" : "Order Completed"}</h3>
-            <p className="mt-1 text-xs text-[#6A695A]">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-[#28291F]">{isWaiter ? "Order Sent to Kitchen" : "Order Completed"}</h3>
+            <p className="mt-1 text-xs text-[#514F42]">
               {isWaiter ? `Order ${confirmation.id} placed. Payment is due later.` : "Order placed successfully."}
             </p>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       <style jsx global>{`
         @keyframes toastSlideIn {
