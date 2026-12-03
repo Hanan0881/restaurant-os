@@ -35,7 +35,7 @@ export default function OrderArrivalToast({ title, message, onDismiss }: OrderAr
     <section
       role="status"
       aria-live="polite"
-      className="ros-order-toast fixed bottom-4 left-4 z-[120] w-[min(23rem,calc(100vw-2rem))] rounded-2xl border border-emerald-200/80 bg-[#fffdf8]/95 p-4 text-[#28291F] shadow-[0_18px_55px_rgba(25,24,18,0.28)] backdrop-blur-xl sm:bottom-6 sm:left-6"
+      className="ros-order-toast fixed bottom-4 right-4 z-[120] w-[min(23rem,calc(100vw-2rem))] rounded-2xl border border-emerald-200/80 bg-[#fffdf8]/95 p-4 text-[#28291F] shadow-[0_18px_55px_rgba(25,24,18,0.28)] backdrop-blur-xl sm:bottom-6 sm:right-6"
     >
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">

@@ -158,7 +158,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
   if (!enabled || notices.length === 0) return null;
 
   return createPortal(
-    <div className="fixed bottom-4 left-4 z-[150] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:bottom-6 sm:left-6">
+    <div className="fixed bottom-4 right-4 z-[150] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:bottom-6 sm:right-6">
       {notices.map((notice) => (
         <section key={notice.id} role="status" aria-live="polite" className={`rounded-2xl border bg-[#fffdf8]/95 p-4 text-[#28291F] shadow-[0_18px_55px_rgba(25,24,18,0.28)] backdrop-blur-xl ${notice.type === "order" ? "border-rose-200" : "border-emerald-200"}`}>
           <div className="flex items-start gap-3">

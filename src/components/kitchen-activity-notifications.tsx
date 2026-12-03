@@ -157,7 +157,13 @@ export default function KitchenActivityNotifications({ enabled, role }: { enable
 
         if (window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on") playBell();
         if (window.sessionStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on") {
-          for (const notice of newNotices) speak(`${notice.message}.`);
+          for (const { order, items: orderItems, isNew } of arrivals) {
+            const table = tableNames.get(Number(order.restaurant_table_id)) || null;
+            const itemText = orderItems.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
+            speak(isNew
+              ? `New order for ${tableLabel(table)}: ${itemText}.`
+              : `Additional items for ${tableLabel(table)}: ${itemText}.`);
+          }
         }
       } catch {
         // Background notifications must not interrupt the staff workspace.
@@ -184,7 +190,7 @@ export default function KitchenActivityNotifications({ enabled, role }: { enable
 
   if (!enabled || !notices.length) return null;
   return createPortal(
-    <div className="fixed bottom-4 left-4 z-[150] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:bottom-6 sm:left-6">
+    <div className="fixed bottom-4 right-4 z-[150] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:bottom-6 sm:right-6">
       {notices.map((notice) => (
         <section key={notice.id} role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-[#fffdf8]/95 p-4 text-[#28291F] shadow-[0_18px_55px_rgba(25,24,18,0.28)] backdrop-blur-xl">
           <div className="flex items-start gap-3">
