@@ -9,8 +9,6 @@ import PageHeading from "@/components/page-heading";
 import { withTimeout } from "@/lib/with-timeout";
 import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
-import OrderArrivalToast from "@/components/order-arrival-toast";
-import { showDesktopOrderNotification } from "@/lib/order-notifications";
 
 type RowOrder = {
   id: number;
@@ -29,11 +27,6 @@ function tableLabel(tableNumber: string | null | undefined) {
   const value = tableNumber?.trim();
   if (!value) return "Takeaway / counter";
   return /^table(?:\s|#|$)/i.test(value) ? value : `Table ${value}`;
-}
-
-function quantityWord(quantity: number) {
-  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-  return words[quantity] || String(quantity);
 }
 
 function speakAnnouncement(text: string) {
@@ -67,7 +60,6 @@ export default function KitchenDisplay() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [spokenEnabled, setSpokenEnabled] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
-  const [orderToast, setOrderToast] = useState<{ id: string; title: string; message: string } | null>(null);
   const [completedOrderLimit, setCompletedOrderLimit] = useState(10);
   const [completedOrderCount, setCompletedOrderCount] = useState(0);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -187,8 +179,7 @@ export default function KitchenDisplay() {
       const visibleOrderIds = new Set(visible.map((order) => order.id));
       if (requestRevision !== statusRevisionRef.current) return;
       const loadedItems = (itemRes.data || []) as RowItem[];
-      const loadedTables = (tableRes.data || []) as { id: number; table_number: string }[];
-      const itemAnnouncements: { order: RowOrder; items: RowItem[]; isNewOrder: boolean }[] = [];
+      let newOrderCount = 0;
       const nextItemCountsByOrder = new Map<number, Map<string, number>>();
       const nextOrderStatuses = new Map<number, string>();
       for (const order of visible) {
@@ -208,11 +199,7 @@ export default function KitchenDisplay() {
         if (!initialLoad && (
           ((addedItems.length > 0 || enteredKitchen || newlyObservedOrder) && ["Preparing", "Ready"].includes(order.status))
         )) {
-          itemAnnouncements.push({
-            order,
-            items: enteredKitchen ? orderItems : addedItems,
-            isNewOrder: enteredKitchen || !knownOrderIdsRef.current.has(order.id),
-          });
+          newOrderCount += 1;
         }
         nextItemCountsByOrder.set(order.id, nextCounts);
         nextOrderStatuses.set(order.id, order.status);
@@ -221,31 +208,8 @@ export default function KitchenDisplay() {
       knownOrderStatusesRef.current = nextOrderStatuses;
       knownOrderIdsRef.current = currentIds;
       hasLoadedOrdersRef.current = true;
-      if (itemAnnouncements.length > 0) {
-        setNewOrderCount((count) => count + itemAnnouncements.length);
-        const latestAnnouncement = itemAnnouncements[itemAnnouncements.length - 1];
-        const tableName = loadedTables.find((table) => table.id === latestAnnouncement.order.restaurant_table_id)?.table_number;
-        const itemSummary = latestAnnouncement.items.map((item) => `${item.quantity}× ${item.item_name}`).join(", ");
-        const title = latestAnnouncement.isNewOrder ? "New order received" : "Order updated";
-        const message = `${tableLabel(tableName)} · ${itemSummary || latestAnnouncement.order.order_number}`;
-        setOrderToast({ id: `${latestAnnouncement.order.id}-${Date.now()}`, title, message });
-        showDesktopOrderNotification(title, message);
-        if (soundEnabledRef.current) {
-          const context = audioContextRef.current ?? getNotificationAudioContext();
-          audioContextRef.current = context;
-          if (context.state === "running") playBellSound(context);
-        }
-      }
-      if (itemAnnouncements.length > 0 && spokenEnabledRef.current) {
-        for (const announcement of itemAnnouncements) {
-          const tableName = loadedTables.find((table) => table.id === announcement.order.restaurant_table_id)?.table_number;
-          const itemSummary = announcement.items.map((item) => {
-            const itemName = item.item_name.replace(/\s*\((Small|Medium|Large|XL)\)/i, ", $1 size");
-            return item.quantity === 1 ? `one ${itemName}` : `${quantityWord(item.quantity)} orders of ${itemName}`;
-          }).join(", ");
-          const tableSummary = tableName ? tableLabel(tableName) : "Counter order";
-          speakAnnouncement(`${tableSummary}. ${announcement.isNewOrder ? "New order" : "Additional items"}: ${itemSummary || "items received"}.`);
-        }
+      if (newOrderCount > 0) {
+        setNewOrderCount((count) => count + newOrderCount);
       }
       setError(""); setOrders(visible); setItems(loadedItems.filter((item) => visibleOrderIds.has(item.order_id)));
       setTables(Object.fromEntries((tableRes.data || []).map((t) => [t.id, t.table_number])));
@@ -341,7 +305,6 @@ export default function KitchenDisplay() {
 
   return <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8"><div className="mx-auto max-w-[1500px]">
     <PageHeading title="Kitchen Display" subtitle="Approved orders, table numbers, and preparation timers." action={<div className="flex flex-wrap items-center gap-3"><div className="flex flex-col gap-2"><button type="button" onClick={() => void toggleNotificationSound()} aria-pressed={soundEnabled} aria-label={soundEnabled ? "Turn order notification sound off" : "Turn order notification sound on"} title={soundEnabled ? "Turn sound off" : "Turn sound on"} className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 transition hover:-translate-y-0.5 ${soundEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}><span className={`relative flex h-7 w-7 items-center justify-center rounded-lg ${soundEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={`h-5 w-5 ${soundEnabled ? "bell-ring" : ""}`}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />{!soundEnabled && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}</svg>{newOrderCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-400 px-1 text-[9px] font-black text-[#F7F3E8]">{newOrderCount}</span>}</span><span className="text-[11px] font-semibold">Sound {soundEnabled ? "On" : "Off"}</span></button><button type="button" onClick={toggleSpokenAnnouncements} aria-pressed={spokenEnabled} aria-label={spokenEnabled ? "Turn voice announcements off" : "Turn voice announcements on"} title={spokenEnabled ? "Turn voice announcements off" : "Turn voice announcements on"} className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 transition hover:-translate-y-0.5 ${spokenEnabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 shadow-[0_0_20px_rgba(52,211,153,0.1)]" : "border-[#748044]/35 bg-[#FCFAF2] text-[#6A695A] hover:border-[#99A269]/50 hover:text-white"}`}><span className={`flex h-7 w-7 items-center justify-center rounded-lg ${spokenEnabled ? "bg-emerald-400/15" : "bg-[#F7F3E8]"}`}><FontAwesomeIcon icon={spokenEnabled ? faVolumeHigh : faVolumeXmark} aria-hidden="true" className="h-4 w-4" /></span><span className="text-[11px] font-semibold">Voice {spokenEnabled ? "On" : "Off"}</span></button></div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-4 py-2 text-sm font-bold text-emerald-800">● Live · refreshes every 5 sec</span></div>} />
-    {orderToast && <OrderArrivalToast key={orderToast.id} title={orderToast.title} message={orderToast.message} onDismiss={() => setOrderToast(null)} />}
     {error && <p role="alert" className="my-4 rounded-xl bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
     <div className="mb-5 flex flex-wrap gap-2">{stations.map((station) => <div key={station.name} className="rounded-xl border border-[#596333]/30 bg-[#FCFAF2] px-4 py-3 text-sm"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-300" />{station.name}<span className="ml-2 text-xs text-[#6E6B58]">{stationItems(station).length} items</span></div>)}</div>
     {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No kitchen orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Orders appear here after a waiter or administrator approves them.</p></div> : <div className="grid items-start gap-4 lg:grid-cols-2">

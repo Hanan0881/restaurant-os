@@ -5,7 +5,6 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
@@ -23,7 +22,17 @@ function tableLabel(name?: string | null) {
 
 function playBell() {
   const context = getNotificationAudioContext();
+  if (context.state === "suspended") {
+    void context.resume().then(() => {
+      if (context.state === "running") playBellOnContext(context);
+    });
+    return;
+  }
   if (context.state !== "running") return;
+  playBellOnContext(context);
+}
+
+function playBellOnContext(context: AudioContext) {
   [880, 1174].forEach((frequency, index) => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -53,14 +62,10 @@ function speak(text: string) {
 }
 
 export default function KitchenActivityNotifications({ enabled }: { enabled: boolean }) {
-  const pathname = usePathname();
-  const pathnameRef = useRef(pathname);
   const supabase = useMemo(() => createClient(), []);
   const previousStatusesRef = useRef<Map<number, string> | null>(null);
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
   const [notices, setNotices] = useState<Notice[]>([]);
-
-  useEffect(() => { pathnameRef.current = pathname; }, [pathname]);
 
   useEffect(() => {
     if (!enabled) {
@@ -73,6 +78,12 @@ export default function KitchenActivityNotifications({ enabled }: { enabled: boo
     initializeNotificationPreferencesForDocument();
     let active = true;
     let polling = false;
+    const unlockAudio = () => {
+      const context = getNotificationAudioContext();
+      if (context.state === "suspended") void context.resume();
+    };
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
 
     const refresh = async () => {
       if (polling) return;
@@ -125,7 +136,7 @@ export default function KitchenActivityNotifications({ enabled }: { enabled: boo
 
         previousStatusesRef.current = new Map(allOrders.map((order) => [Number(order.id), order.status]));
         previousItemsRef.current = countsByOrder;
-        if (!arrivals.length || pathnameRef.current === "/kitchen") return;
+        if (!arrivals.length) return;
 
         const newNotices = arrivals.map(({ order, items: orderItems, isNew }) => {
           const table = tableNames.get(Number(order.restaurant_table_id)) || null;
@@ -149,7 +160,12 @@ export default function KitchenActivityNotifications({ enabled }: { enabled: boo
 
     void refresh();
     const interval = window.setInterval(() => void refresh(), 5000);
-    return () => { active = false; window.clearInterval(interval); };
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
   }, [enabled, supabase]);
 
   useEffect(() => {

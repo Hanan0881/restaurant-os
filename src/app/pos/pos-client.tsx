@@ -195,7 +195,7 @@ export default function POSPage() {
       const { data, error } = await supabase
         .from("restaurant_tables")
         .select("id, table_number, status")
-        .in("status", isWaiter ? ["Available", "Occupied"] : ["Available"])
+        .in("status", ["Available", "Occupied"])
         .order("table_number");
 
       if (error) {
@@ -350,8 +350,8 @@ export default function POSPage() {
   const completeOrder = async () => {
     if (cart.length === 0 || saving) return;
     const selectedTable = restaurantTables.find((table) => String(table.id) === tableId);
-    if (orderType === "Dine In" && (!selectedTable || selectedTable.status !== "Available")) {
-      setError("Select an available table from the table list before placing this dine-in order.");
+    if (orderType === "Dine In" && (!selectedTable || !["Available", "Occupied"].includes(selectedTable.status))) {
+      setError("Select an available or occupied table before placing this dine-in order.");
       return;
     }
 
@@ -476,9 +476,7 @@ export default function POSPage() {
     }
 
     if (orderType === "Dine In") {
-      const remainingTables = restaurantTables.filter((item) => item.id !== Number(tableId));
-      setRestaurantTables(remainingTables);
-      setTableId(String(remainingTables[0]?.id ?? ""));
+      setRestaurantTables((current) => current.map((item) => item.id === Number(tableId) ? { ...item, status: "Occupied" } : item));
     }
 
     setConfirmation({
@@ -726,10 +724,10 @@ export default function POSPage() {
                   disabled={tablesLoading || restaurantTables.length === 0}
                   className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
                 >
-                  {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available tables</option> : <>
-                    <option value="">Choose an available table</option>
+                  {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available or occupied tables</option> : <>
+                    <option value="">Choose a table</option>
                     {restaurantTables.map((item) => (
-                    <option key={item.id} value={item.id}>{item.table_number}{isWaiter && item.status === "Occupied" ? " · Occupied" : " · Available"}</option>
+                    <option key={item.id} value={item.id}>{item.table_number} · {item.status}</option>
                     ))}
                   </>}
                 </select>

@@ -333,11 +333,16 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     return () => window.clearInterval(interval);
   }, [secondsLeft]);
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(items.map((i) => i.category || "Other")))],
-    [items]
+  const categories = useMemo(() => {
+    const menuCategories = Array.from(new Set(items.filter((item) => !item.deal_id).map((item) => item.category || "Other")))
+      .filter((name) => name !== "Deals");
+    const beveragesIndex = menuCategories.indexOf("Beverages");
+    if (beveragesIndex < 0) return ["All", ...menuCategories, "Deals"];
+    return ["All", ...menuCategories.slice(0, beveragesIndex + 1), "Deals", ...menuCategories.slice(beveragesIndex + 1)];
+  }, [items]);
+  const shownItems = items.filter((item) =>
+    category === "All" || (category === "Deals" ? Boolean(item.deal_id) : !item.deal_id && (item.category || "Other") === category)
   );
-  const shownItems = items.filter((i) => category === "All" || (i.category || "Other") === category);
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
   const selectedModifierIds = selected ? Object.values(selectedModifiers).flat() : [];
@@ -626,7 +631,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                   category === c ? "bg-[#748044] text-white" : "bg-[#FCFAF2] text-[#6E6B58]"
                 }`}
               >
-                {c}
+                {c === "All" ? "All Menu" : c}
               </button>
             ))}
           </div>
