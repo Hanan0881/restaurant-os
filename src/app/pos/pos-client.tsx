@@ -428,7 +428,11 @@ export default function POSPage() {
                 Select products to add them to your order.
               </p>
             </div>
-
+            <button type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-2 rounded-xl border border-[#596333]/25 bg-[#FCFAF2] px-3 py-2 text-xs transition hover:-translate-y-0.5 hover:shadow-md sm:px-4 sm:text-sm">
+              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="text-[#596333]" />
+              <span className="text-[#6E6B58]/65">Items:</span>
+              <span className="font-bold tabular-nums">{itemCount}</span>
+            </button>
           </div>
 
           <div className="mb-4 sm:mb-5">
@@ -550,7 +554,7 @@ export default function POSPage() {
         </section>
 
         {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
-        <aside className={`${cart.length === 0 ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[88px] md:max-h-[calc(100dvh-104px)] md:self-start md:overflow-y-auto md:rounded-2xl md:shadow-none`}>
+        <aside className={`${cart.length === 0 ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[88px] md:max-h-[calc(100dvh-104px)] md:self-start md:h-fit md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:shadow-none`}>
           <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full items-center justify-between border-b border-[#596333]/25 p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div>
