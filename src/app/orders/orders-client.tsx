@@ -12,6 +12,8 @@ import { withTimeout } from "@/lib/with-timeout";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
+import OrderArrivalToast from "@/components/order-arrival-toast";
+import { showDesktopOrderNotification } from "@/lib/order-notifications";
 
 type OrderStatus = "Pending" | "Preparing" | "Ready" | "Completed" | "Cancelled";
 
@@ -723,6 +725,7 @@ export default function OrdersPage() {
             orderNumber: incomingOrder.order_number || "New Order",
             customer: incomingOrder.customer_name || "Walk-in Customer",
           });
+          showDesktopOrderNotification("New order received", `${incomingOrder.order_number || "New order"} · ${incomingOrder.customer_name || "Walk-in Customer"}`);
 
           playNotificationSound();
 
@@ -1228,37 +1231,12 @@ export default function OrdersPage() {
           </section>
         )}
 
-        {latestNewOrder && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/15 text-green-300">
-                <span className="text-xl inline-block animate-bounce">&#128276;</span>
-              </div>
-              <div>
-                <p className="font-semibold text-green-300">
-                  New Order Received!
-                </p>
-                <p className="mt-1 text-sm text-[#6A695A]">
-                  {latestNewOrder.orderNumber} | {latestNewOrder.customer}
-                </p>
-                <p className="mt-1 text-xs text-green-300">
-                  {newOrderCount} new {newOrderCount === 1 ? "order" : "orders"} received
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => {
-                  setNewOrderCount(0);
-                  setLatestNewOrder(null);
-                }}
-                className="rounded-lg border border-green-500/30 px-3 py-2 text-xs font-semibold text-green-300 hover:bg-green-500/10"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
+        {latestNewOrder && <OrderArrivalToast
+          key={latestNewOrder.orderNumber}
+          title={newOrderCount > 1 ? `${newOrderCount} new orders received` : "New order received"}
+          message={`${latestNewOrder.orderNumber} · ${latestNewOrder.customer}`}
+          onDismiss={() => { setNewOrderCount(0); setLatestNewOrder(null); }}
+        />}
 
         <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {statuses.slice(1).map((status) => (
