@@ -428,11 +428,6 @@ export default function POSPage() {
                 Select products to add them to your order.
               </p>
             </div>
-            <button type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="relative z-10 flex items-center gap-2 rounded-xl border border-[#596333]/25 bg-[#FCFAF2] px-3 py-2 text-xs transition hover:-translate-y-0.5 hover:shadow-md sm:px-4 sm:text-sm">
-              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="text-[#596333]" />
-              <span className="text-[#6E6B58]/65">Items:</span>
-              <span className="font-bold tabular-nums">{itemCount}</span>
-            </button>
           </div>
 
           <div className="mb-4 sm:mb-5">
