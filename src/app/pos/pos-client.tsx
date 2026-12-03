@@ -27,6 +27,9 @@ type Product = {
   discount_percentage: number;
   description: string;
   image_url: string | null;
+  dealPrice?: number;
+  dealId?: number;
+  bundleItems?: { id: number; name: string; quantity: number; price: number }[];
 };
 
 type RestaurantTable = {
@@ -121,8 +124,7 @@ export default function POSPage() {
       if (error) {
         setError(error.message);
       } else {
-        setProducts(
-          (data || []).map((item) => ({
+        const menuProducts: Product[] = (data || []).map((item) => ({
             id: item.id,
             name: item.name,
             category: item.category || "Other",
@@ -133,8 +135,31 @@ export default function POSPage() {
             discount_percentage: Number(item.discount_percentage || 0),
             description: item.description || "",
             image_url: item.image_url || (item.name?.toLowerCase() === "pizza" ? "https://qaxsytzaooeygymzgidt.supabase.co/storage/v1/object/public/product-images/Pizza%20.png" : null),
-          }))
-        );
+          }));
+        const [{ data: dealRows }, { data: dealItemRows }] = await Promise.all([
+          supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
+          supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
+        ]);
+        const menuById = new Map(menuProducts.map((item) => [item.id, item]));
+        const deals: Product[] = (dealRows || []).flatMap((deal) => {
+          const rows = (dealItemRows || []).filter((row) => Number(row.deal_id) === Number(deal.id));
+          const bundleItems = rows.flatMap((row) => {
+            const component = menuById.get(Number(row.menu_item_id));
+            return component ? [{ id: component.id, name: component.name, quantity: Number(row.quantity), price: component.price }] : [];
+          });
+          if (!bundleItems.length || bundleItems.length !== rows.length) return [];
+          const dealPrice = bundleItems.reduce((sum, item) => sum + priceAfterDiscount(item.price, Number(deal.discount_percentage || 0)) * item.quantity, 0);
+          return [{
+            id: -Number(deal.id), dealId: Number(deal.id), name: deal.name, category: "Deals",
+            price: bundleItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
+            price_medium: 0, price_large: 0, price_xl: 0,
+            discount_percentage: Number(deal.discount_percentage || 0),
+            dealPrice,
+            description: bundleItems.map((item) => `${item.quantity}× ${item.name}`).join(" · "),
+            image_url: deal.image_url || null, bundleItems,
+          }];
+        });
+        setProducts([...menuProducts, ...deals]);
       }
 
       setLoading(false);
@@ -292,11 +317,9 @@ export default function POSPage() {
         p_table_id: Number(tableId),
         p_customer_name: customerName.trim() || "Walk-in Customer",
         p_customer_phone: customerPhone.trim() || null,
-        p_items: cart.map((item) => ({
-          menu_item_id: item.product.id,
-          size: item.size,
-          quantity: item.quantity,
-        })),
+        p_items: cart.map((item) => item.product.dealId
+          ? { deal_id: item.product.dealId, quantity: item.quantity }
+          : { menu_item_id: item.product.id, size: item.size, quantity: item.quantity }),
       });
 
       const createdOrder = Array.isArray(data) ? data[0] : null;
@@ -362,16 +385,20 @@ export default function POSPage() {
       return;
     }
 
-    const orderItems = cart.map((item) => ({
-      order_id: order.id,
-      menu_item_id: item.product.id,
-      item_name: item.size
-        ? item.product.name + " (" + item.size + ")"
-        : item.product.name,
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-      total_price: item.unitPrice * item.quantity,
-    }));
+    const orderItems = cart.flatMap((item) => item.product.dealId
+      ? (item.product.bundleItems || []).map((component) => {
+        const unitPrice = priceAfterDiscount(component.price, item.product.discount_percentage);
+        const quantity = component.quantity * item.quantity;
+        return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} · ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity };
+      })
+      : [{
+        order_id: order.id,
+        menu_item_id: item.product.id,
+        item_name: item.size ? item.product.name + " (" + item.size + ")" : item.product.name,
+        quantity: item.quantity,
+        unit_price: item.unitPrice,
+        total_price: item.unitPrice * item.quantity,
+      }]);
 
     const { error: itemsError } = await supabase
       .from("order_items")
@@ -504,8 +531,8 @@ export default function POSPage() {
                           </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange(options.map((size) => size.price))}</span>;
                         })() : product.discount_percentage > 0 ? <>
                           <span className="text-[9px] font-normal line-through sm:text-[11px]">{compactPriceRange([product.price])}</span>
-                          <span className="mt-0.5 text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange([priceAfterDiscount(product.price, product.discount_percentage)])}</span>
-                        </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange([product.price])}</span>}
+                          <span className="mt-0.5 text-[9px] font-extrabold sm:text-[11px]">{compactPriceRange([product.dealPrice ?? priceAfterDiscount(product.price, product.discount_percentage)])}</span>
+                        </> : <span className="text-[9px] font-bold sm:text-sm">{compactPriceRange([product.dealPrice ?? product.price])}</span>}
                       </span>
                     </div>
 
@@ -526,7 +553,7 @@ export default function POSPage() {
                         }
                         const card = event.currentTarget.closest<HTMLElement>("[data-pos-menu-card]");
                         const source = card?.querySelector<HTMLElement>("img") || card || event.currentTarget;
-                        addToCart(product, null, priceAfterDiscount(product.price, product.discount_percentage), source);
+                        addToCart(product, null, product.dealPrice ?? priceAfterDiscount(product.price, product.discount_percentage), source);
                       }} className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] transition group-hover:bg-[#99A269] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#596333]">
                         + Add
                       </button>

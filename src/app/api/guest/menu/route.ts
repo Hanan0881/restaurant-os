@@ -22,7 +22,30 @@ export async function GET(request: Request) {
     // unavailable. In that case, require coordinates; the order RPC remains
     // the authoritative geofence check before any order can be created.
     const locationRequired = settingsError || (settings?.latitude != null && settings?.longitude != null);
-    return Response.json({ ...data, location_required: Boolean(locationRequired) }, { headers: { "Cache-Control": "no-store" } });
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const [{ data: dealRows }, { data: dealItemRows }] = await Promise.all([
+      supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
+      supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
+    ]);
+    const menuById = new Map(items.map((item: any) => [Number(item.id), item]));
+    const deals = (dealRows || []).flatMap((deal) => {
+      const rows = (dealItemRows || []).filter((row) => Number(row.deal_id) === Number(deal.id));
+      const bundleItems = rows.flatMap((row) => {
+        const item: any = menuById.get(Number(row.menu_item_id));
+        return item ? [{ id: Number(item.id), name: item.name, quantity: Number(row.quantity), price: Number(item.price) }] : [];
+      });
+      if (!bundleItems.length || bundleItems.length !== rows.length) return [];
+      const basePrice = bundleItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      const dealPrice = bundleItems.reduce((sum, item) => sum + Number((item.price * (100 - Number(deal.discount_percentage || 0)) / 100).toFixed(2)) * item.quantity, 0);
+      return [{
+        id: -Number(deal.id), deal_id: Number(deal.id), name: deal.name,
+        description: bundleItems.map((item) => `${item.quantity}× ${item.name}`).join(" · "),
+        category: "Deals", price: basePrice, price_medium: null, price_large: null, price_xl: null,
+        discount_percentage: Number(deal.discount_percentage || 0), deal_price: dealPrice, image_url: deal.image_url || null,
+        is_available: true, bundle_items: bundleItems,
+      }];
+    });
+    return Response.json({ ...data, items: [...items, ...deals], location_required: Boolean(locationRequired) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }

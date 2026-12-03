@@ -19,6 +19,9 @@ type Item = {
   discount_percentage: number;
   image_url: string | null;
   is_available: boolean;
+  deal_id?: number;
+  bundle_items?: { id: number; name: string; quantity: number; price: number }[];
+  deal_price?: number;
 };
 
 type CartLine = {
@@ -341,7 +344,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       { name: "XL", originalPrice: Number(item.price_xl || 0) },
     ]
       .filter((s) => s.originalPrice > 0)
-      .map((s) => ({ ...s, price: priceAfterDiscount(s.originalPrice, item.discount_percentage) }));
+      .map((s) => ({ ...s, price: item.deal_price ?? priceAfterDiscount(s.originalPrice, item.discount_percentage) }));
 
   function openItemDetail(item: Item) {
     const itemSizes = sizes(item);
@@ -411,11 +414,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           sessionToken,
           latitude,
           longitude,
-          items: cart.map((line) => ({
-            menu_item_id: line.item.id,
-            quantity: line.quantity,
-            size: line.size,
-          })),
+          items: cart.map((line) => line.item.deal_id
+            ? { deal_id: line.item.deal_id, quantity: line.quantity }
+            : { menu_item_id: line.item.id, quantity: line.quantity, size: line.size }),
         }),
       });
       const data = await response.json();
@@ -658,7 +659,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             {/* 3x3 Grid on Mobile (grid-cols-3) */}
             <section className="grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
               {shownItems.map((item) => {
-                const discountedPrice = priceAfterDiscount(Number(item.price), item.discount_percentage);
+                const discountedPrice = item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage);
                 return (
                   <article
                     key={item.id}
@@ -881,7 +882,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 const activePrice =
                   itemSizes.length > 1
                     ? itemSizes.find((s) => s.name === size)?.price || 0
-                    : priceAfterDiscount(Number(selected.price), selected.discount_percentage);
+                    : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
                 const isDisabled = itemSizes.length > 1 && !size;
 
                 return (

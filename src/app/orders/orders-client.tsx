@@ -26,6 +26,9 @@ type MenuItem = {
   price_xl: number | null;
   discount_percentage: number;
   category: string;
+  deal_id?: number;
+  bundle_items?: { id: number; name: string; quantity: number; price: number }[];
+  deal_price?: number;
 };
 
 type RestaurantTable = {
@@ -42,7 +45,9 @@ type GuestHelpRequest = {
 };
 
 type CartItem = {
-  menu_item_id: number;
+  menu_item_id: number | null;
+  deal_id?: number;
+  bundle_items?: { id: number; name: string; quantity: number; price: number }[];
   item_name: string;
   size: string | null;
   quantity: number;
@@ -74,6 +79,7 @@ function sizesFor(item: MenuItem | undefined) {
 
 function menuItemOptionLabel(item: MenuItem) {
   const prices = sizesFor(item).map((size) => size.price);
+  if (item.deal_id && item.deal_price != null) return `${item.name} - Rs. ${item.deal_price.toLocaleString()}`;
   return prices.length > 1
     ? `${item.name} - Rs. ${Math.min(...prices).toLocaleString()} to Rs. ${Math.max(...prices).toLocaleString()}`
     : `${item.name} - Rs. ${priceAfterDiscount(Number(item.price), item.discount_percentage).toLocaleString()}`;
@@ -302,7 +308,7 @@ export default function OrdersPage() {
     void (async () => {
       setFormOptionsLoading(true);
       try {
-        const [tableResult, menuResult] = await Promise.all([
+        const [tableResult, menuResult, dealResult, dealItemResult] = await Promise.all([
           supabase
             .from("restaurant_tables")
             .select("id, table_number")
@@ -313,10 +319,12 @@ export default function OrdersPage() {
             .select("id, name, price, price_medium, price_large, price_xl, discount_percentage, category")
             .eq("is_available", true)
             .order("name"),
+          supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
+          supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
         ]);
         if (!active) return;
-        if (tableResult.error || menuResult.error) {
-          setError(tableResult.error?.message || menuResult.error?.message || "Could not load order form options.");
+        if (tableResult.error || menuResult.error || dealResult.error || dealItemResult.error) {
+          setError(tableResult.error?.message || menuResult.error?.message || dealResult.error?.message || dealItemResult.error?.message || "Could not load order form options.");
           return;
         }
 
@@ -325,7 +333,21 @@ export default function OrdersPage() {
         setSelectedTableId((current) => current && tables.some((table) => String(table.id) === current)
           ? current
           : String(tables[0]?.id ?? ""));
-        setMenuItems((menuResult.data || []) as MenuItem[]);
+        const menu = (menuResult.data || []) as MenuItem[];
+        const byId = new Map(menu.map((item) => [item.id, item]));
+        const deals: MenuItem[] = (dealResult.data || []).flatMap((deal) => {
+          const rows = (dealItemResult.data || []).filter((row) => Number(row.deal_id) === Number(deal.id));
+          const bundle_items = rows.flatMap((row) => {
+            const item = byId.get(Number(row.menu_item_id));
+            return item ? [{ id: item.id, name: item.name, quantity: Number(row.quantity), price: Number(item.price) }] : [];
+          });
+          if (!bundle_items.length || bundle_items.length !== rows.length) return [];
+          return [{ id: -Number(deal.id), deal_id: Number(deal.id), name: deal.name, category: "Deals",
+            price: bundle_items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+            deal_price: bundle_items.reduce((sum, item) => sum + priceAfterDiscount(item.price, Number(deal.discount_percentage || 0)) * item.quantity, 0),
+            price_medium: 0, price_large: 0, price_xl: 0, discount_percentage: Number(deal.discount_percentage || 0), bundle_items }];
+        });
+        setMenuItems([...menu, ...deals]);
         formOptionsLoadedRef.current = true;
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Could not load order form options.");
@@ -771,18 +793,18 @@ export default function OrdersPage() {
     const chosenSize = sizeOptions.length > 1 ? selectedMenuSize : null;
     const chosenPrice = chosenSize
       ? sizeOptions.find((option) => option.label === chosenSize)?.price ?? Number(selected.price)
-      : priceAfterDiscount(Number(selected.price), selected.discount_percentage);
+      : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
 
     setError("");
 
     setCart((current) => {
       const existing = current.find(
-        (item) => item.menu_item_id === selected.id && item.size === chosenSize
+        (item) => (item.deal_id ? item.deal_id === selected.deal_id : item.menu_item_id === selected.id) && item.size === chosenSize
       );
 
       if (existing) {
         return current.map((item) =>
-          item.menu_item_id === selected.id && item.size === chosenSize
+          (item.deal_id ? item.deal_id === selected.deal_id : item.menu_item_id === selected.id) && item.size === chosenSize
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
@@ -791,7 +813,9 @@ export default function OrdersPage() {
       return [
         ...current,
         {
-          menu_item_id: selected.id,
+          menu_item_id: selected.deal_id ? null : selected.id,
+          deal_id: selected.deal_id,
+          bundle_items: selected.bundle_items,
           item_name: chosenSize ? `${selected.name} (${chosenSize})` : selected.name,
           size: chosenSize,
           quantity,
@@ -805,9 +829,9 @@ export default function OrdersPage() {
     setSelectedQuantity("1");
   }
 
-  function removeCartItem(menuItemId: number, size: string | null) {
+  function removeCartItem(menuItemId: number | null, size: string | null, dealId?: number) {
     setCart((current) =>
-      current.filter((item) => item.menu_item_id !== menuItemId || item.size !== size)
+      current.filter((item) => (dealId ? item.deal_id !== dealId : item.menu_item_id !== menuItemId) || item.size !== size)
     );
   }
 
@@ -890,14 +914,13 @@ export default function OrdersPage() {
       return;
     }
 
-    const orderItems = cart.map((item) => ({
-      order_id: newOrder.id,
-      menu_item_id: item.menu_item_id,
-      item_name: item.item_name,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      total_price: item.unit_price * item.quantity,
-    }));
+    const orderItems = cart.flatMap((item) => item.deal_id
+      ? (item.bundle_items || []).map((component) => {
+        const unit_price = priceAfterDiscount(component.price, menuItems.find((menu) => menu.deal_id === item.deal_id)?.discount_percentage || 0);
+        const quantity = component.quantity * item.quantity;
+        return { order_id: newOrder.id, menu_item_id: component.id, deal_id: item.deal_id, item_name: `${item.item_name} · ${component.name}`, quantity, unit_price, total_price: unit_price * quantity };
+      })
+      : [{ order_id: newOrder.id, menu_item_id: item.menu_item_id, item_name: item.item_name, quantity: item.quantity, unit_price: item.unit_price, total_price: item.unit_price * item.quantity }]);
 
     const { error: itemsError } = await supabase
       .from("order_items")
@@ -1395,7 +1418,7 @@ export default function OrdersPage() {
                 <div className="mt-5 space-y-3">
                   {cart.map((item) => (
                     <div
-                      key={`${item.menu_item_id}-${item.size || "standard"}`}
+                      key={`${item.deal_id ? `deal-${item.deal_id}` : item.menu_item_id}-${item.size || "standard"}`}
                       className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 text-sm"
                     >
                       <div>
@@ -1410,7 +1433,7 @@ export default function OrdersPage() {
                           Rs. {(item.quantity * item.unit_price).toLocaleString()}
                         </span>
                         <button
-                          onClick={() => removeCartItem(item.menu_item_id, item.size)}
+                          onClick={() => removeCartItem(item.menu_item_id, item.size, item.deal_id)}
                           className="text-red-300 hover:text-red-800"
                         >
                           Remove
