@@ -427,21 +427,37 @@ export default function POSPage() {
       return;
     }
 
-    const orderItems = cart.flatMap((item) => item.product.dealId
-      ? (item.product.bundleItems || []).map((component) => {
+    type OrderItemInsert = {
+      order_id: number;
+      menu_item_id: number;
+      deal_id: number | null;
+      item_name: string;
+      quantity: number;
+      unit_price: number;
+      total_price: number;
+      modifier_option_ids?: number[];
+    };
+    const orderItems = cart.reduce<OrderItemInsert[]>((rows, item) => {
+      if (item.product.dealId) {
+        rows.push(...(item.product.bundleItems || []).map((component) => {
         const unitPrice = priceAfterDiscount(component.price, item.product.discount_percentage);
         const quantity = component.quantity * item.quantity;
-        return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} · ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity };
-      })
-      : [{
+          return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} · ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity };
+        }));
+      } else {
+        rows.push({
         order_id: order.id,
         menu_item_id: item.product.id,
+        deal_id: null,
         item_name: item.product.name + (item.modifierSummary ? ` · ${item.modifierSummary}` : "") + (item.size ? ` (${item.size})` : ""),
         quantity: item.quantity,
         unit_price: item.unitPrice,
         total_price: item.unitPrice * item.quantity,
         modifier_option_ids: item.modifierOptionIds,
-      }]);
+        });
+      }
+      return rows;
+    }, []);
 
     const { error: itemsError } = await supabase
       .from("order_items")
