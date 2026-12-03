@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
+import { getNotificationAudioContext } from "@/lib/notification-audio";
+import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY, TABLES_REQUEST_SOUND_KEY } from "@/lib/notification-preferences";
 
 type WaiterNotice = {
   id: string;
@@ -39,6 +41,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
 
     let active = true;
     let polling = false;
+    initializeNotificationPreferencesForDocument();
 
     const refresh = async () => {
       if (polling) return;
@@ -103,6 +106,31 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
 
         if (newNotices.length) {
           setNotices((current) => [...current, ...newNotices].slice(-3));
+          const hasAudibleNewActivity = newNotices.some((notice) => {
+            if (notice.href === pathnameRef.current) return false;
+            const orderSoundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+            const helpSoundOn = orderSoundOn || window.localStorage.getItem(TABLES_REQUEST_SOUND_KEY) === "on";
+            return notice.type === "order" ? orderSoundOn : helpSoundOn;
+          });
+          if (hasAudibleNewActivity) {
+            const context = getNotificationAudioContext();
+            if (context.state === "running") {
+              [880, 1174].forEach((frequency, index) => {
+                const oscillator = context.createOscillator();
+                const gain = context.createGain();
+                const start = context.currentTime + index * 0.16;
+                oscillator.type = "sine";
+                oscillator.frequency.setValueAtTime(frequency, start);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(0.15, start + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
+                oscillator.connect(gain);
+                gain.connect(context.destination);
+                oscillator.start(start);
+                oscillator.stop(start + 0.42);
+              });
+            }
+          }
         }
       } catch {
         // Keep the workspace usable if a background notification check fails.

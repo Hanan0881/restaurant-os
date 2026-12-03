@@ -10,7 +10,7 @@ import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
 import { withTimeout } from "@/lib/with-timeout";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
-import { ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY, TABLES_REQUEST_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 import OrderArrivalToast from "@/components/order-arrival-toast";
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
@@ -269,6 +269,7 @@ export default function OrdersPage() {
   }, [canViewPaymentDetails]);
 
   useEffect(() => {
+    initializeNotificationPreferencesForDocument();
     const enabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
     soundEnabledRef.current = enabled;
     setSoundEnabled(enabled);
@@ -295,7 +296,7 @@ export default function OrdersPage() {
 
   useEffect(() => {
     void (async () => {
-      const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
+      const enabled = window.localStorage.getItem(TABLES_REQUEST_SOUND_KEY) === "on";
       guestRequestSoundEnabledRef.current = enabled;
       setGuestRequestSoundEnabled(enabled);
     })();
@@ -421,7 +422,7 @@ export default function OrdersPage() {
     if (guestRequestSoundEnabledRef.current) {
       guestRequestSoundEnabledRef.current = false;
       setGuestRequestSoundEnabled(false);
-      window.localStorage.setItem("restaurant-tables-request-sound", "off");
+      window.localStorage.setItem(TABLES_REQUEST_SOUND_KEY, "off");
       return;
     }
 
@@ -430,7 +431,7 @@ export default function OrdersPage() {
     await context.resume();
     guestRequestSoundEnabledRef.current = true;
     setGuestRequestSoundEnabled(true);
-    window.localStorage.setItem("restaurant-tables-request-sound", "on");
+    window.localStorage.setItem(TABLES_REQUEST_SOUND_KEY, "on");
     playBellSound(context);
   }
 

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { useAppRole } from "@/components/app-role-context";
 import PageHeading from "@/components/page-heading";
 import { withTimeout } from "@/lib/with-timeout";
-import { KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 import OrderArrivalToast from "@/components/order-arrival-toast";
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
@@ -82,6 +82,7 @@ export default function KitchenDisplay() {
   const statusRevisionRef = useRef(0);
 
   useEffect(() => {
+    initializeNotificationPreferencesForDocument();
     const soundIsEnabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
     soundEnabledRef.current = soundIsEnabled;
     setSoundEnabled(soundIsEnabled);

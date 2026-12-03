@@ -6,6 +6,8 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase-browser";
 import PageHeading from "@/components/page-heading";
 import { useAppRole } from "@/components/app-role-context";
+import { initializeNotificationPreferencesForDocument, TABLES_REQUEST_SOUND_KEY } from "@/lib/notification-preferences";
+import { getNotificationAudioContext } from "@/lib/notification-audio";
 
 type TableStatus = "Available" | "Occupied" | "Reserved";
 type RestaurantTable = { id: number; table_number: string; capacity: number; status: TableStatus; location: string | null; notes: string | null; qr_token: string };
@@ -39,12 +41,12 @@ export default function TablesPage() {
   const [wifiQrName, setWifiQrName] = useState("");
   const [wifiGenerating, setWifiGenerating] = useState(false);
   const knownRequestIdsRef = useRef<Set<number> | null>(null);
-  const requestAudioContextRef = useRef<AudioContext | null>(null);
   const requestSoundEnabledRef = useRef(false);
 
   useEffect(() => {
+    initializeNotificationPreferencesForDocument();
     void (async () => {
-      const enabled = window.localStorage.getItem("restaurant-tables-request-sound") === "on";
+      const enabled = window.localStorage.getItem(TABLES_REQUEST_SOUND_KEY) === "on";
       requestSoundEnabledRef.current = enabled;
       setRequestSoundEnabled(enabled);
     })();
@@ -71,17 +73,15 @@ export default function TablesPage() {
     if (requestSoundEnabledRef.current) {
       requestSoundEnabledRef.current = false;
       setRequestSoundEnabled(false);
-      window.localStorage.setItem("restaurant-tables-request-sound", "off");
+      window.localStorage.setItem(TABLES_REQUEST_SOUND_KEY, "off");
       return;
     }
 
-    const AudioContextClass = window.AudioContext;
-    const context = requestAudioContextRef.current ?? new AudioContextClass();
-    requestAudioContextRef.current = context;
+    const context = getNotificationAudioContext();
     await context.resume();
     requestSoundEnabledRef.current = true;
     setRequestSoundEnabled(true);
-    window.localStorage.setItem("restaurant-tables-request-sound", "on");
+    window.localStorage.setItem(TABLES_REQUEST_SOUND_KEY, "on");
     playRequestBell(context);
   }
 
@@ -101,8 +101,8 @@ export default function TablesPage() {
         const incoming = nextRequests.filter((request) => !knownIds.has(request.id));
         if (incoming.length) {
           setNewRequestCount((count) => count + incoming.length);
-          const context = requestAudioContextRef.current;
-          if (requestSoundEnabledRef.current && context) playRequestBell(context);
+          const context = getNotificationAudioContext();
+          if (requestSoundEnabledRef.current && context.state === "running") playRequestBell(context);
         }
       }
       knownRequestIdsRef.current = new Set(nextRequests.map((request) => request.id));
