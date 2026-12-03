@@ -23,12 +23,20 @@ export async function GET(request: Request) {
     // the authoritative geofence check before any order can be created.
     const locationRequired = settingsError || (settings?.latitude != null && settings?.longitude != null);
     const items = Array.isArray(data?.items) ? data.items : [];
-    const [{ data: dealRows }, { data: dealItemRows }, { data: modifierGroups }, { data: modifierOptions }] = await Promise.all([
+    const [
+      { data: dealRows, error: dealRowsError },
+      { data: dealItemRows, error: dealItemRowsError },
+      { data: modifierGroups },
+      { data: modifierOptions },
+    ] = await Promise.all([
       supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
       supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
       supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").order("sort_order"),
       supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").order("sort_order"),
     ]);
+    if (dealRowsError || dealItemRowsError) {
+      throw new Error(`Could not load guest menu deals: ${(dealRowsError || dealItemRowsError)?.message}`);
+    }
     const dealMenuItemIds = Array.from(new Set((dealItemRows || []).map((row) => Number(row.menu_item_id)).filter((id) => Number.isFinite(id) && id > 0)));
     const { data: dealMenuItems, error: dealMenuItemsError } = dealMenuItemIds.length
       ? await supabase.from("menu_items").select("id, name, price, is_available").in("id", dealMenuItemIds)
