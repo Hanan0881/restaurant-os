@@ -19,6 +19,16 @@ type MenuItem = {
   available: boolean;
 };
 
+type MenuDealItem = { menu_item_id: number; quantity: number };
+type MenuDeal = {
+  id: number;
+  name: string;
+  discount_percentage: number;
+  image_url: string | null;
+  available: boolean;
+  items: MenuDealItem[];
+};
+
 function displayPrice(item: MenuItem, discounted = true) {
   const prices = [item.price, item.price_medium, item.price_large, item.price_xl]
     .filter((value): value is number => value != null && value > 0);
@@ -35,6 +45,7 @@ export default function MenuPage() {
   const supabase = createClient();
 
   const [items, setItems] = useState<MenuItem[]>([]);
+  const [deals, setDeals] = useState<MenuDeal[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -55,6 +66,54 @@ export default function MenuPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [newCategory, setNewCategory] = useState("Burgers");
+  const [showDealForm, setShowDealForm] = useState(false);
+  const [editingDealId, setEditingDealId] = useState<number | null>(null);
+  const [dealName, setDealName] = useState("");
+  const [dealDiscount, setDealDiscount] = useState("0");
+  const [dealQuantities, setDealQuantities] = useState<Record<number, number>>({});
+  const [dealImageUrl, setDealImageUrl] = useState("");
+  const [dealImageFile, setDealImageFile] = useState<File | null>(null);
+  const [dealImagePreview, setDealImagePreview] = useState("");
+
+  async function loadDeals(menuItems: MenuItem[]) {
+    const { data: dealRows, error: dealsError } = await supabase
+      .from("menu_deals")
+      .select("id, name, discount_percentage, image_url, is_available")
+      .order("id", { ascending: false });
+
+    if (dealsError) {
+      setError(`Could not load menu deals: ${dealsError.message}`);
+      setDeals([]);
+      return;
+    }
+
+    const ids = (dealRows || []).map((deal) => Number(deal.id));
+    const { data: dealItemRows, error: dealItemsError } = ids.length
+      ? await supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity").in("deal_id", ids)
+      : { data: [], error: null };
+    if (dealItemsError) {
+      setError(`Could not load deal items: ${dealItemsError.message}`);
+      setDeals([]);
+      return;
+    }
+
+    const rowsByDeal = new Map<number, MenuDealItem[]>();
+    for (const row of dealItemRows || []) {
+      const dealId = Number(row.deal_id);
+      rowsByDeal.set(dealId, [...(rowsByDeal.get(dealId) || []), {
+        menu_item_id: Number(row.menu_item_id),
+        quantity: Number(row.quantity),
+      }]);
+    }
+    setDeals((dealRows || []).map((deal) => ({
+      id: Number(deal.id),
+      name: deal.name,
+      discount_percentage: Number(deal.discount_percentage || 0),
+      image_url: deal.image_url || null,
+      available: Boolean(deal.is_available),
+      items: rowsByDeal.get(Number(deal.id)) || [],
+    })));
+  }
 
   async function loadItems() {
     setLoading(true);
@@ -71,8 +130,7 @@ export default function MenuPage() {
       return;
     }
 
-    setItems(
-      (data || []).map((item) => ({
+    const loadedItems = (data || []).map((item) => ({
         id: item.id,
         name: item.name,
         category: item.category,
@@ -83,8 +141,9 @@ export default function MenuPage() {
         discount_percentage: Number(item.discount_percentage || 0),
         image_url: item.image_url || null,
         available: item.is_available,
-      }))
-    );
+      }));
+    setItems(loadedItems);
+    await loadDeals(loadedItems);
 
     setLoading(false);
   }
@@ -98,8 +157,9 @@ export default function MenuPage() {
   useEffect(() => {
     return () => {
       if (imagePreview.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+      if (dealImagePreview.startsWith("blob:")) URL.revokeObjectURL(dealImagePreview);
     };
-  }, [imagePreview]);
+  }, [imagePreview, dealImagePreview]);
 
   const categories = [
     "All",
@@ -147,6 +207,110 @@ export default function MenuPage() {
     setImagePreview(item.image_url || "");
     setNewCategory(item.category);
     setShowForm(true);
+  }
+
+  function openAddDealForm() {
+    setEditingDealId(null);
+    setDealName("");
+    setDealDiscount("0");
+    setDealQuantities({});
+    setDealImageUrl("");
+    setDealImageFile(null);
+    setDealImagePreview("");
+    setError("");
+    setShowDealForm(true);
+  }
+
+  function openEditDealForm(deal: MenuDeal) {
+    setEditingDealId(deal.id);
+    setDealName(deal.name);
+    setDealDiscount(String(deal.discount_percentage));
+    setDealQuantities(Object.fromEntries(deal.items.map((line) => [line.menu_item_id, line.quantity])));
+    setDealImageUrl(deal.image_url || "");
+    setDealImageFile(null);
+    setDealImagePreview(deal.image_url || "");
+    setError("");
+    setShowDealForm(true);
+  }
+
+  const selectedDealItems = Object.entries(dealQuantities)
+    .map(([id, quantity]) => ({ menu_item_id: Number(id), quantity: Number(quantity) }))
+    .filter((line) => line.quantity > 0);
+  const dealBaseTotal = selectedDealItems.reduce((sum, line) => {
+    const item = items.find((menuItem) => menuItem.id === line.menu_item_id);
+    return sum + (item?.price || 0) * line.quantity;
+  }, 0);
+  const dealFinalTotal = priceAfterDiscount(dealBaseTotal, Number(dealDiscount) || 0);
+
+  async function saveDeal(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!dealName.trim()) {
+      setError("Enter a name for this deal.");
+      return;
+    }
+    if (selectedDealItems.length === 0) {
+      setError("Choose at least one menu item for this deal.");
+      return;
+    }
+    if (!Number.isFinite(Number(dealDiscount)) || Number(dealDiscount) < 0 || Number(dealDiscount) > 100) {
+      setError("Deal discount must be between 0% and 100%.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    let savedImageUrl = dealImageUrl || null;
+    if (dealImageFile) {
+      const extension = dealImageFile.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const imagePath = `menu-deals/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("product-images").upload(imagePath, dealImageFile, {
+        cacheControl: "3600",
+        contentType: dealImageFile.type,
+        upsert: false,
+      });
+      if (uploadError) {
+        setError(`Could not upload the deal picture: ${uploadError.message}`);
+        setSaving(false);
+        return;
+      }
+      savedImageUrl = supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl;
+    }
+
+    const { error: saveError } = await supabase.rpc("save_menu_deal", {
+      p_deal_id: editingDealId,
+      p_name: dealName.trim(),
+      p_discount_percentage: Number(dealDiscount),
+      p_image_url: savedImageUrl,
+      p_items: selectedDealItems,
+    });
+    if (saveError) {
+      setError(`Could not save the deal: ${saveError.message}`);
+      setSaving(false);
+      return;
+    }
+
+    setShowDealForm(false);
+    setSaving(false);
+    await loadItems();
+  }
+
+  async function deleteDeal(dealId: number) {
+    if (!window.confirm("Delete this deal?")) return;
+    const { error: deleteError } = await supabase.from("menu_deals").delete().eq("id", dealId);
+    if (deleteError) {
+      setError(`Could not delete the deal: ${deleteError.message}`);
+      return;
+    }
+    setDeals((current) => current.filter((deal) => deal.id !== dealId));
+  }
+
+  async function toggleDealAvailability(deal: MenuDeal) {
+    const { error: updateError } = await supabase.from("menu_deals").update({ is_available: !deal.available }).eq("id", deal.id);
+    if (updateError) {
+      setError(`Could not update the deal: ${updateError.message}`);
+      return;
+    }
+    setDeals((current) => current.map((item) => item.id === deal.id ? { ...item, available: !deal.available } : item));
   }
 
   async function saveItem(e: React.FormEvent<HTMLFormElement>) {
@@ -318,13 +482,10 @@ export default function MenuPage() {
         <div className="rounded-2xl border border-white/10 bg-[#FCFAF2] p-4 sm:p-5 lg:p-6">
           <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-xl font-bold">Food Items</h2>
-
-            <button
-              onClick={openAddForm}
-              className="rounded-xl bg-[#99A269] px-5 py-3 text-sm font-semibold hover:bg-[#596333]"
-            >
-              + Add New Item
-            </button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={openAddForm} className="rounded-xl bg-[#99A269] px-5 py-3 text-sm font-semibold hover:bg-[#596333]">+ Add New Item</button>
+              <button type="button" onClick={openAddDealForm} className="rounded-xl border border-[#9f1d48]/25 bg-[#F5DDE6] px-5 py-3 text-sm font-semibold text-[#5e0d28] transition hover:-translate-y-0.5 hover:bg-[#f0c6d6]">+ Add New Deal</button>
+            </div>
           </div>
 
           <div className="mb-6 flex flex-col gap-3 sm:flex-row">
@@ -347,6 +508,23 @@ export default function MenuPage() {
               ))}
             </select>
           </div>
+
+          {deals.length > 0 && <section className="mb-6 rounded-2xl border border-[#9f1d48]/15 bg-[#F7F3E8] p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-bold">Deals</h3><p className="text-xs text-[#6A695A]">Bundle multiple menu items with a deal discount.</p></div><span className="rounded-full bg-[#9f1d48]/10 px-3 py-1 text-xs font-bold text-[#5e0d28]">{deals.length} deals</span></div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {deals.map((deal) => {
+                const lines = deal.items.map((line) => ({ line, item: items.find((menuItem) => menuItem.id === line.menu_item_id) })).filter((entry): entry is { line: MenuDealItem; item: MenuItem } => Boolean(entry.item));
+                const subtotal = lines.reduce((sum, entry) => sum + entry.item.price * entry.line.quantity, 0);
+                return <article key={deal.id} className="overflow-hidden rounded-2xl border border-[#9f1d48]/15 bg-[#FCFAF2] shadow-sm">
+                  <div className="relative h-36 bg-[#F5DDE6]">{deal.image_url ? <img src={deal.image_url} alt={`${deal.name} deal`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm font-semibold text-[#9f1d48]/65">No deal picture</div>}{deal.discount_percentage > 0 && <span className="absolute left-3 top-3 rounded-full bg-[#A8392D] px-3 py-1 text-xs font-extrabold text-white shadow">{deal.discount_percentage}% OFF</span>}</div>
+                  <div className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h4 className="truncate text-base font-bold">{deal.name}</h4><p className="mt-2 text-sm text-[#514F42]">{lines.map(({ line, item }) => `${line.quantity}× ${item.name}`).join(" · ") || "No items"}</p></div><button type="button" onClick={() => void toggleDealAvailability(deal)} className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${deal.available ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>{deal.available ? "Available" : "Unavailable"}</button></div>
+                    <div className="mt-3 flex items-baseline gap-2 text-sm">{deal.discount_percentage > 0 && <span className="text-xs text-[#6A695A] line-through">Rs. {subtotal.toLocaleString()}</span>}<span className="font-extrabold text-[#5e0d28]">Rs. {priceAfterDiscount(subtotal, deal.discount_percentage).toLocaleString()}</span></div>
+                    <div className="mt-4 flex gap-2"><button type="button" onClick={() => openEditDealForm(deal)} className="flex-1 rounded-lg bg-[#9f1d48]/10 px-3 py-2 text-xs font-bold text-[#5e0d28] hover:bg-[#9f1d48]/15">Edit deal</button><button type="button" onClick={() => void deleteDeal(deal.id)} className="rounded-lg bg-red-100 px-3 py-2 text-xs font-bold text-red-800 hover:bg-red-200">Delete</button></div>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[650px] text-left text-sm">
@@ -586,6 +764,44 @@ export default function MenuPage() {
             </form>
           </div>
         )}
+
+        {showDealForm && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-3 sm:p-5">
+          <form role="dialog" aria-modal="true" aria-labelledby="menu-deal-form-title" onSubmit={saveDeal} className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-[#9f1d48]/20 bg-[#FCFAF2] p-4 shadow-2xl sm:p-6">
+            <div className="mb-5 flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9f1d48]">Menu Management</p><h2 id="menu-deal-form-title" className="mt-1 text-xl font-extrabold text-[#28291F]">{editingDealId === null ? "Add New Deal" : "Edit Deal"}</h2></div><button type="button" onClick={() => setShowDealForm(false)} disabled={saving} aria-label="Close deal form" className="rounded-lg px-3 py-1 text-xl text-[#6A695A] hover:bg-[#F5DDE6]">×</button></div>
+            {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+            <label htmlFor="deal-name" className="mb-2 block text-sm font-semibold text-[#514F42]">Deal name</label>
+            <input id="deal-name" required maxLength={80} value={dealName} onChange={(event) => setDealName(event.target.value)} placeholder="e.g. Family Pizza Deal" className="mb-4 w-full rounded-xl border border-[#596333]/20 bg-[#F7F3E8] px-4 py-3 outline-none focus:border-[#9f1d48]" />
+
+            <div className="mb-4 rounded-xl border border-[#9f1d48]/15 bg-[#F8EAF0] p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-[#5e0d28]">Choose deal items</h3><p className="text-xs text-[#6A695A]">Select menu items, then set how many of each go in the deal.</p></div><span className="rounded-full bg-white/70 px-3 py-1 text-xs font-bold text-[#5e0d28]">{selectedDealItems.length} selected</span></div>
+              {items.filter((item) => item.available || Boolean(dealQuantities[item.id])).length === 0 ? <p className="rounded-lg bg-white/70 p-4 text-sm text-[#6A695A]">Add available menu items before creating a deal.</p> : <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                {items.filter((item) => item.available || Boolean(dealQuantities[item.id])).map((item) => {
+                  const selected = Boolean(dealQuantities[item.id]);
+                  return <div key={item.id} className="flex items-center gap-3 rounded-xl border border-[#9f1d48]/10 bg-[#FCFAF2] p-3">
+                    <input id={`deal-item-${item.id}`} type="checkbox" checked={selected} onChange={(event) => setDealQuantities((current) => {
+                      const next = { ...current };
+                      if (event.target.checked) next[item.id] = 1;
+                      else delete next[item.id];
+                      return next;
+                    })} className="h-4 w-4 accent-[#9f1d48]" />
+                    <label htmlFor={`deal-item-${item.id}`} className="min-w-0 flex-1 cursor-pointer"><span className="block truncate text-sm font-semibold">{item.name}{!item.available && <span className="ml-2 text-[10px] font-normal text-red-700">Unavailable</span>}</span><span className="mt-0.5 block text-xs text-[#6A695A]">Base price Rs. {item.price.toLocaleString()}</span></label>
+                    <label className="sr-only" htmlFor={`deal-quantity-${item.id}`}>Quantity of {item.name}</label><input id={`deal-quantity-${item.id}`} type="number" min="1" max="99" step="1" disabled={!selected} value={selected ? dealQuantities[item.id] : 1} onChange={(event) => setDealQuantities((current) => ({ ...current, [item.id]: Math.max(1, Math.min(99, Number(event.target.value) || 1)) }))} className="w-20 rounded-lg border border-[#596333]/20 bg-white px-2 py-2 text-center text-sm font-bold disabled:opacity-40" />
+                  </div>;
+                })}
+              </div>}
+              <p className="mt-2 text-[11px] text-[#6A695A]">Deals use each selected menu item’s base price; size choices are not included.</p>
+            </div>
+
+            <label htmlFor="deal-discount" className="mb-2 block text-sm font-semibold text-[#514F42]">Deal discount (%)</label>
+            <div className="relative mb-4"><input id="deal-discount" type="number" min="0" max="100" step="0.01" value={dealDiscount} onChange={(event) => setDealDiscount(event.target.value)} className="w-full rounded-xl border border-[#596333]/20 bg-[#F7F3E8] px-4 py-3 pr-10 outline-none focus:border-[#9f1d48]" /><span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#6A695A]">%</span></div>
+
+            <div className="mb-4 rounded-xl border border-[#596333]/15 bg-[#F7F3E8] p-3"><div className="flex items-center justify-between text-sm"><span className="text-[#6A695A]">Items total</span><span className={Number(dealDiscount) > 0 ? "line-through text-[#6A695A]" : "font-bold"}>Rs. {dealBaseTotal.toLocaleString()}</span></div><div className="mt-1 flex items-center justify-between text-sm"><span className="font-semibold">Deal price</span><span className="font-extrabold text-[#5e0d28]">Rs. {dealFinalTotal.toLocaleString()}</span></div></div>
+
+            <div className="mb-5"><label htmlFor="deal-picture" className="mb-2 block text-sm font-semibold text-[#514F42]">Deal picture (optional)</label>{dealImagePreview && <div className="mb-3 flex items-center gap-3"><img src={dealImagePreview} alt="Deal preview" className="h-20 w-28 rounded-lg object-cover" /><button type="button" onClick={() => { setDealImageUrl(""); setDealImageFile(null); setDealImagePreview(""); }} className="text-sm font-semibold text-red-800 hover:underline">Remove picture</button></div>}<input id="deal-picture" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (!file) return; if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setError("Choose a PNG, JPG, or WebP picture."); event.currentTarget.value = ""; return; } if (file.size > 5 * 1024 * 1024) { setError("The deal picture must be 5 MB or smaller."); event.currentTarget.value = ""; return; } setError(""); setDealImageFile(file); setDealImagePreview(URL.createObjectURL(file)); }} className="w-full rounded-xl border border-[#596333]/20 bg-[#F7F3E8] px-3 py-3 text-sm text-[#6A695A] file:mr-3 file:rounded-lg file:border-0 file:bg-[#596333] file:px-3 file:py-2 file:text-white" /><p className="mt-2 text-xs text-[#6A695A]">PNG, JPG, or WebP up to 5 MB.</p></div>
+
+            <div className="flex gap-3"><button type="button" onClick={() => setShowDealForm(false)} disabled={saving} className="flex-1 rounded-xl bg-[#F1EBDD] py-3 text-sm font-semibold text-[#514F42]">Cancel</button><button type="submit" disabled={saving || items.length === 0} className="flex-1 rounded-xl bg-[#9f1d48] py-3 text-sm font-bold text-white disabled:opacity-50">{saving ? "Saving…" : editingDealId === null ? "Save Deal" : "Save Changes"}</button></div>
+          </form>
+        </div>}
       </div>
     </main>
   );
