@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase-browser";
 import { useAppRole } from "@/components/app-role-context";
 import PageHeading from "@/components/page-heading";
 import { withTimeout } from "@/lib/with-timeout";
+import { KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { getNotificationAudioContext } from "@/lib/notification-audio";
 
 type RowOrder = {
   id: number;
@@ -75,11 +77,30 @@ export default function KitchenDisplay() {
   const statusRevisionRef = useRef(0);
 
   useEffect(() => {
-    void (async () => {
-      const enabled = window.localStorage.getItem("restaurant-kitchen-voice-announcements") === "on";
-      spokenEnabledRef.current = enabled;
-      setSpokenEnabled(enabled);
-    })();
+    const soundIsEnabled = window.localStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+    soundEnabledRef.current = soundIsEnabled;
+    setSoundEnabled(soundIsEnabled);
+
+    const voiceIsEnabled = window.localStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on";
+    spokenEnabledRef.current = voiceIsEnabled;
+    setSpokenEnabled(voiceIsEnabled);
+  }, []);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      const context = getNotificationAudioContext();
+      audioContextRef.current = context;
+      void context.resume();
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
   }, []);
 
   function playBellSound(context: AudioContext) {
@@ -103,14 +124,15 @@ export default function KitchenDisplay() {
     if (soundEnabledRef.current) {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
+      window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
       return;
     }
-    const AudioContextClass = window.AudioContext;
-    const context = audioContextRef.current ?? new AudioContextClass();
+    const context = getNotificationAudioContext();
     audioContextRef.current = context;
     await context.resume();
     soundEnabledRef.current = true;
     setSoundEnabled(true);
+    window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
     playBellSound(context);
   }
 
@@ -122,7 +144,7 @@ export default function KitchenDisplay() {
     }
     spokenEnabledRef.current = enabled;
     setSpokenEnabled(enabled);
-    window.localStorage.setItem("restaurant-kitchen-voice-announcements", enabled ? "on" : "off");
+    window.localStorage.setItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY, enabled ? "on" : "off");
     if (enabled) {
       speakAnnouncement("Voice announcements are on.");
     } else {
@@ -190,8 +212,11 @@ export default function KitchenDisplay() {
       hasLoadedOrdersRef.current = true;
       if (itemAnnouncements.length > 0) {
         setNewOrderCount((count) => count + itemAnnouncements.length);
-        const context = audioContextRef.current;
-        if (soundEnabledRef.current && context) playBellSound(context);
+        if (soundEnabledRef.current) {
+          const context = audioContextRef.current ?? getNotificationAudioContext();
+          audioContextRef.current = context;
+          if (context.state === "running") playBellSound(context);
+        }
       }
       if (itemAnnouncements.length > 0 && spokenEnabledRef.current) {
         for (const announcement of itemAnnouncements) {

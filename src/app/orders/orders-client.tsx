@@ -10,6 +10,8 @@ import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
 import { withTimeout } from "@/lib/with-timeout";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
+import { ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { getNotificationAudioContext } from "@/lib/notification-audio";
 
 type OrderStatus = "Pending" | "Preparing" | "Ready" | "Completed" | "Cancelled";
 
@@ -259,10 +261,14 @@ export default function OrdersPage() {
   }, [canViewPaymentDetails]);
 
   useEffect(() => {
-    const unlockAudio = () => {
-      const AudioContextClass = window.AudioContext;
-      const context = audioContextRef.current ?? new AudioContextClass();
+    const enabled = window.localStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+    soundEnabledRef.current = enabled;
+    setSoundEnabled(enabled);
+  }, []);
 
+  useEffect(() => {
+    const unlockAudio = () => {
+      const context = getNotificationAudioContext();
       audioContextRef.current = context;
       void context.resume();
 
@@ -364,26 +370,27 @@ export default function OrdersPage() {
     if (soundEnabledRef.current) {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
+      window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
       return;
     }
 
-    const AudioContextClass = window.AudioContext;
-    const context = audioContextRef.current ?? new AudioContextClass();
+    const context = getNotificationAudioContext();
 
     audioContextRef.current = context;
     await context.resume();
 
     soundEnabledRef.current = true;
     setSoundEnabled(true);
+    window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
     playBellSound(context);
   }
 
   function playNotificationSound() {
-    const context = audioContextRef.current;
+    if (!soundEnabledRef.current) return;
+    const context = audioContextRef.current ?? getNotificationAudioContext();
+    audioContextRef.current = context;
 
-    if (soundEnabledRef.current && context) {
-      playBellSound(context);
-    }
+    if (context.state === "running") playBellSound(context);
   }
 
   async function toggleGuestRequestSound() {
@@ -394,8 +401,7 @@ export default function OrdersPage() {
       return;
     }
 
-    const AudioContextClass = window.AudioContext;
-    const context = audioContextRef.current ?? new AudioContextClass();
+    const context = getNotificationAudioContext();
     audioContextRef.current = context;
     await context.resume();
     guestRequestSoundEnabledRef.current = true;
@@ -444,8 +450,11 @@ export default function OrdersPage() {
         const knownIds = knownGuestRequestIdsRef.current;
         if (knownIds) {
           const newRequests = nextRequests.filter((request) => !knownIds.has(request.id));
-          const context = audioContextRef.current;
-          if (newRequests.length > 0 && guestRequestSoundEnabledRef.current && context) playBellSound(context);
+          if (newRequests.length > 0 && guestRequestSoundEnabledRef.current) {
+            const context = audioContextRef.current ?? getNotificationAudioContext();
+            audioContextRef.current = context;
+            if (context.state === "running") playBellSound(context);
+          }
         }
         knownGuestRequestIdsRef.current = new Set(nextRequests.map((request) => request.id));
         setGuestHelpRequests(nextRequests);
