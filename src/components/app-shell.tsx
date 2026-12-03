@@ -7,6 +7,7 @@ import { canAccessPath, roleHome, type AppRole } from "../lib/app-roles";
 import AppSidebar from "./app-sidebar";
 import { AppRoleProvider } from "./app-role-context";
 import LoginReveal from "./login-reveal";
+import WaiterActivityNotifications from "./waiter-activity-notifications";
 
 type StaffProfile = {
   role: AppRole;
@@ -227,6 +228,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AppRoleProvider role={profile.role}>
       <LoginReveal active={profile.role === "admin"} />
+      <WaiterActivityNotifications enabled={profile.role === "waiter"} />
       <div className="flex min-h-screen flex-col lg:flex-row">
         <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} />
         <div key={pathname} className="app-route-content min-w-0 flex-1">{children}</div>

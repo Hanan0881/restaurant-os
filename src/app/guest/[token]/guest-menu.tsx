@@ -900,6 +900,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
                 const finalPrice = Number((activePrice + selectedModifierExtra).toFixed(2));
                 const isDisabled = missingRequiredModifier || (itemSizes.length > 1 && !size);
+                const buttonLabel = missingRequiredModifier
+                  ? "Select required options"
+                  : itemSizes.length > 1 && !size
+                    ? "Choose a size"
+                    : selected.modifier_groups?.length
+                      ? `Save changes · ${money(finalPrice * modalQty)}`
+                      : `Add to Order · ${money(finalPrice * modalQty)}`;
 
                 return (
                   <button
@@ -908,9 +915,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     onClick={() => add(selected, itemSizes.length > 1 ? size : "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
                     className="mt-4 w-full rounded-2xl bg-[#748044] py-3.5 text-sm font-black text-white shadow-lg disabled:opacity-40"
                   >
-                    {isDisabled
-                      ? "Choose a size"
-                      : `Add to Order · ${money(finalPrice * modalQty)}`}
+                    {buttonLabel}
                   </button>
                 );
               })()}
