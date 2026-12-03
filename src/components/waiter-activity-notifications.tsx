@@ -8,7 +8,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
-import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY, TABLES_REQUEST_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 
 type WaiterNotice = {
   id: string;
@@ -109,7 +109,7 @@ export default function WaiterActivityNotifications({ enabled }: Props) {
           const hasAudibleNewActivity = newNotices.some((notice) => {
             if (notice.href === pathnameRef.current) return false;
             const orderSoundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
-            const helpSoundOn = orderSoundOn || window.localStorage.getItem(TABLES_REQUEST_SOUND_KEY) === "on";
+            const helpSoundOn = orderSoundOn;
             return notice.type === "order" ? orderSoundOn : helpSoundOn;
           });
           if (hasAudibleNewActivity) {

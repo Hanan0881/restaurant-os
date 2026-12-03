@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase-browser";
 import PageHeading from "@/components/page-heading";
 import { useAppRole } from "@/components/app-role-context";
-import { initializeNotificationPreferencesForDocument, TABLES_REQUEST_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 
 type TableStatus = "Available" | "Occupied" | "Reserved";
@@ -46,7 +46,7 @@ export default function TablesPage() {
   useEffect(() => {
     initializeNotificationPreferencesForDocument();
     void (async () => {
-      const enabled = window.localStorage.getItem(TABLES_REQUEST_SOUND_KEY) === "on";
+      const enabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
       requestSoundEnabledRef.current = enabled;
       setRequestSoundEnabled(enabled);
     })();
@@ -73,7 +73,7 @@ export default function TablesPage() {
     if (requestSoundEnabledRef.current) {
       requestSoundEnabledRef.current = false;
       setRequestSoundEnabled(false);
-      window.localStorage.setItem(TABLES_REQUEST_SOUND_KEY, "off");
+      window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
       return;
     }
 
@@ -81,7 +81,7 @@ export default function TablesPage() {
     await context.resume();
     requestSoundEnabledRef.current = true;
     setRequestSoundEnabled(true);
-    window.localStorage.setItem(TABLES_REQUEST_SOUND_KEY, "on");
+    window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
     playRequestBell(context);
   }
 
