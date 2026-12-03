@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
+import type { AppRole } from "@/lib/app-roles";
 
 type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; created_at: string };
 type KitchenItem = { order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
@@ -61,7 +62,7 @@ function speak(text: string) {
   window.speechSynthesis.speak(utterance);
 }
 
-export default function KitchenActivityNotifications({ enabled }: { enabled: boolean }) {
+export default function KitchenActivityNotifications({ enabled, role }: { enabled: boolean; role: AppRole }) {
   const supabase = useMemo(() => createClient(), []);
   const previousStatusesRef = useRef<Map<number, string> | null>(null);
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
@@ -89,16 +90,23 @@ export default function KitchenActivityNotifications({ enabled }: { enabled: boo
       if (polling) return;
       polling = true;
       try {
-        const [orderResult, itemResult, tableResult] = await Promise.all([
-          supabase.rpc("kitchen_orders_for_app"),
-          supabase.rpc("kitchen_order_items_for_app"),
+        const [orderResult, tableResult] = await Promise.all([
+          role === "kitchen"
+            ? supabase.rpc("kitchen_orders_for_app")
+            : supabase.from("orders").select("id, order_number, status, restaurant_table_id, created_at").in("status", ["Pending", "Preparing", "Ready"]).order("created_at", { ascending: false }).limit(120),
           supabase.from("restaurant_tables").select("id, table_number"),
         ]);
-        if (!active || orderResult.error || itemResult.error || tableResult.error) return;
+        if (!active || orderResult.error || tableResult.error) return;
 
         const allOrders = (orderResult.data || []) as KitchenOrder[];
         const orders = allOrders.filter((order) => ["Preparing", "Ready"].includes(order.status));
         const orderIds = new Set(orders.map((order) => Number(order.id)));
+        const itemResult = role === "kitchen"
+          ? await supabase.rpc("kitchen_order_items_for_app")
+          : orderIds.size
+            ? await supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", [...orderIds])
+            : { data: [] as KitchenItem[], error: null };
+        if (!active || itemResult.error) return;
         const items = ((itemResult.data || []) as KitchenItem[]).filter((item) => orderIds.has(Number(item.order_id)));
         const countsByOrder = new Map<number, Map<string, number>>();
         for (const item of items) {
@@ -166,7 +174,7 @@ export default function KitchenActivityNotifications({ enabled }: { enabled: boo
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
     };
-  }, [enabled, supabase]);
+  }, [enabled, role, supabase]);
 
   useEffect(() => {
     if (!notices.length) return;
