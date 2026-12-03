@@ -157,6 +157,19 @@ export default function StaffAccessClient() {
     setEditingUserId(null);
   }
 
+  function prepareCashbookLogin() {
+    setEmail("");
+    setDisplayName("Cashbook");
+    setRole("admin");
+    setCreateLogin(true);
+    setPassword("");
+    setConfirmPassword("");
+    setEditingUserId(null);
+    setError("");
+    setNotice("");
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   async function removeRole(member: StaffMember) {
     setError("");
     setNotice("");
@@ -206,10 +219,14 @@ export default function StaffAccessClient() {
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
       <div className="mx-auto max-w-6xl">
-        <PageHeading title="Staff Access" subtitle="Create a login or assign a role to an existing account." />
+        <PageHeading
+          title="Staff Access"
+          subtitle="Create a login or assign a role to an existing account."
+          action={<button type="button" onClick={prepareCashbookLogin} className="rounded-xl bg-[#9f1d48] px-4 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#82163a]">+ Add Cashbook Login</button>}
+        />
 
         <div className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-[#E7D8C1]">
-          Create a login here with an email and password, or assign a role to an account that already exists. New staff sign in with the starter password once, then choose their own. Creating logins requires a server-only Supabase Secret key in the app environment; never put that key in a field or browser setting marked <strong>NEXT_PUBLIC</strong>.
+          Create a login here with an email and password, or assign a role to an account that already exists. Administrator has full access to every restaurant section and setting. New staff sign in with the starter password once, then choose their own. Creating logins requires a server-only Supabase Secret key in the app environment; never put that key in a field or browser setting marked <strong>NEXT_PUBLIC</strong>.
         </div>
 
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
@@ -232,7 +249,7 @@ export default function StaffAccessClient() {
           <label className="text-sm font-medium text-[#6E6B58]">
             Role
             <select value={role} onChange={(event) => setRole(event.target.value as AppRole)} className="mt-2 w-full rounded-xl border border-[#596333]/40 bg-[#F7F3E8] px-4 py-3 text-sm text-white outline-none focus:border-[#99A269]">
-              <option value="admin">Administrator</option>
+              <option value="admin">Administrator · Full access</option>
               <option value="kitchen">Kitchen &amp; Inventory Staff</option>
               <option value="waiter">Waiter</option>
               <option value="cashier">Cashier</option>

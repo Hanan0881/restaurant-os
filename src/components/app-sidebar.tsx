@@ -80,7 +80,7 @@ export default function AppSidebar({ role, email, displayName }: { role: AppRole
   const { restaurantName, restaurantLogoUrl } = useRestaurantBranding();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const accountTitle = role === "admin" ? "Restaurant Owner" : displayName?.trim() || email;
+  const accountTitle = displayName?.trim() || (role === "admin" ? "Restaurant Owner" : email);
   const accountRole = role === "admin" ? "Administrator" : roleLabels[role];
 
   async function handleLogout() {
