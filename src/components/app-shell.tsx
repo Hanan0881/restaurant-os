@@ -232,8 +232,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <WaiterActivityNotifications
         enabled={profile.role === "waiter" || profile.role === "admin" || profile.role === "kitchen"}
         includeOrderNotifications={profile.role === "waiter" || profile.role === "admin"}
+        role={profile.role}
       />
-      <KitchenActivityNotifications enabled={profile.role === "admin" || profile.role === "kitchen"} role={profile.role} />
+      <KitchenActivityNotifications enabled={profile.role === "admin" || profile.role === "kitchen"} role={profile.role} pathname={pathname} />
       <div className="flex min-h-screen flex-col lg:flex-row">
         <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} />
         <div key={pathname} className="app-route-content min-w-0 flex-1">{children}</div>

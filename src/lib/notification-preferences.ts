@@ -1,6 +1,11 @@
 export const ORDER_NOTIFICATION_SOUND_KEY = "restaurant-order-notification-sound";
 export const KITCHEN_VOICE_ANNOUNCEMENTS_KEY = "restaurant-kitchen-voice-announcements";
 export const TABLES_REQUEST_SOUND_KEY = "restaurant-tables-request-sound";
+export const NOTIFICATION_SOUND_CHANGE_EVENT = "restaurant:notification-sound-changed";
+
+export function notifyNotificationSoundChanged() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIFICATION_SOUND_CHANGE_EVENT));
+}
 
 declare global {
   interface Window {

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { useAppRole } from "@/components/app-role-context";
 import PageHeading from "@/components/page-heading";
 import { withTimeout } from "@/lib/with-timeout";
-import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, notifyNotificationSoundChanged, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 
 type RowOrder = {
@@ -123,6 +123,7 @@ export default function KitchenDisplay() {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
       window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
+      notifyNotificationSoundChanged();
       return;
     }
     const context = getNotificationAudioContext();
@@ -131,6 +132,7 @@ export default function KitchenDisplay() {
     soundEnabledRef.current = true;
     setSoundEnabled(true);
     window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
+    notifyNotificationSoundChanged();
     playBellSound(context);
   }
 

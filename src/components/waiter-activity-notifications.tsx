@@ -8,7 +8,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
-import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, NOTIFICATION_SOUND_CHANGE_EVENT, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import type { AppRole } from "@/lib/app-roles";
 
 type WaiterNotice = {
   id: string;
@@ -19,9 +20,9 @@ type WaiterNotice = {
   action: string;
 };
 
-type Props = { enabled: boolean; includeOrderNotifications: boolean };
+type Props = { enabled: boolean; includeOrderNotifications: boolean; role: AppRole };
 
-export default function WaiterActivityNotifications({ enabled, includeOrderNotifications }: Props) {
+export default function WaiterActivityNotifications({ enabled, includeOrderNotifications, role }: Props) {
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   const supabase = useMemo(() => createClient(), []);
@@ -30,6 +31,18 @@ export default function WaiterActivityNotifications({ enabled, includeOrderNotif
   const [notices, setNotices] = useState<WaiterNotice[]>([]);
 
   useEffect(() => { pathnameRef.current = pathname; }, [pathname]);
+
+  useEffect(() => {
+    if (role !== "admin") return;
+    const clearAdminNoticesWhenNotAllowed = () => {
+      const allowedPage = pathnameRef.current === "/orders" || pathnameRef.current === "/kitchen";
+      const soundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+      if (!allowedPage || !soundOn) setNotices([]);
+    };
+    clearAdminNoticesWhenNotAllowed();
+    window.addEventListener(NOTIFICATION_SOUND_CHANGE_EVENT, clearAdminNoticesWhenNotAllowed);
+    return () => window.removeEventListener(NOTIFICATION_SOUND_CHANGE_EVENT, clearAdminNoticesWhenNotAllowed);
+  }, [pathname, role]);
 
   useEffect(() => {
     if (!enabled) {
@@ -105,12 +118,11 @@ export default function WaiterActivityNotifications({ enabled, includeOrderNotif
         }
 
         if (newNotices.length) {
-          setNotices((current) => [...current, ...newNotices].slice(-3));
-          const hasAudibleNewActivity = newNotices.some((notice) => {
-            const orderSoundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
-            const helpSoundOn = orderSoundOn;
-            return notice.type === "order" ? orderSoundOn : helpSoundOn;
-          });
+          const soundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+          const adminPageAllowed = pathnameRef.current === "/orders" || pathnameRef.current === "/kitchen";
+          const adminCanSeeNotice = role !== "admin" || (adminPageAllowed && soundOn);
+          if (adminCanSeeNotice) setNotices((current) => [...current, ...newNotices].slice(-3));
+          const hasAudibleNewActivity = soundOn && (role !== "admin" || adminPageAllowed);
           if (hasAudibleNewActivity) {
             const context = getNotificationAudioContext();
             if (context.state === "running") {
@@ -144,7 +156,7 @@ export default function WaiterActivityNotifications({ enabled, includeOrderNotif
       active = false;
       window.clearInterval(interval);
     };
-  }, [enabled, includeOrderNotifications, supabase]);
+  }, [enabled, includeOrderNotifications, role, supabase]);
 
   useEffect(() => {
     if (!notices.length) return;

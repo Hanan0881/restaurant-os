@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBell, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
-import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMENTS_KEY, NOTIFICATION_SOUND_CHANGE_EVENT, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
 import type { AppRole } from "@/lib/app-roles";
 
@@ -62,11 +62,23 @@ function speak(text: string) {
   window.speechSynthesis.speak(utterance);
 }
 
-export default function KitchenActivityNotifications({ enabled, role }: { enabled: boolean; role: AppRole }) {
+export default function KitchenActivityNotifications({ enabled, role, pathname }: { enabled: boolean; role: AppRole; pathname: string }) {
   const supabase = useMemo(() => createClient(), []);
   const previousStatusesRef = useRef<Map<number, string> | null>(null);
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
   const [notices, setNotices] = useState<Notice[]>([]);
+
+  useEffect(() => {
+    if (role !== "admin") return;
+    const clearAdminNoticesWhenNotAllowed = () => {
+      const allowedPage = pathname === "/orders" || pathname === "/kitchen";
+      const soundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+      if (!allowedPage || !soundOn) setNotices([]);
+    };
+    clearAdminNoticesWhenNotAllowed();
+    window.addEventListener(NOTIFICATION_SOUND_CHANGE_EVENT, clearAdminNoticesWhenNotAllowed);
+    return () => window.removeEventListener(NOTIFICATION_SOUND_CHANGE_EVENT, clearAdminNoticesWhenNotAllowed);
+  }, [pathname, role]);
 
   useEffect(() => {
     if (!enabled) {
@@ -145,6 +157,9 @@ export default function KitchenActivityNotifications({ enabled, role }: { enable
         previousStatusesRef.current = new Map(allOrders.map((order) => [Number(order.id), order.status]));
         previousItemsRef.current = countsByOrder;
         if (!arrivals.length) return;
+        const orderSoundEnabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+        const adminPageAllowed = pathname === "/orders" || pathname === "/kitchen";
+        if (role === "admin" && (!adminPageAllowed || !orderSoundEnabled)) return;
 
         const newNotices = arrivals.map(({ order, items: orderItems, isNew }) => {
           const table = tableNames.get(Number(order.restaurant_table_id)) || null;
@@ -155,7 +170,7 @@ export default function KitchenActivityNotifications({ enabled, role }: { enable
         setNotices((current) => [...current, ...newNotices].slice(-3));
         for (const notice of newNotices) showDesktopOrderNotification(notice.title, notice.message);
 
-        if (window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on") playBell();
+        if (orderSoundEnabled) playBell();
         if (window.sessionStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on") {
           for (const { order, items: orderItems, isNew } of arrivals) {
             const table = tableNames.get(Number(order.restaurant_table_id)) || null;
@@ -180,7 +195,7 @@ export default function KitchenActivityNotifications({ enabled, role }: { enable
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
     };
-  }, [enabled, role, supabase]);
+  }, [enabled, pathname, role, supabase]);
 
   useEffect(() => {
     if (!notices.length) return;

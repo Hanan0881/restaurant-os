@@ -10,7 +10,7 @@ import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
 import { withTimeout } from "@/lib/with-timeout";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
-import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, notifyNotificationSoundChanged, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 import OrderArrivalToast from "@/components/order-arrival-toast";
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
@@ -415,6 +415,7 @@ export default function OrdersPage() {
       setSoundEnabled(false);
       setGuestRequestSoundEnabled(false);
       window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
+      notifyNotificationSoundChanged();
       return;
     }
 
@@ -427,6 +428,7 @@ export default function OrdersPage() {
     setSoundEnabled(true);
     setGuestRequestSoundEnabled(true);
     window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
+    notifyNotificationSoundChanged();
     playBellSound(context);
   }
 
@@ -740,14 +742,16 @@ export default function OrdersPage() {
             customer_name?: string;
           };
 
-          setNewOrderCount((count) => count + 1);
-          setLatestNewOrder({
-            orderNumber: incomingOrder.order_number || "New Order",
-            customer: incomingOrder.customer_name || "Walk-in Customer",
-          });
-          showDesktopOrderNotification("New order received", `${incomingOrder.order_number || "New order"} · ${incomingOrder.customer_name || "Walk-in Customer"}`);
-
-          playNotificationSound();
+          const canShowOrderAlert = isWaiter || isKitchen || (isAdmin && soundEnabledRef.current);
+          if (canShowOrderAlert) {
+            setNewOrderCount((count) => count + 1);
+            setLatestNewOrder({
+              orderNumber: incomingOrder.order_number || "New Order",
+              customer: incomingOrder.customer_name || "Walk-in Customer",
+            });
+            showDesktopOrderNotification("New order received", `${incomingOrder.order_number || "New order"} · ${incomingOrder.customer_name || "Walk-in Customer"}`);
+            playNotificationSound();
+          }
 
           window.setTimeout(() => {
             loadData(false);
@@ -1252,7 +1256,7 @@ export default function OrdersPage() {
           </section>
         )}
 
-        {latestNewOrder && <OrderArrivalToast
+        {latestNewOrder && (isWaiter || isKitchen || (isAdmin && soundEnabled)) && <OrderArrivalToast
           key={latestNewOrder.orderNumber}
           title={newOrderCount > 1 ? `${newOrderCount} new orders received` : "New order received"}
           message={`${latestNewOrder.orderNumber} · ${latestNewOrder.customer}`}

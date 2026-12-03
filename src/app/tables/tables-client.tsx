@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase-browser";
 import PageHeading from "@/components/page-heading";
 import { useAppRole } from "@/components/app-role-context";
-import { initializeNotificationPreferencesForDocument, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
+import { initializeNotificationPreferencesForDocument, notifyNotificationSoundChanged, ORDER_NOTIFICATION_SOUND_KEY } from "@/lib/notification-preferences";
 import { getNotificationAudioContext } from "@/lib/notification-audio";
 
 type TableStatus = "Available" | "Occupied" | "Reserved";
@@ -74,6 +74,7 @@ export default function TablesPage() {
       requestSoundEnabledRef.current = false;
       setRequestSoundEnabled(false);
       window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
+      notifyNotificationSoundChanged();
       return;
     }
 
@@ -82,6 +83,7 @@ export default function TablesPage() {
     requestSoundEnabledRef.current = true;
     setRequestSoundEnabled(true);
     window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
+    notifyNotificationSoundChanged();
     playRequestBell(context);
   }
 
