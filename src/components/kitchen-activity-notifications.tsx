@@ -11,9 +11,10 @@ import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMEN
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
 import type { AppRole } from "@/lib/app-roles";
 
-type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; created_at: string };
+type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; table_session_id: string | null; created_at: string };
 type KitchenItem = { order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
 type Notice = { id: string; title: string; message: string };
+type KitchenArrival = { order: KitchenOrder; items: KitchenItem[]; isNew: boolean; isAdditional: boolean };
 
 function tableLabel(name?: string | null) {
   const value = name?.trim();
@@ -66,6 +67,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
   const supabase = useMemo(() => createClient(), []);
   const previousStatusesRef = useRef<Map<number, string> | null>(null);
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
+  const announcedTableSessionsRef = useRef<Set<string>>(new Set());
   const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => {
@@ -105,7 +107,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         const [orderResult, tableResult] = await Promise.all([
           role === "kitchen"
             ? supabase.rpc("kitchen_orders_for_app")
-            : supabase.from("orders").select("id, order_number, status, restaurant_table_id, created_at").in("status", ["Pending", "Preparing", "Ready"]).order("created_at", { ascending: false }).limit(120),
+            : supabase.from("orders").select("id, order_number, status, restaurant_table_id, table_session_id, created_at").in("status", ["Pending", "Preparing", "Ready", "Completed"]).order("created_at", { ascending: false }).limit(120),
           supabase.from("restaurant_tables").select("id, table_number"),
         ]);
         if (!active || orderResult.error || tableResult.error) return;
@@ -133,14 +135,19 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         if (!previousStatuses) {
           previousStatusesRef.current = new Map(allOrders.map((order) => [Number(order.id), order.status]));
           previousItemsRef.current = countsByOrder;
+          announcedTableSessionsRef.current = new Set(allOrders
+            .filter((order) => order.table_session_id && ["Preparing", "Ready", "Completed"].includes(order.status))
+            .map((order) => order.table_session_id as string));
           return;
         }
 
         const tableNames = new Map((tableResult.data || []).map((table) => [Number(table.id), table.table_number]));
-        const arrivals: { order: KitchenOrder; items: KitchenItem[]; isNew: boolean }[] = [];
-        for (const order of orders) {
+        const arrivals: KitchenArrival[] = [];
+        for (const order of [...orders].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())) {
           const priorStatus = previousStatuses.get(Number(order.id));
           const isNew = !previousStatuses.has(Number(order.id)) || (priorStatus === "Pending" && order.status === "Preparing");
+          const sessionId = order.table_session_id;
+          const sessionWasAnnounced = Boolean(sessionId && announcedTableSessionsRef.current.has(sessionId));
           const previousCounts = previousItemsRef.current.get(Number(order.id));
           const occurrences = new Map<string, number>();
           const addedItems: KitchenItem[] = [];
@@ -151,7 +158,15 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
             if (previousCounts && occurrence > (previousCounts.get(signature) || 0)) addedItems.push(item);
             else if (!previousCounts && isNew) addedItems.push(item);
           }
-          if (isNew || addedItems.length) arrivals.push({ order, items: isNew ? items.filter((entry) => Number(entry.order_id) === Number(order.id)) : addedItems, isNew });
+          if (isNew || addedItems.length) {
+            arrivals.push({
+              order,
+              items: isNew ? items.filter((entry) => Number(entry.order_id) === Number(order.id)) : addedItems,
+              isNew,
+              isAdditional: addedItems.length > 0 || sessionWasAnnounced,
+            });
+          }
+          if (sessionId && ["Preparing", "Ready"].includes(order.status)) announcedTableSessionsRef.current.add(sessionId);
         }
 
         previousStatusesRef.current = new Map(allOrders.map((order) => [Number(order.id), order.status]));
@@ -161,10 +176,10 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         const adminPageAllowed = pathname === "/orders" || pathname === "/kitchen";
         if (role === "admin" && (!adminPageAllowed || !orderSoundEnabled)) return;
 
-        const newNotices = arrivals.map(({ order, items: orderItems, isNew }) => {
+        const newNotices = arrivals.map(({ order, items: orderItems, isAdditional }) => {
           const table = tableNames.get(Number(order.restaurant_table_id)) || null;
           const itemText = orderItems.map((item) => `${item.quantity}× ${item.item_name}`).join(", ");
-          const title = isNew ? "New order for kitchen" : "Additional items for kitchen";
+          const title = isAdditional ? "Additional items for kitchen" : "New order for kitchen";
           return { id: `${order.id}-${Date.now()}`, title, message: `${tableLabel(table)} · ${itemText || order.order_number}` };
         });
         setNotices((current) => [...current, ...newNotices].slice(-3));
@@ -172,12 +187,12 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
 
         if (orderSoundEnabled) playBell();
         if (window.sessionStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on") {
-          for (const { order, items: orderItems, isNew } of arrivals) {
+          for (const { order, items: orderItems, isAdditional } of arrivals) {
             const table = tableNames.get(Number(order.restaurant_table_id)) || null;
             const itemText = orderItems.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
-            speak(isNew
-              ? `New order for ${tableLabel(table)}: ${itemText}.`
-              : `Additional items for ${tableLabel(table)}: ${itemText}.`);
+            speak(isAdditional
+              ? `Additional items for ${tableLabel(table)}: ${itemText}.`
+              : `New order for ${tableLabel(table)}: ${itemText}.`);
           }
         }
       } catch {
