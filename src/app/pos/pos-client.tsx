@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
@@ -869,9 +870,9 @@ export default function POSPage() {
         </aside>
       </div>
 
-      {selectedSizeProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="pos-size-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-4 shadow-2xl sm:p-6">
+      {selectedSizeProduct && createPortal(
+        <div className="viewport-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-black/75">
+          <section role="dialog" aria-modal="true" aria-labelledby="pos-size-title" className="viewport-modal-panel pos-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-4 shadow-2xl sm:p-6">
             <div className="mb-5 flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 {selectedSizeProduct.image_url ? <img src={selectedSizeProduct.image_url} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEE8D8] text-2xl">🍽️</span>}
@@ -884,7 +885,8 @@ export default function POSPage() {
             <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F3E8] p-3"><span className="font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setModalQuantity((q) => Math.max(1, q - 1))} className="h-8 w-8 rounded-full bg-white">−</button><span className="font-bold">{modalQuantity}</span><button type="button" onClick={() => setModalQuantity((q) => q + 1)} className="h-8 w-8 rounded-full bg-[#596333] text-white">+</button></div></div>
             <button type="button" disabled={missingRequiredModifier || (hasSizePrices(selectedSizeProduct) && !selectedModalSize)} onClick={() => { setPendingCustomizations((current) => ({ ...current, [selectedSizeProduct.id]: { size: selectedModalSize || null, optionIds: selectedModifierIds, summary: selectedModifierSummary, price: selectedTotalPrice, quantity: modalQuantity } })); setSelectedSizeProduct(null); }} className="mt-4 w-full rounded-xl bg-[#596333] py-3 font-bold text-white disabled:opacity-40">Save selection · {money(selectedTotalPrice * modalQuantity)}</button>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
       {confirmation && (

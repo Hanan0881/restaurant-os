@@ -321,18 +321,25 @@ main :where(input, select, textarea) {
   transform: translateX(120%);
 }
 
-.guest-item-modal-backdrop {
+.viewport-modal-backdrop {
   box-sizing: border-box;
   padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
 }
 
-.guest-item-modal-panel {
+.viewport-modal-panel {
   box-sizing: border-box;
-  width: min(100%, 28rem);
-  max-height: calc(100vh - 2rem);
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100vh - max(2rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - max(2rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
   overflow-x: hidden;
   overscroll-behavior: contain;
+}
+
+.guest-item-modal-panel {
+  width: min(100%, 28rem);
+}
+
+.pos-item-modal-panel {
+  width: min(100%, 32rem);
 }
 
 .ros-glass-stat {

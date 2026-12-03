@@ -805,14 +805,14 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         createPortal(
           <div
             onClick={() => setSelected(null)}
-            className="guest-item-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-black/70"
+            className="viewport-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-black/70"
           >
             <section
               role="dialog"
               aria-modal="true"
               aria-labelledby="guest-item-detail-title"
               onClick={(e) => e.stopPropagation()}
-              className="guest-item-modal-panel w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-[#748044]/50 bg-[#FCFAF2] p-4 shadow-2xl sm:p-5"
+              className="viewport-modal-panel guest-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-3xl border border-[#748044]/50 bg-[#FCFAF2] p-4 shadow-2xl sm:p-5"
               style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             >
               <div className="relative mb-4 overflow-hidden rounded-2xl">
