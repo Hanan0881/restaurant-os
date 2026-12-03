@@ -77,11 +77,11 @@ export default function KitchenDisplay() {
   const statusRevisionRef = useRef(0);
 
   useEffect(() => {
-    const soundIsEnabled = window.localStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+    const soundIsEnabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
     soundEnabledRef.current = soundIsEnabled;
     setSoundEnabled(soundIsEnabled);
 
-    const voiceIsEnabled = window.localStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on";
+    const voiceIsEnabled = window.sessionStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on";
     spokenEnabledRef.current = voiceIsEnabled;
     setSpokenEnabled(voiceIsEnabled);
   }, []);
@@ -124,7 +124,7 @@ export default function KitchenDisplay() {
     if (soundEnabledRef.current) {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
-      window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
+      window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
       return;
     }
     const context = getNotificationAudioContext();
@@ -132,7 +132,7 @@ export default function KitchenDisplay() {
     await context.resume();
     soundEnabledRef.current = true;
     setSoundEnabled(true);
-    window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
+    window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
     playBellSound(context);
   }
 
@@ -144,7 +144,7 @@ export default function KitchenDisplay() {
     }
     spokenEnabledRef.current = enabled;
     setSpokenEnabled(enabled);
-    window.localStorage.setItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY, enabled ? "on" : "off");
+    window.sessionStorage.setItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY, enabled ? "on" : "off");
     if (enabled) {
       speakAnnouncement("Voice announcements are on.");
     } else {

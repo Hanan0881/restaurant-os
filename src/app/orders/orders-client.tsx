@@ -261,7 +261,7 @@ export default function OrdersPage() {
   }, [canViewPaymentDetails]);
 
   useEffect(() => {
-    const enabled = window.localStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
+    const enabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
     soundEnabledRef.current = enabled;
     setSoundEnabled(enabled);
   }, []);
@@ -370,7 +370,7 @@ export default function OrdersPage() {
     if (soundEnabledRef.current) {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
-      window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
+      window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "off");
       return;
     }
 
@@ -381,7 +381,7 @@ export default function OrdersPage() {
 
     soundEnabledRef.current = true;
     setSoundEnabled(true);
-    window.localStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
+    window.sessionStorage.setItem(ORDER_NOTIFICATION_SOUND_KEY, "on");
     playBellSound(context);
   }
 
