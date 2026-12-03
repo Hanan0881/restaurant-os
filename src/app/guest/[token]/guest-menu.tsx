@@ -22,6 +22,7 @@ type Item = {
   deal_id?: number;
   bundle_items?: { id: number; name: string; quantity: number; price: number }[];
   deal_price?: number;
+  modifier_groups?: { id: number; name: string; selection_mode: "single" | "multiple"; required: boolean; options: { id: number; name: string; price_delta: number }[] }[];
 };
 
 type CartLine = {
@@ -29,6 +30,8 @@ type CartLine = {
   size: string;
   price: number;
   quantity: number;
+  modifier_option_ids?: number[];
+  modifier_summary?: string;
 };
 
 type GuestOrder = {
@@ -66,6 +69,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [selected, setSelected] = useState<Item | null>(null);
   const [size, setSize] = useState("");
   const [modalQty, setModalQty] = useState(1);
+  const [selectedModifiers, setSelectedModifiers] = useState<Record<number, number[]>>({});
 
   // Order & Timer States
   const [order, setOrder] = useState<GuestOrder | null>(null);
@@ -335,6 +339,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const shownItems = items.filter((i) => category === "All" || (i.category || "Other") === category);
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const selectedModifierIds = selected ? Object.values(selectedModifiers).flat() : [];
+  const selectedModifierOptions = selected?.modifier_groups?.flatMap((group) => group.options.filter((option) => selectedModifierIds.includes(option.id))) || [];
+  const selectedModifierExtra = selectedModifierOptions.reduce((sum, option) => sum + option.price_delta, 0);
+  const selectedModifierSummary = selectedModifierOptions.map((option) => option.name).join(", ");
+  const missingRequiredModifier = Boolean(selected?.modifier_groups?.some((group) => group.required && !(selectedModifiers[group.id]?.length)));
 
   const sizes = (item: Item) =>
     [
@@ -350,27 +359,30 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     const itemSizes = sizes(item);
     setSelected(item);
     setModalQty(1);
+    setSelectedModifiers({});
     setSize(itemSizes.length === 1 ? "" : itemSizes[0]?.name || "");
   }
 
-  function add(item: Item, chosenSize: string, price: number, qty = 1) {
+  function add(item: Item, chosenSize: string, price: number, qty = 1, modifierIds: number[] = [], modifierSummary = "") {
     flyToCart(selectedImageRef.current, item.image_url, item.name);
     setCart((old) => {
-      const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize);
+      const key = [...modifierIds].sort((a,b) => a-b).join(",");
+      const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === key);
       return existing
         ? old.map((line) => (line === existing ? { ...line, quantity: line.quantity + qty } : line))
-        : [...old, { item, size: chosenSize, price, quantity: qty }];
+        : [...old, { item, size: chosenSize, price, quantity: qty, modifier_option_ids: modifierIds, modifier_summary: modifierSummary }];
     });
     setSelected(null);
     setNotice(`${item.name} (${qty}) added to your order.`);
     window.setTimeout(() => setNotice(""), 2200);
   }
 
-  function changeQuantity(itemId: number, itemSize: string, change: number) {
+  function changeQuantity(itemId: number, itemSize: string, change: number, modifierIds: number[] = []) {
+    const selectionKey = [...modifierIds].sort((a,b) => a-b).join(",");
     setCart((current) =>
       current
         .map((line) =>
-          line.item.id === itemId && line.size === itemSize
+          line.item.id === itemId && line.size === itemSize && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === selectionKey
             ? { ...line, quantity: line.quantity + change }
             : line
         )
@@ -416,7 +428,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           longitude,
           items: cart.map((line) => line.item.deal_id
             ? { deal_id: line.item.deal_id, quantity: line.quantity }
-            : { menu_item_id: line.item.id, quantity: line.quantity, size: line.size }),
+            : { menu_item_id: line.item.id, quantity: line.quantity, size: line.size, modifier_option_ids: line.modifier_option_ids || [] }),
         }),
       });
       const data = await response.json();
@@ -753,10 +765,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               </summary>
               <div className="mt-3 max-h-44 space-y-2 overflow-y-auto border-t border-[#596333]/15 pt-3">
                 {cart.map((line) => (
-                  <div key={`${line.item.id}-${line.size}`} className="flex items-center justify-between gap-3 text-sm">
+                  <div key={`${line.item.id}-${line.size}-${(line.modifier_option_ids || []).join("-")}`} className="flex items-center justify-between gap-3 text-sm">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">
                         {line.item.name} {line.size && `(${line.size})`}
+                        {line.modifier_summary && <span className="block text-xs text-[#6E6B58]">{line.modifier_summary}</span>}
                       </p>
                       <p className="text-xs text-[#6E6B58]">{money(line.price * line.quantity)}</p>
                     </div>
@@ -764,7 +777,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                       <button
                         type="button"
                         aria-label={`Remove one ${line.item.name}`}
-                        onClick={() => changeQuantity(line.item.id, line.size, -1)}
+                        onClick={() => changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [])}
                         className="flex h-7 w-7 items-center justify-center rounded-full border border-[#748044]/50 font-black text-[#6C7541]"
                       >
                         −
@@ -773,7 +786,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                       <button
                         type="button"
                         aria-label={`Add one ${line.item.name}`}
-                        onClick={() => changeQuantity(line.item.id, line.size, 1)}
+                        onClick={() => changeQuantity(line.item.id, line.size, 1, line.modifier_option_ids || [])}
                         className="flex h-7 w-7 items-center justify-center rounded-full bg-[#748044] font-black text-white"
                       >
                         +
@@ -854,6 +867,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </div>
               )}
 
+              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name}{group.required ? " · Required" : ""}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+
               {/* Quantity Selector */}
               <div className="mt-5 flex items-center justify-between rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] px-4 py-3">
                 <span className="text-sm font-bold text-[#28291F]">Quantity</span>
@@ -883,18 +898,19 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                   itemSizes.length > 1
                     ? itemSizes.find((s) => s.name === size)?.price || 0
                     : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
-                const isDisabled = itemSizes.length > 1 && !size;
+                const finalPrice = Number((activePrice + selectedModifierExtra).toFixed(2));
+                const isDisabled = missingRequiredModifier || (itemSizes.length > 1 && !size);
 
                 return (
                   <button
                     type="button"
                     disabled={isDisabled}
-                    onClick={() => add(selected, itemSizes.length > 1 ? size : "", activePrice, modalQty)}
+                    onClick={() => add(selected, itemSizes.length > 1 ? size : "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
                     className="mt-4 w-full rounded-2xl bg-[#748044] py-3.5 text-sm font-black text-white shadow-lg disabled:opacity-40"
                   >
                     {isDisabled
                       ? "Choose a size"
-                      : `Add to Order · ${money(activePrice * modalQty)}`}
+                      : `Add to Order · ${money(finalPrice * modalQty)}`}
                   </button>
                 );
               })()}

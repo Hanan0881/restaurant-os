@@ -23,10 +23,18 @@ export async function GET(request: Request) {
     // the authoritative geofence check before any order can be created.
     const locationRequired = settingsError || (settings?.latitude != null && settings?.longitude != null);
     const items = Array.isArray(data?.items) ? data.items : [];
-    const [{ data: dealRows }, { data: dealItemRows }] = await Promise.all([
+    const [{ data: dealRows }, { data: dealItemRows }, { data: modifierGroups }, { data: modifierOptions }] = await Promise.all([
       supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
       supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
+      supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").order("sort_order"),
+      supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").order("sort_order"),
     ]);
+    for (const item of items as any[]) {
+      item.modifier_groups = (modifierGroups || []).filter((group) => Number(group.menu_item_id) === Number(item.id)).map((group) => ({
+        id: Number(group.id), name: group.name, selection_mode: group.selection_mode, required: Boolean(group.required),
+        options: (modifierOptions || []).filter((option) => Number(option.group_id) === Number(group.id)).map((option) => ({ id: Number(option.id), name: option.name, price_delta: Number(option.price_delta) })),
+      }));
+    }
     const menuById = new Map(items.map((item: any) => [Number(item.id), item]));
     const deals = (dealRows || []).flatMap((deal) => {
       const rows = (dealItemRows || []).filter((row) => Number(row.deal_id) === Number(deal.id));

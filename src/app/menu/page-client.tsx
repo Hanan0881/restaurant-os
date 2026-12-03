@@ -28,6 +28,7 @@ type MenuDeal = {
   available: boolean;
   items: MenuDealItem[];
 };
+type ModifierDraft = { key: string; name: string; selection_mode: "single" | "multiple"; required: boolean; options: { name: string; price_delta: number }[] };
 
 function displayPrice(item: MenuItem, discounted = true) {
   const prices = [item.price, item.price_medium, item.price_large, item.price_xl]
@@ -65,6 +66,7 @@ export default function MenuPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
+  const [modifierGroups, setModifierGroups] = useState<ModifierDraft[]>([]);
   const [newCategory, setNewCategory] = useState("Burgers");
   const [showDealForm, setShowDealForm] = useState(false);
   const [editingDealId, setEditingDealId] = useState<number | null>(null);
@@ -190,10 +192,11 @@ export default function MenuPage() {
     setImageFile(null);
     setImagePreview("");
     setNewCategory("Burgers");
+    setModifierGroups([]);
     setShowForm(true);
   }
 
-  function openEditForm(item: MenuItem) {
+  async function openEditForm(item: MenuItem) {
     setEditingId(item.id);
     setName(item.name);
     setPrice(String(item.price));
@@ -206,7 +209,14 @@ export default function MenuPage() {
     setImageFile(null);
     setImagePreview(item.image_url || "");
     setNewCategory(item.category);
+    setModifierGroups([]);
     setShowForm(true);
+    const { data: groups, error: groupsError } = await supabase.from("menu_item_modifier_groups").select("id, name, selection_mode, required").eq("menu_item_id", item.id).order("sort_order");
+    if (groupsError) { setError(`Could not load item options: ${groupsError.message}`); return; }
+    const groupIds = (groups || []).map((group) => Number(group.id));
+    const { data: options, error: optionsError } = groupIds.length ? await supabase.from("menu_item_modifier_options").select("group_id, name, price_delta").in("group_id", groupIds).order("sort_order") : { data: [], error: null };
+    if (optionsError) { setError(`Could not load item choices: ${optionsError.message}`); return; }
+    setModifierGroups((groups || []).map((group) => ({ key: crypto.randomUUID(), name: group.name, selection_mode: group.selection_mode, required: group.required, options: (options || []).filter((option) => Number(option.group_id) === Number(group.id)).map((option) => ({ name: option.name, price_delta: Number(option.price_delta) })) })));
   }
 
   function openAddDealForm() {
@@ -368,6 +378,7 @@ export default function MenuPage() {
       category: newCategory,
     };
 
+    let savedItemId = editingId;
     if (editingId !== null) {
       const { error } = await supabase
         .from("menu_items")
@@ -380,7 +391,7 @@ export default function MenuPage() {
         return;
       }
     } else {
-      const { error } = await supabase
+      const { data: insertedItem, error } = await supabase
         .from("menu_items")
         .insert({
           ...itemData,
@@ -388,13 +399,22 @@ export default function MenuPage() {
             ? `${name.trim()} · Choose your preferred size`
             : name.trim(),
           is_available: true,
-        });
+        }).select("id").single();
 
       if (error) {
         setError(error.message);
         setSaving(false);
         return;
       }
+      savedItemId = Number(insertedItem.id);
+    }
+
+    if (savedItemId != null) {
+      const { error: modifierError } = await supabase.rpc("save_menu_item_modifiers", {
+        p_menu_item_id: savedItemId,
+        p_groups: modifierGroups.map((group) => ({ name: group.name.trim(), selection_mode: group.selection_mode, required: group.required, options: group.options.filter((option) => option.name.trim()).map((option) => ({ name: option.name.trim(), price_delta: Number(option.price_delta) || 0 })) })),
+      });
+      if (modifierError) { setError(`Food item saved, but its options could not be saved: ${modifierError.message}`); setSaving(false); return; }
     }
 
     setShowForm(false);
@@ -678,6 +698,29 @@ export default function MenuPage() {
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#6A695A]">%</span>
                 <p className="mt-1 text-xs text-[#6A695A]">Enter 0 for no discount. The percentage applies to every size.</p>
               </div>
+
+              <section className="mb-5 rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><h3 className="font-bold">Item customizations</h3><p className="text-xs text-[#6A695A]">Add choices such as spice level or paid extras.</p></div>
+                  <button type="button" onClick={() => setModifierGroups((current) => [...current, { key: crypto.randomUUID(), name: "", selection_mode: "multiple", required: false, options: [{ name: "", price_delta: 0 }] }])} className="rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white">+ Add choice group</button>
+                </div>
+                <div className="mt-3 space-y-3">
+                  {modifierGroups.map((group, groupIndex) => <div key={group.key} className="rounded-lg border border-[#596333]/15 bg-[#FCFAF2] p-3">
+                    <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+                      <input aria-label="Choice group name" value={group.name} onChange={(event) => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, name: event.target.value } : entry))} placeholder="Group name (e.g. Spice level)" className="min-w-0 rounded-lg border border-[#596333]/20 bg-white px-3 py-2 text-sm" />
+                      <select aria-label="Choice selection type" value={group.selection_mode} onChange={(event) => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, selection_mode: event.target.value as "single" | "multiple" } : entry))} className="rounded-lg border border-[#596333]/20 bg-white px-2 py-2 text-sm"><option value="single">Choose one</option><option value="multiple">Choose any</option></select>
+                      <button type="button" onClick={() => setModifierGroups((current) => current.filter((_, index) => index !== groupIndex))} className="rounded-lg px-2 text-sm text-red-700">Remove group</button>
+                    </div>
+                    <label className="mt-2 flex items-center gap-2 text-xs text-[#514F42]"><input type="checkbox" checked={group.required} onChange={(event) => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, required: event.target.checked } : entry))} />Customer must choose an option</label>
+                    <div className="mt-3 space-y-2">{group.options.map((option, optionIndex) => <div key={`${group.key}-${optionIndex}`} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] gap-2">
+                      <input aria-label="Option name" value={option.name} onChange={(event) => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, options: entry.options.map((choice, i) => i === optionIndex ? { ...choice, name: event.target.value } : choice) } : entry))} placeholder="Option (e.g. Extra cheese)" className="min-w-0 rounded-lg border border-[#596333]/20 bg-white px-3 py-2 text-sm" />
+                      <input aria-label="Extra charge in rupees" type="number" min="0" step="0.01" value={option.price_delta} onChange={(event) => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, options: entry.options.map((choice, i) => i === optionIndex ? { ...choice, price_delta: Number(event.target.value) } : choice) } : entry))} className="w-full rounded-lg border border-[#596333]/20 bg-white px-2 py-2 text-sm" />
+                      <button type="button" aria-label="Remove option" onClick={() => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, options: entry.options.filter((_, i) => i !== optionIndex) } : entry))} className="px-2 text-red-700">×</button>
+                    </div>)}</div>
+                    <button type="button" onClick={() => setModifierGroups((current) => current.map((entry, index) => index === groupIndex ? { ...entry, options: [...entry.options, { name: "", price_delta: 0 }] } : entry))} className="mt-2 text-xs font-bold text-[#596333]">+ Add option</button>
+                  </div>)}
+                </div>
+              </section>
 
               <label className="mb-2 block text-sm text-[#6A695A]">Category</label>
 

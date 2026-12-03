@@ -30,7 +30,9 @@ type Product = {
   dealPrice?: number;
   dealId?: number;
   bundleItems?: { id: number; name: string; quantity: number; price: number }[];
+  modifierGroups?: ModifierGroup[];
 };
+type ModifierGroup = { id: number; name: string; selection_mode: "single" | "multiple"; required: boolean; options: { id: number; name: string; price_delta: number }[] };
 
 type RestaurantTable = {
   id: number;
@@ -43,7 +45,10 @@ type CartItem = {
   quantity: number;
   size: string | null;
   unitPrice: number;
+  modifierOptionIds: number[];
+  modifierSummary: string;
 };
+type PendingCustomization = { size: string | null; optionIds: number[]; summary: string; price: number; quantity: number };
 
 function sizeOptionsFor(product: Product) {
   return [
@@ -84,6 +89,10 @@ export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedSizeProduct, setSelectedSizeProduct] = useState<Product | null>(null);
+  const [selectedModalSize, setSelectedModalSize] = useState("");
+  const [modalQuantity, setModalQuantity] = useState(1);
+  const [selectedModifiers, setSelectedModifiers] = useState<Record<number, number[]>>({});
+  const [pendingCustomizations, setPendingCustomizations] = useState<Record<number, PendingCustomization>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const selectedSizeOptions = selectedSizeProduct ? sizeOptionsFor(selectedSizeProduct) : [];
   const [category, setCategory] = useState("All");
@@ -136,10 +145,18 @@ export default function POSPage() {
             description: item.description || "",
             image_url: item.image_url || (item.name?.toLowerCase() === "pizza" ? "https://qaxsytzaooeygymzgidt.supabase.co/storage/v1/object/public/product-images/Pizza%20.png" : null),
           }));
-        const [{ data: dealRows }, { data: dealItemRows }] = await Promise.all([
+        const [{ data: dealRows }, { data: dealItemRows }, { data: modifierGroups }, { data: modifierOptions }] = await Promise.all([
           supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
           supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
+          supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").order("sort_order"),
+          supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").order("sort_order"),
         ]);
+        for (const product of menuProducts) {
+          product.modifierGroups = (modifierGroups || []).filter((group) => Number(group.menu_item_id) === product.id).map((group) => ({
+            id: Number(group.id), name: group.name, selection_mode: group.selection_mode, required: Boolean(group.required),
+            options: (modifierOptions || []).filter((option) => Number(option.group_id) === Number(group.id)).map((option) => ({ id: Number(option.id), name: option.name, price_delta: Number(option.price_delta) })),
+          }));
+        }
         const menuById = new Map(menuProducts.map((item) => [item.id, item]));
         const deals: Product[] = (dealRows || []).flatMap((deal) => {
           const rows = (dealItemRows || []).filter((row) => Number(row.deal_id) === Number(deal.id));
@@ -250,38 +267,63 @@ export default function POSPage() {
     product: Product,
     size: string | null = null,
     unitPrice: number = priceAfterDiscount(product.price, product.discount_percentage),
-    sourceElement: HTMLElement | null = null
+    sourceElement: HTMLElement | null = null,
+    modifierOptionIds: number[] = [],
+    modifierSummary = "",
+    quantity = 1
   ) => {
     setError("");
     setConfirmation(null);
     flyToCart(sourceElement, product.image_url, product.name);
 
     setCart((current) => {
-      const existing = current.find(
-        (item) => item.product.id === product.id && item.size === size
-      );
+      const selectionKey = [...modifierOptionIds].sort((a, b) => a - b).join(",");
+      const existing = current.find((item) => item.product.id === product.id && item.size === size && [...item.modifierOptionIds].sort((a, b) => a - b).join(",") === selectionKey);
 
       if (existing) {
         return current.map((item) =>
-          item.product.id === product.id && item.size === size
-            ? { ...item, quantity: item.quantity + 1 }
+          item.product.id === product.id && item.size === size && [...item.modifierOptionIds].sort((a, b) => a - b).join(",") === selectionKey
+            ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
 
-      return [...current, { product, quantity: 1, size, unitPrice }];
+      return [...current, { product, quantity, size, unitPrice, modifierOptionIds, modifierSummary }];
     });
   };
+
+  const openProductCustomizer = (product: Product) => {
+    setSelectedSizeProduct(product);
+    setSelectedModalSize("");
+    setModalQuantity(1);
+    setSelectedModifiers({});
+  };
+
+  const selectedModifierIds = selectedSizeProduct
+    ? Object.values(selectedModifiers).flat()
+    : [];
+  const selectedModifierOptions = selectedSizeProduct?.modifierGroups?.flatMap((group) => group.options.filter((option) => selectedModifierIds.includes(option.id))) || [];
+  const selectedModifierExtra = selectedModifierOptions.reduce((sum, option) => sum + option.price_delta, 0);
+  const selectedModifierSummary = selectedModifierOptions.map((option) => option.name).join(", ");
+  const selectedSizePrice = selectedSizeProduct
+    ? (sizeOptionsFor(selectedSizeProduct).length > 1
+      ? sizeOptionsFor(selectedSizeProduct).find((option) => option.label === selectedModalSize)?.price || 0
+      : selectedSizeProduct.dealPrice ?? priceAfterDiscount(selectedSizeProduct.price, selectedSizeProduct.discount_percentage))
+    : 0;
+  const selectedTotalPrice = Number((selectedSizePrice + selectedModifierExtra).toFixed(2));
+  const missingRequiredModifier = Boolean(selectedSizeProduct?.modifierGroups?.some((group) => group.required && !(selectedModifiers[group.id]?.length)));
 
   const updateQuantity = (
     id: number,
     size: string | null,
-    change: number
+    change: number,
+    modifierOptionIds: number[] = []
   ) => {
+    const selectionKey = [...modifierOptionIds].sort((a, b) => a - b).join(",");
     setCart((current) =>
       current
         .map((item) =>
-          item.product.id === id && item.size === size
+          item.product.id === id && item.size === size && [...item.modifierOptionIds].sort((a, b) => a - b).join(",") === selectionKey
             ? { ...item, quantity: item.quantity + change }
             : item
         )
@@ -319,7 +361,7 @@ export default function POSPage() {
         p_customer_phone: customerPhone.trim() || null,
         p_items: cart.map((item) => item.product.dealId
           ? { deal_id: item.product.dealId, quantity: item.quantity }
-          : { menu_item_id: item.product.id, size: item.size, quantity: item.quantity }),
+          : { menu_item_id: item.product.id, size: item.size, quantity: item.quantity, modifier_option_ids: item.modifierOptionIds }),
       });
 
       const createdOrder = Array.isArray(data) ? data[0] : null;
@@ -394,10 +436,11 @@ export default function POSPage() {
       : [{
         order_id: order.id,
         menu_item_id: item.product.id,
-        item_name: item.size ? item.product.name + " (" + item.size + ")" : item.product.name,
+        item_name: item.product.name + (item.modifierSummary ? ` · ${item.modifierSummary}` : "") + (item.size ? ` (${item.size})` : ""),
         quantity: item.quantity,
         unit_price: item.unitPrice,
         total_price: item.unitPrice * item.quantity,
+        modifier_option_ids: item.modifierOptionIds,
       }]);
 
     const { error: itemsError } = await supabase
@@ -498,6 +541,7 @@ export default function POSPage() {
                 <article
                   key={product.id}
                   data-pos-menu-card
+                  onClick={() => openProductCustomizer(product)}
                   className="ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
@@ -547,15 +591,15 @@ export default function POSPage() {
                         {product.category}
                       </span>
                       <button type="button" onClick={(event) => {
-                        if (hasSizePrices(product)) {
-                          setSelectedSizeProduct(product);
-                          return;
-                        }
+                        event.stopPropagation();
+                        const pending = pendingCustomizations[product.id];
+                        if (!pending) { openProductCustomizer(product); return; }
                         const card = event.currentTarget.closest<HTMLElement>("[data-pos-menu-card]");
                         const source = card?.querySelector<HTMLElement>("img") || card || event.currentTarget;
-                        addToCart(product, null, product.dealPrice ?? priceAfterDiscount(product.price, product.discount_percentage), source);
+                        addToCart(product, pending.size, pending.price, source, pending.optionIds, pending.summary, pending.quantity);
+                        setPendingCustomizations((current) => { const next = { ...current }; delete next[product.id]; return next; });
                       }} className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] transition group-hover:bg-[#99A269] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#596333]">
-                        + Add
+                        {pendingCustomizations[product.id] ? "+ Add selected" : "+ Add"}
                       </button>
                     </div>
                   </div>
@@ -697,19 +741,20 @@ export default function POSPage() {
                     <p className="truncate text-sm font-semibold">
                       {item.product.name}{item.size ? " (" + item.size + ")" : ""}
                     </p>
+                    {item.modifierSummary && <p className="mt-0.5 text-xs text-[#6E6B58]">{item.modifierSummary}</p>}
                     <p className="mt-1 text-xs text-[#6E6B58]/65">
                       {money(item.unitPrice)}
                     </p>
                     <div className="mt-2 flex items-center gap-3">
                       <button
-                        onClick={() => updateQuantity(item.product.id, item.size, -1)}
+                        onClick={() => updateQuantity(item.product.id, item.size, -1, item.modifierOptionIds)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F7F3E8] text-[#6E6B58]"
                       >
                         -
                       </button>
                       <span className="text-sm font-semibold">{item.quantity}</span>
                       <button
-                        onClick={() => updateQuantity(item.product.id, item.size, 1)}
+                        onClick={() => updateQuantity(item.product.id, item.size, 1, item.modifierOptionIds)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F7F3E8] text-[#6E6B58]"
                       >
                         +
@@ -809,43 +854,20 @@ export default function POSPage() {
       </div>
 
       {selectedSizeProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="pos-size-title" className="w-full max-w-md rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-6 shadow-2xl">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-3">
-                  {selectedSizeProduct.image_url ? <img src={selectedSizeProduct.image_url} alt="" data-pos-size-product-image={selectedSizeProduct.id} className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEE8D8] text-2xl">🍽️</span>}
-                  <div><h2 id="pos-size-title" className="text-xl font-bold">Choose a Size</h2><p className="mt-1 text-sm text-[#6E6B58]/65">{selectedSizeProduct.name}</p></div>
-                </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="pos-size-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#99A269]/40 bg-[#FCFAF2] p-4 shadow-2xl sm:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                {selectedSizeProduct.image_url ? <img src={selectedSizeProduct.image_url} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEE8D8] text-2xl">🍽️</span>}
+                <div><h2 id="pos-size-title" className="text-xl font-bold">Customize item</h2><p className="mt-1 text-sm text-[#6E6B58]/65">{selectedSizeProduct.name}</p></div>
               </div>
-              <button
-                onClick={() => setSelectedSizeProduct(null)}
-                className="rounded-lg bg-[#F7F3E8] px-3 py-2 text-[#6E6B58]"
-              >
-                Close
-              </button>
+              <button type="button" onClick={() => setSelectedSizeProduct(null)} className="rounded-lg bg-[#F7F3E8] px-3 py-2 text-[#6E6B58]">Close</button>
             </div>
-            <div className="space-y-3">
-              {selectedSizeOptions.map((size) => (
-                <button
-                  key={size.label}
-                  onClick={() => {
-                    const source = document.querySelector<HTMLElement>(`[data-pos-size-product-image="${selectedSizeProduct.id}"]`)
-                      || document.querySelector<HTMLElement>(`[data-pos-product-image="${selectedSizeProduct.id}"]`);
-                    addToCart(selectedSizeProduct, size.label, size.price, source);
-                    setSelectedSizeProduct(null);
-                  }}
-                  className="flex w-full items-center justify-between rounded-xl border border-[#596333]/40 bg-[#F7F3E8] p-4 text-left transition hover:border-[#99A269] hover:bg-[#596333]/40"
-                >
-                  <span className="font-semibold">{size.label}</span>
-                  <span className="text-right font-bold text-[#6E6B58]">
-                    {size.originalPrice !== size.price && <span className="mr-2 text-xs font-normal line-through">{money(size.originalPrice)}</span>}
-                    {money(size.price)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+            {hasSizePrices(selectedSizeProduct) && <fieldset className="mb-4"><legend className="mb-2 text-sm font-bold">Choose a size</legend><div className="grid grid-cols-2 gap-2">{selectedSizeOptions.map((option) => <button type="button" key={option.label} onClick={() => setSelectedModalSize(option.label)} className={`rounded-xl border p-3 text-left ${selectedModalSize === option.label ? "border-[#596333] bg-[#EEE8D8]" : "border-[#596333]/20 bg-[#F7F3E8]"}`}><span className="block font-semibold">{option.label}</span><span className="text-xs">{money(option.price)}</span></button>)}</div></fieldset>}
+            <div className="space-y-3">{(selectedSizeProduct.modifierGroups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name}{group.required ? " · Required" : ""}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+            <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F3E8] p-3"><span className="font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setModalQuantity((q) => Math.max(1, q - 1))} className="h-8 w-8 rounded-full bg-white">−</button><span className="font-bold">{modalQuantity}</span><button type="button" onClick={() => setModalQuantity((q) => q + 1)} className="h-8 w-8 rounded-full bg-[#596333] text-white">+</button></div></div>
+            <button type="button" disabled={missingRequiredModifier || (hasSizePrices(selectedSizeProduct) && !selectedModalSize)} onClick={() => { setPendingCustomizations((current) => ({ ...current, [selectedSizeProduct.id]: { size: selectedModalSize || null, optionIds: selectedModifierIds, summary: selectedModifierSummary, price: selectedTotalPrice, quantity: modalQuantity } })); setSelectedSizeProduct(null); }} className="mt-4 w-full rounded-xl bg-[#596333] py-3 font-bold text-white disabled:opacity-40">Save selection · {money(selectedTotalPrice * modalQuantity)}</button>
+          </section>
         </div>
       )}
 
