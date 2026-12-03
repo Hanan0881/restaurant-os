@@ -114,6 +114,10 @@ export default function POSPage() {
   } | null>(null);
 
   useEffect(() => {
+    if (cart.length === 0) setCartOpen(false);
+  }, [cart.length]);
+
+  useEffect(() => {
     if (!confirmation) return;
 
     const timer = window.setTimeout(() => {
@@ -375,6 +379,7 @@ export default function POSPage() {
       setRestaurantTables((current) => current.map((item) => item.id === Number(tableId) ? { ...item, status: "Occupied" } : item));
       setConfirmation({ id: createdOrder.order_number, total: Number(createdOrder.total_amount) });
       setCart([]);
+      setCartOpen(false);
       setCustomerName("");
       setCustomerPhone("");
       setSaving(false);
@@ -482,6 +487,7 @@ export default function POSPage() {
     });
 
     setCart([]);
+    setCartOpen(false);
     setCustomerName("");
     setCustomerPhone("");
     setSaving(false);
@@ -637,7 +643,7 @@ export default function POSPage() {
         </section>
 
         {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
-        <aside className={`${cart.length === 0 ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[88px] md:max-h-[calc(100dvh-104px)] md:self-start md:h-fit md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:shadow-none`}>
+        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[104px] md:h-[calc(100dvh-120px)] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:shadow-none`}>
           <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full items-center justify-between border-b border-[#596333]/25 p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div>
@@ -664,13 +670,13 @@ export default function POSPage() {
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Walk-in Customer"
-              className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
+              className="w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-base outline-none"
             />
             {!isCashier && <input
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="Phone number (optional)"
-              className="mt-3 w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-sm outline-none"
+              className="mt-3 w-full rounded-lg border border-[#596333]/30 bg-[#F7F3E8] px-3 py-3 text-base outline-none"
             />}
 
             {isWaiter ? (
