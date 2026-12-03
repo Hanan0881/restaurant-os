@@ -10,6 +10,7 @@ type StaffMember = {
   email: string;
   display_name: string | null;
   role: AppRole;
+  can_manage_admins: boolean;
   must_change_password: boolean;
   assigned_at: string;
 };
@@ -22,6 +23,8 @@ export default function StaffAccessClient() {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<AppRole>("waiter");
+  const [canManageAdminAccounts, setCanManageAdminAccounts] = useState(false);
+  const [currentCanManageAdminAccounts, setCurrentCanManageAdminAccounts] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [createLogin, setCreateLogin] = useState(false);
@@ -37,15 +40,17 @@ export default function StaffAccessClient() {
     setLoading(true);
     const { data: userData } = await supabase.auth.getUser();
     let { data, error: queryError } = await supabase.from("staff_members")
-      .select("user_id, email, display_name, role, must_change_password, assigned_at")
+      .select("user_id, email, display_name, role, can_manage_admins, must_change_password, assigned_at")
       .order("assigned_at", { ascending: true });
-    if (queryError?.message.includes("must_change_password")) {
+    if (queryError) {
       const fallback = await supabase.from("staff_members")
         .select("user_id, email, display_name, role, assigned_at")
         .order("assigned_at", { ascending: true });
-      data = fallback.data?.map((member) => ({ ...member, must_change_password: false })) ?? null;
+      data = fallback.data?.map((member) => ({ ...member, can_manage_admins: member.role === "admin", must_change_password: false })) ?? null;
       queryError = fallback.error;
     }
+    const { data: canManageAdmins } = await supabase.rpc("current_staff_can_manage_admins");
+    setCurrentCanManageAdminAccounts(canManageAdmins === true);
     setCurrentUserId(userData.user?.id || "");
     if (queryError) setError(`Could not load staff access: ${queryError.message}`);
     else {
@@ -97,6 +102,7 @@ export default function StaffAccessClient() {
           displayName: displayName.trim(),
           password,
           role,
+          canManageAdmins: role === "admin" && canManageAdminAccounts,
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -120,6 +126,7 @@ export default function StaffAccessClient() {
         p_email: email.trim(),
         p_role: role,
         p_display_name: displayName.trim() || null,
+        p_can_manage_admins: role === "admin" && canManageAdminAccounts,
       });
 
       if (saveError) {
@@ -144,6 +151,7 @@ export default function StaffAccessClient() {
     setEmail(member.email);
     setDisplayName(member.display_name || "");
     setRole(member.role);
+    setCanManageAdminAccounts(member.can_manage_admins === true);
     setCreateLogin(false);
     setEditingUserId(member.user_id);
     setError("");
@@ -161,6 +169,7 @@ export default function StaffAccessClient() {
     setEmail("");
     setDisplayName("Cashbook");
     setRole("admin");
+    setCanManageAdminAccounts(false);
     setCreateLogin(true);
     setPassword("");
     setConfirmPassword("");
@@ -222,7 +231,7 @@ export default function StaffAccessClient() {
         <PageHeading
           title="Staff Access"
           subtitle="Create a login or assign a role to an existing account."
-          action={<button type="button" onClick={prepareCashbookLogin} className="rounded-xl bg-[#9f1d48] px-4 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#82163a]">+ Add Cashbook Login</button>}
+          action={currentCanManageAdminAccounts ? <button type="button" onClick={prepareCashbookLogin} className="rounded-xl bg-[#9f1d48] px-4 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#82163a]">+ Add Cashbook Login</button> : undefined}
         />
 
         <div className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-[#E7D8C1]">
@@ -249,12 +258,16 @@ export default function StaffAccessClient() {
           <label className="text-sm font-medium text-[#6E6B58]">
             Role
             <select value={role} onChange={(event) => setRole(event.target.value as AppRole)} className="mt-2 w-full rounded-xl border border-[#596333]/40 bg-[#F7F3E8] px-4 py-3 text-sm text-white outline-none focus:border-[#99A269]">
-              <option value="admin">Administrator · Full access</option>
+              {currentCanManageAdminAccounts && <option value="admin">Administrator · Full access</option>}
               <option value="kitchen">Kitchen &amp; Inventory Staff</option>
               <option value="waiter">Waiter</option>
               <option value="cashier">Cashier</option>
             </select>
           </label>
+          {role === "admin" && currentCanManageAdminAccounts && <label className="mt-4 flex items-start gap-3 text-sm text-[#514F42]">
+            <input type="checkbox" checked={canManageAdminAccounts} onChange={(event) => setCanManageAdminAccounts(event.target.checked)} className="mt-1 accent-[#9f1d48]" />
+            <span><strong>Can manage administrator access</strong><span className="mt-1 block text-xs text-[#6A695A]">Turn this off for Cashbook. They keep restaurant access but cannot change or grant Administrator roles.</span></span>
+          </label>}
           {createLogin && <>
             <label className="text-sm font-medium text-[#6E6B58]">
               Password (at least 8 characters)
@@ -291,7 +304,7 @@ export default function StaffAccessClient() {
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
                     <span className="rounded-full border border-[#6E6B58]/15 bg-[#F7F3E8] px-3 py-1.5 text-xs font-semibold text-[#6C7541]">{roleLabels[member.role]}</span>
                     {member.must_change_password && <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1.5 text-xs font-semibold text-amber-800">Password setup pending</span>}
-                    {member.user_id !== currentUserId && (
+                    {member.user_id !== currentUserId && (member.role !== "admin" || currentCanManageAdminAccounts) && (
                       <div className="flex flex-wrap items-center gap-2">
                         <button type="button" onClick={() => editRole(member)} className="rounded-lg border border-[#6E6B58]/20 px-3 py-2 text-xs font-semibold text-[#41412F] hover:bg-white/5">Change role</button>
                         <button type="button" onClick={() => setPendingRemove(member)} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">Delete login</button>

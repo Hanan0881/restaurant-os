@@ -35,6 +35,7 @@ export async function POST(request: Request) {
   const displayName = typeof input.displayName === "string" ? input.displayName.trim() : "";
   const password = typeof input.password === "string" ? input.password : "";
   const role = typeof input.role === "string" ? input.role : "";
+  const canManageAdmins = input.canManageAdmins === true;
 
   if (!/^\S+@\S+\.\S+$/.test(email)) {
     return Response.json({ error: "Enter a valid email address." }, { status: 400 });
@@ -65,6 +66,15 @@ export async function POST(request: Request) {
   if (callerRole !== "admin") {
     return Response.json({ error: "Only an administrator can create staff logins." }, { status: 403 });
   }
+  if (role === "admin") {
+    const { data: canManageAdminRoles, error: capabilityError } = await userClient.rpc("current_staff_can_manage_admins");
+    if (capabilityError || canManageAdminRoles !== true) {
+      return Response.json({ error: "This account cannot create Administrator logins." }, { status: 403 });
+    }
+    if (canManageAdmins && canManageAdminRoles !== true) {
+      return Response.json({ error: "This account cannot grant administrator-management access." }, { status: 403 });
+    }
+  }
 
   const adminClient = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
@@ -92,6 +102,7 @@ export async function POST(request: Request) {
     p_email: email,
     p_role: role,
     p_display_name: displayName || null,
+    p_can_manage_admins: role === "admin" && canManageAdmins,
   });
 
   if (assignError) {

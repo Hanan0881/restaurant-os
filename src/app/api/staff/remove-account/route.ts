@@ -57,6 +57,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "This person no longer has restaurant access." }, { status: 404 });
   }
   if (target.role === "admin") {
+    const { data: canManageAdminRoles, error: capabilityError } = await userClient.rpc("current_staff_can_manage_admins");
+    if (capabilityError || canManageAdminRoles !== true) {
+      return Response.json({ error: "This account cannot change or remove Administrator access." }, { status: 403 });
+    }
     const { count, error: countError } = await userClient.from("staff_members")
       .select("user_id", { count: "exact", head: true })
       .eq("role", "admin");
