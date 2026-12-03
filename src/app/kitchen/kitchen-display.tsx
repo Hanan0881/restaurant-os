@@ -169,12 +169,12 @@ export default function KitchenDisplay() {
       );
       if (orderRes.error) { setError(orderRes.error.message); return; }
       const raw = (orderRes.data || []) as RowOrder[];
-      const pendingOrders = raw.filter((order) => order.status === "Pending").slice(0, 20);
       const activeOrders = raw.filter((order) => ["Preparing", "Ready"].includes(order.status));
       const allCompletedOrders = raw.filter((order) => order.status === "Completed");
       setCompletedOrderCount(allCompletedOrders.length);
       const recentCompletedOrders = allCompletedOrders.slice(0, completedOrderLimit);
-      const visible = [...pendingOrders, ...activeOrders, ...recentCompletedOrders];
+      // Pending orders stay in Orders for approval. The kitchen board only receives approved work.
+      const visible = [...activeOrders, ...recentCompletedOrders];
       const initialLoad = !hasLoadedOrdersRef.current;
       const currentIds = new Set(visible.map((order) => order.id));
       const [itemRes, tableRes, menuRes] = await withTimeout(Promise.all([
@@ -205,8 +205,7 @@ export default function KitchenDisplay() {
           else if (!previousCounts && !initialLoad) addedItems.push(item);
         }
         if (!initialLoad && (
-          ((addedItems.length > 0 || enteredKitchen) && ["Preparing", "Ready"].includes(order.status))
-          || (newlyObservedOrder && order.status === "Pending")
+          ((addedItems.length > 0 || enteredKitchen || newlyObservedOrder) && ["Preparing", "Ready"].includes(order.status))
         )) {
           itemAnnouncements.push({
             order,
@@ -334,7 +333,6 @@ export default function KitchenDisplay() {
       {kind === "Pending" && <p className="mt-3 rounded-lg bg-amber-100 px-2.5 py-2 text-[10px] font-semibold text-amber-950">Waiting for waiter or administrator approval.</p>}
     </article>;
   };
-  const pendingOrders = orders.filter((order) => order.status === "Pending");
   const activeOrders = orders.filter((order) => ["Preparing", "Ready"].includes(order.status));
   const completedOrders = orders.filter((order) => order.status === "Completed");
   const displayedCompletedOrders = completedOrders;
@@ -345,13 +343,24 @@ export default function KitchenDisplay() {
     {orderToast && <OrderArrivalToast key={orderToast.id} title={orderToast.title} message={orderToast.message} onDismiss={() => setOrderToast(null)} />}
     {error && <p role="alert" className="my-4 rounded-xl bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
     <div className="mb-5 flex flex-wrap gap-2">{stations.map((station) => <div key={station.name} className="rounded-xl border border-[#596333]/30 bg-[#FCFAF2] px-4 py-3 text-sm"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-300" />{station.name}<span className="ml-2 text-xs text-[#6E6B58]">{stationItems(station).length} items</span></div>)}</div>
-    {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No kitchen orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Pending orders await approval; approved orders move into preparation.</p></div> : <div className="grid items-start gap-4 lg:grid-cols-3">
-      <section className="rounded-3xl border border-amber-300/70 bg-amber-50/80 p-4"><header className="mb-4 flex items-center justify-between"><div><h2 className="font-black text-amber-950">Pending</h2><p className="text-[10px] text-amber-900/70">Awaiting approval</p></div><span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-black text-amber-950">{pendingOrders.length}</span></header>{pendingOrders.length ? <div className="space-y-3">{pendingOrders.map((order) => compactOrderCard(order, "Pending"))}</div> : <p className="rounded-xl bg-white/70 p-4 text-center text-xs text-amber-950/70">No pending orders</p>}</section>
+    {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No kitchen orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Orders appear here after a waiter or administrator approves them.</p></div> : <div className="grid items-start gap-4 lg:grid-cols-2">
       <section className="rounded-3xl border border-[#596333]/25 bg-[#EEE8D8] p-4"><header className="mb-4 flex items-center justify-between"><div><h2 className="font-black">Preparing</h2><p className="text-[10px] text-[#6E6B58]">Timers and ready orders</p></div><span className="rounded-full bg-[#596333]/15 px-2.5 py-1 text-xs font-black text-[#414923]">{activeOrders.length}</span></header>{activeOrders.length ? <div className="space-y-3">{activeOrders.map((order) => {
       const lines = items.filter((i) => i.order_id === order.id);
       const next = order.status === "Preparing" ? "Mark ready" : "Complete order";
       const timeLeft = remaining(order.ready_at);
       const selectedMinutes = prepMinutes[order.id] || order.estimated_minutes || 15;
+      if (order.ready_at || order.status === "Ready") {
+        return <article key={order.id} className={`rounded-2xl border p-3 shadow-sm ${order.status === "Ready" ? "border-emerald-300/60 bg-emerald-50" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
+          <header className="flex min-w-0 items-start justify-between gap-3">
+            <div className="min-w-0"><p className="truncate text-[10px] uppercase tracking-wider text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h3 className="mt-0.5 truncate text-sm font-black" title={order.order_number}>{order.order_number}</h3><p className="mt-1 line-clamp-2 text-xs text-[#514F42]">{lines.slice(0, 3).map((line) => `${line.quantity}× ${line.item_name}`).join(" · ")}{lines.length > 3 ? ` · +${lines.length - 3} more` : ""}</p></div>
+            <div className="shrink-0 text-right"><span className="rounded-full bg-[#596333]/15 px-2.5 py-1 text-[10px] font-bold">{order.status}</span>{order.status === "Preparing" && <p className="mt-1 font-mono text-sm font-black text-emerald-800">{timeLeft ?? "--:--"}</p>}</div>
+          </header>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {order.status === "Preparing" && <><label className="sr-only" htmlFor={`prep-time-${order.id}`}>Estimated prep time</label><select id={`prep-time-${order.id}`} value={selectedMinutes} onChange={(event) => setPrepMinutes((current) => ({ ...current, [order.id]: Number(event.target.value) }))} className="min-w-0 flex-1 rounded-lg border border-[#748044]/30 bg-white px-2 py-2 text-xs font-semibold text-[#28291F]">{[5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}</select><button type="button" disabled={timerBusy === order.id} onClick={() => void startPrepTimer(order)} className="rounded-lg border border-[#596333]/25 bg-white px-3 py-2 text-xs font-bold text-[#414923] disabled:opacity-50">{timerBusy === order.id ? "Saving…" : "Update timer"}</button></>}
+            <button disabled={busy === order.id} onClick={() => void advance(order)} className="min-w-28 flex-1 rounded-lg bg-[#748044] px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{busy === order.id ? "Updating…" : next}</button>
+          </div>
+        </article>;
+      }
       return <article key={order.id} className={`rounded-3xl border p-4 shadow-lg ${order.status === "Ready" ? "border-emerald-300/60 bg-emerald-50" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
         <header className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 flex-1"><p className="truncate text-xs uppercase tracking-[.18em] text-[#6E6B58]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h2 className="mt-1 truncate text-xl font-black" title={order.order_number}>{order.order_number}</h2></div>
