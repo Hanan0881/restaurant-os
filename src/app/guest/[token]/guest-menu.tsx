@@ -336,9 +336,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const categories = useMemo(() => {
     const menuCategories = Array.from(new Set(items.filter((item) => !item.deal_id).map((item) => item.category || "Other")))
       .filter((name) => name !== "Deals");
-    const beveragesIndex = menuCategories.indexOf("Beverages");
-    if (beveragesIndex < 0) return ["All", ...menuCategories, "Deals"];
-    return ["All", ...menuCategories.slice(0, beveragesIndex + 1), "Deals", ...menuCategories.slice(beveragesIndex + 1)];
+    return ["All", "Deals", ...menuCategories];
   }, [items]);
   const shownItems = items.filter((item) =>
     category === "All" || (category === "Deals" ? Boolean(item.deal_id) : !item.deal_id && (item.category || "Other") === category)
@@ -679,8 +677,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 return (
                   <article
                     key={item.id}
-                    onClick={() => openItemDetail(item)}
-                    className="flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#596333]/25 bg-[#FCFAF2] shadow-sm transition active:scale-[0.98] sm:rounded-3xl sm:shadow-lg"
+                    onClick={() => item.is_available && openItemDetail(item)}
+                    className={`flex flex-col justify-between overflow-hidden rounded-xl border border-[#596333]/25 bg-[#FCFAF2] shadow-sm transition sm:rounded-3xl sm:shadow-lg ${item.is_available ? "cursor-pointer active:scale-[0.98]" : "opacity-75"}`}
                   >
                     <div>
                       <div className="relative">
@@ -698,6 +696,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                         {item.discount_percentage > 0 && (
                           <span className="absolute left-1.5 top-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:text-[10px]">
                             -{item.discount_percentage}%
+                          </span>
+                        )}
+                        {!item.is_available && (
+                          <span className="absolute right-1.5 top-1.5 rounded-full bg-[#28291F]/85 px-1.5 py-0.5 text-[9px] font-bold text-white sm:text-[10px]">
+                            Unavailable
                           </span>
                         )}
                       </div>
@@ -725,6 +728,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (!item.is_available) return;
                           const itemSizes = sizes(item);
                           if (itemSizes.length > 1) {
                             openItemDetail(item);
@@ -732,9 +736,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                           }
                           add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
                         }}
-                        className="w-full rounded-lg bg-[#748044] py-1.5 text-[11px] font-extrabold text-white sm:rounded-xl sm:py-2 sm:text-xs"
+                        disabled={!item.is_available}
+                        className="w-full rounded-lg bg-[#748044] py-1.5 text-[11px] font-extrabold text-white enabled:hover:bg-[#596333] disabled:cursor-not-allowed disabled:bg-[#8B897C] sm:rounded-xl sm:py-2 sm:text-xs"
                       >
-                        {sizes(item).length > 1 ? "Choose & add" : "+ Add"}
+                        {!item.is_available ? "Unavailable" : sizes(item).length > 1 ? "Choose & add" : "+ Add"}
                       </button>
                     </div>
                   </article>
