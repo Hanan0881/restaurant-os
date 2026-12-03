@@ -15,7 +15,7 @@ type CartFlight = {
   label: string;
 };
 
-function CartFlyLayer({ flights }: { flights: CartFlight[] }) {
+function CartFlyLayer({ flights, durationMs }: { flights: CartFlight[]; durationMs: number }) {
   if (typeof document === "undefined" || flights.length === 0) return null;
 
   return createPortal(
@@ -30,6 +30,7 @@ function CartFlyLayer({ flights }: { flights: CartFlight[] }) {
           "--cart-fly-mid-y": `${flight.midY}px`,
           "--cart-fly-end-x": `${flight.endX}px`,
           "--cart-fly-end-y": `${flight.endY}px`,
+          "--cart-fly-duration": `${durationMs}ms`,
         } as CSSProperties}
       >
         {flight.imageUrl
@@ -42,7 +43,7 @@ function CartFlyLayer({ flights }: { flights: CartFlight[] }) {
   );
 }
 
-export function useCartFlyAnimation(targetRef: RefObject<HTMLElement | null>) {
+export function useCartFlyAnimation(targetRef: RefObject<HTMLElement | null>, durationMs = 720) {
   const [flights, setFlights] = useState<CartFlight[]>([]);
   const nextIdRef = useRef(0);
   const timersRef = useRef<number[]>([]);
@@ -76,9 +77,9 @@ export function useCartFlyAnimation(targetRef: RefObject<HTMLElement | null>) {
     const timer = window.setTimeout(() => {
       setFlights((current) => current.filter((flight) => flight.id !== id));
       timersRef.current = timersRef.current.filter((timerId) => timerId !== timer);
-    }, 760);
+    }, durationMs + 40);
     timersRef.current.push(timer);
-  }, [targetRef]);
+  }, [durationMs, targetRef]);
 
-  return { flyToCart, cartFlyLayer: <CartFlyLayer flights={flights} /> };
+  return { flyToCart, cartFlyLayer: <CartFlyLayer flights={flights} durationMs={durationMs} /> };
 }

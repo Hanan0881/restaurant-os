@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faWifi, faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
+import { faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
@@ -77,7 +77,7 @@ export default function POSPage() {
   const isCashier = appRole === "cashier";
   const productGridRef = useRef<HTMLDivElement>(null);
   const cartTargetRef = useRef<HTMLButtonElement>(null);
-  const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
+  const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef, 1180);
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedSizeProduct, setSelectedSizeProduct] = useState<Product | null>(null);
@@ -406,14 +406,11 @@ export default function POSPage() {
       <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 sm:px-6`}>
         <div className="mx-auto max-w-[1600px]">
           <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
-            <div className="flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-2.5 shadow-[0_0_22px_rgba(52,211,153,0.08)]">
-              <span className="relative flex h-3 w-3 items-center justify-center">
-                <span className="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/35" />
-                <span className="relative h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
-              </span>
-              <FontAwesomeIcon icon={faWifi} aria-hidden="true" className="h-4 w-4 text-emerald-800" />
-              <span className="text-xs font-semibold tracking-wide text-emerald-800">Online</span>
-            </div>
+            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border border-[#596333]/30 bg-[#FCFAF2] px-5 py-3 text-sm font-semibold text-[#28291F] shadow-sm transition hover:-translate-y-0.5 hover:border-[#748044]/60 hover:shadow-md">
+              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="h-5 w-5 text-[#596333]" />
+              <span>Items</span>
+              <span className="min-w-7 rounded-full bg-[#596333]/15 px-2 py-1 text-center font-extrabold tabular-nums text-[#414923]">{itemCount}</span>
+            </button>
           } />
         </div>
       </header>
@@ -432,11 +429,6 @@ export default function POSPage() {
               </p>
             </div>
 
-            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-2 rounded-xl border border-[#596333]/25 bg-[#FCFAF2] px-3 py-2 text-xs transition hover:-translate-y-0.5 hover:shadow-md sm:px-4 sm:text-sm">
-              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="text-[#596333]" />
-              <span className="text-[#6E6B58]/65">Items:</span>
-              <span className="font-bold tabular-nums">{itemCount}</span>
-            </button>
           </div>
 
           <div className="mb-4 sm:mb-5">
@@ -477,12 +469,9 @@ export default function POSPage() {
           ) : (
             <div ref={productGridRef} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 max-[359px]:grid-cols-1">
               {filteredProducts.map((product) => (
-                <button
+                <article
                   key={product.id}
                   data-pos-menu-card
-                  onClick={(event) => hasSizePrices(product)
-                    ? setSelectedSizeProduct(product)
-                    : addToCart(product, null, priceAfterDiscount(product.price, product.discount_percentage), event.currentTarget.querySelector("img") || event.currentTarget)}
                   className="ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
@@ -531,12 +520,20 @@ export default function POSPage() {
                       <span className="text-xs text-[#6E6B58]/60">
                         {product.category}
                       </span>
-                      <span className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] group-hover:bg-[#99A269] group-hover:text-white">
+                      <button type="button" onClick={(event) => {
+                        if (hasSizePrices(product)) {
+                          setSelectedSizeProduct(product);
+                          return;
+                        }
+                        const card = event.currentTarget.closest<HTMLElement>("[data-pos-menu-card]");
+                        const source = card?.querySelector<HTMLElement>("img") || card || event.currentTarget;
+                        addToCart(product, null, priceAfterDiscount(product.price, product.discount_percentage), source);
+                      }} className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] transition group-hover:bg-[#99A269] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#596333]">
                         + Add
-                      </span>
+                      </button>
                     </div>
                   </div>
-                </button>
+                </article>
               ))}
             </div>
           )}

@@ -755,7 +755,7 @@ body::-webkit-scrollbar,
 }
 
 .cart-fly-arc {
-  animation: cart-fly-arc 720ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: cart-fly-arc var(--cart-fly-duration, 720ms) cubic-bezier(.22, 1, .36, 1) both;
   will-change: transform, opacity;
 }
 
