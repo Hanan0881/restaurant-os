@@ -316,8 +316,6 @@ export default function POSPage() {
       : selectedSizeProduct.dealPrice ?? priceAfterDiscount(selectedSizeProduct.price, selectedSizeProduct.discount_percentage))
     : 0;
   const selectedTotalPrice = Number((selectedSizePrice + selectedModifierExtra).toFixed(2));
-  const missingRequiredModifier = Boolean(selectedSizeProduct?.modifierGroups?.some((group) => group.required && !(selectedModifiers[group.id]?.length)));
-
   const updateQuantity = (
     id: number,
     size: string | null,
@@ -618,9 +616,16 @@ export default function POSPage() {
                       <button type="button" onClick={(event) => {
                         event.stopPropagation();
                         const pending = pendingCustomizations[product.id];
-                        if (!pending) { openProductCustomizer(product); return; }
                         const card = event.currentTarget.closest<HTMLElement>("[data-pos-menu-card]");
                         const source = card?.querySelector<HTMLElement>("img") || card || event.currentTarget;
+                        if (!pending) {
+                          if (hasSizePrices(product)) {
+                            openProductCustomizer(product);
+                            return;
+                          }
+                          addToCart(product, null, product.dealPrice ?? priceAfterDiscount(product.price, product.discount_percentage), source);
+                          return;
+                        }
                         addToCart(product, pending.size, pending.price, source, pending.optionIds, pending.summary, pending.quantity);
                         setPendingCustomizations((current) => { const next = { ...current }; delete next[product.id]; return next; });
                       }} className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] transition group-hover:bg-[#99A269] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#596333]">
@@ -892,9 +897,9 @@ export default function POSPage() {
               <button type="button" onClick={() => setSelectedSizeProduct(null)} className="rounded-lg bg-[#F7F3E8] px-3 py-2 text-[#6E6B58]">Close</button>
             </div>
             {hasSizePrices(selectedSizeProduct) && <fieldset className="mb-4"><legend className="mb-2 text-sm font-bold">Choose a size</legend><div className="grid grid-cols-2 gap-2">{selectedSizeOptions.map((option) => <button type="button" key={option.label} onClick={() => setSelectedModalSize(option.label)} className={`rounded-xl border p-3 text-left ${selectedModalSize === option.label ? "border-[#596333] bg-[#EEE8D8]" : "border-[#596333]/20 bg-[#F7F3E8]"}`}><span className="block font-semibold">{option.label}</span><span className="text-xs">{money(option.price)}</span></button>)}</div></fieldset>}
-            <div className="space-y-3">{(selectedSizeProduct.modifierGroups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name}{group.required ? " · Required" : ""}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+            <div className="space-y-3">{(selectedSizeProduct.modifierGroups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name} · Optional</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
             <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F3E8] p-3"><span className="font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setModalQuantity((q) => Math.max(1, q - 1))} className="h-8 w-8 rounded-full bg-white">−</button><span className="font-bold">{modalQuantity}</span><button type="button" onClick={() => setModalQuantity((q) => q + 1)} className="h-8 w-8 rounded-full bg-[#596333] text-white">+</button></div></div>
-            <button type="button" disabled={missingRequiredModifier || (hasSizePrices(selectedSizeProduct) && !selectedModalSize)} onClick={() => { setPendingCustomizations((current) => ({ ...current, [selectedSizeProduct.id]: { size: selectedModalSize || null, optionIds: selectedModifierIds, summary: selectedModifierSummary, price: selectedTotalPrice, quantity: modalQuantity } })); setSelectedSizeProduct(null); }} className="mt-4 w-full rounded-xl bg-[#596333] py-3 font-bold text-white disabled:opacity-40">Save selection · {money(selectedTotalPrice * modalQuantity)}</button>
+            <button type="button" disabled={hasSizePrices(selectedSizeProduct) && !selectedModalSize} onClick={() => { setPendingCustomizations((current) => ({ ...current, [selectedSizeProduct.id]: { size: selectedModalSize || null, optionIds: selectedModifierIds, summary: selectedModifierSummary, price: selectedTotalPrice, quantity: modalQuantity } })); setSelectedSizeProduct(null); }} className="mt-4 w-full rounded-xl bg-[#596333] py-3 font-bold text-white disabled:opacity-40">Save selection · {money(selectedTotalPrice * modalQuantity)}</button>
           </section>
         </div>,
         document.body

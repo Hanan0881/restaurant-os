@@ -343,8 +343,6 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const selectedModifierOptions = selected?.modifier_groups?.flatMap((group) => group.options.filter((option) => selectedModifierIds.includes(option.id))) || [];
   const selectedModifierExtra = selectedModifierOptions.reduce((sum, option) => sum + option.price_delta, 0);
   const selectedModifierSummary = selectedModifierOptions.map((option) => option.name).join(", ");
-  const missingRequiredModifier = Boolean(selected?.modifier_groups?.some((group) => group.required && !(selectedModifiers[group.id]?.length)));
-
   const sizes = (item: Item) =>
     [
       { name: "Small", originalPrice: Number(item.price) },
@@ -721,11 +719,16 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          openItemDetail(item);
+                          const itemSizes = sizes(item);
+                          if (itemSizes.length > 1) {
+                            openItemDetail(item);
+                            return;
+                          }
+                          add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
                         }}
                         className="w-full rounded-lg bg-[#748044] py-1.5 text-[11px] font-extrabold text-white sm:rounded-xl sm:py-2 sm:text-xs"
                       >
-                        {item.deal_id ? "View deal" : "Customize item"}
+                        {sizes(item).length > 1 ? "Choose & add" : "+ Add"}
                       </button>
                     </div>
                   </article>
@@ -867,7 +870,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </div>
               )}
 
-              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name}{group.required ? " · Required" : ""}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name} · Optional</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
 
               {/* Quantity Selector */}
               <div className="mt-5 flex items-center justify-between rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] px-4 py-3">
@@ -899,14 +902,12 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     ? itemSizes.find((s) => s.name === size)?.price || 0
                     : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
                 const finalPrice = Number((activePrice + selectedModifierExtra).toFixed(2));
-                const isDisabled = missingRequiredModifier || (itemSizes.length > 1 && !size);
-                const buttonLabel = missingRequiredModifier
-                  ? "Select required options"
-                  : itemSizes.length > 1 && !size
-                    ? "Choose a size"
-                    : selected.modifier_groups?.length
-                      ? `Save changes · ${money(finalPrice * modalQty)}`
-                      : `Add to Order · ${money(finalPrice * modalQty)}`;
+                const isDisabled = itemSizes.length > 1 && !size;
+                const buttonLabel = itemSizes.length > 1 && !size
+                  ? "Choose a size"
+                  : selected.modifier_groups?.length
+                    ? `Save selection · ${money(finalPrice * modalQty)}`
+                    : `Add to Order · ${money(finalPrice * modalQty)}`;
 
                 return (
                   <button
