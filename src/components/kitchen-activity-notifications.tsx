@@ -68,6 +68,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
   const previousStatusesRef = useRef<Map<number, string> | null>(null);
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
   const announcedTableSessionsRef = useRef<Set<string>>(new Set());
+  const pendingAdditionalItemsRef = useRef<Map<number, KitchenItem[]>>(new Map());
   const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => {
@@ -86,6 +87,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
     if (!enabled) {
       previousStatusesRef.current = null;
       previousItemsRef.current = new Map();
+      pendingAdditionalItemsRef.current = new Map();
       setNotices([]);
       return;
     }
@@ -113,8 +115,9 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         if (!active || orderResult.error || tableResult.error) return;
 
         const allOrders = (orderResult.data || []) as KitchenOrder[];
-        const orders = allOrders.filter((order) => ["Preparing", "Ready"].includes(order.status));
-        const orderIds = new Set(orders.map((order) => Number(order.id)));
+        const trackedOrders = allOrders.filter((order) => ["Pending", "Preparing", "Ready", "Completed"].includes(order.status));
+        const orders = trackedOrders.filter((order) => ["Preparing", "Ready"].includes(order.status));
+        const orderIds = new Set(trackedOrders.map((order) => Number(order.id)));
         const itemResult = role === "kitchen"
           ? await supabase.rpc("kitchen_order_items_for_app")
           : orderIds.size
@@ -143,7 +146,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
 
         const tableNames = new Map((tableResult.data || []).map((table) => [Number(table.id), table.table_number]));
         const arrivals: KitchenArrival[] = [];
-        for (const order of [...orders].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())) {
+        for (const order of [...trackedOrders].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())) {
           const priorStatus = previousStatuses.get(Number(order.id));
           const isNew = !previousStatuses.has(Number(order.id)) || (priorStatus === "Pending" && order.status === "Preparing");
           const sessionId = order.table_session_id;
@@ -158,12 +161,27 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
             if (previousCounts && occurrence > (previousCounts.get(signature) || 0)) addedItems.push(item);
             else if (!previousCounts && isNew) addedItems.push(item);
           }
-          if (isNew || addedItems.length) {
+          if (order.status === "Pending") {
+            if (addedItems.length && (previousStatuses.has(Number(order.id)) || sessionWasAnnounced)) {
+              const pendingItems = pendingAdditionalItemsRef.current.get(Number(order.id)) || [];
+              pendingAdditionalItemsRef.current.set(Number(order.id), [...pendingItems, ...addedItems]);
+            }
+            continue;
+          }
+          if (!orders.some((activeOrder) => Number(activeOrder.id) === Number(order.id))) continue;
+
+          const pendingItems = pendingAdditionalItemsRef.current.get(Number(order.id)) || [];
+          const announcedItems = [...pendingItems, ...addedItems];
+          pendingAdditionalItemsRef.current.delete(Number(order.id));
+          if (isNew || addedItems.length || pendingItems.length) {
+            const isAdditional = announcedItems.length > 0 || sessionWasAnnounced;
             arrivals.push({
               order,
-              items: isNew ? items.filter((entry) => Number(entry.order_id) === Number(order.id)) : addedItems,
+              items: announcedItems.length
+                ? announcedItems
+                : items.filter((entry) => Number(entry.order_id) === Number(order.id)),
               isNew,
-              isAdditional: addedItems.length > 0 || sessionWasAnnounced,
+              isAdditional,
             });
           }
           if (sessionId && ["Preparing", "Ready"].includes(order.status)) announcedTableSessionsRef.current.add(sessionId);
