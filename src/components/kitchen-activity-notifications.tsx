@@ -69,6 +69,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
   const announcedTableSessionsRef = useRef<Set<string>>(new Set());
   const pendingAdditionalItemsRef = useRef<Map<number, KitchenItem[]>>(new Map());
+  const pendingArrivalsRef = useRef<KitchenArrival[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => {
@@ -76,7 +77,12 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
     const clearAdminNoticesWhenNotAllowed = () => {
       const allowedPage = pathname === "/orders" || pathname === "/kitchen";
       const soundOn = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
-      if (!allowedPage || !soundOn) setNotices([]);
+      if (!soundOn) {
+        pendingArrivalsRef.current = [];
+        setNotices([]);
+      } else if (!allowedPage) {
+        setNotices([]);
+      }
     };
     clearAdminNoticesWhenNotAllowed();
     window.addEventListener(NOTIFICATION_SOUND_CHANGE_EVENT, clearAdminNoticesWhenNotAllowed);
@@ -88,6 +94,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
       previousStatusesRef.current = null;
       previousItemsRef.current = new Map();
       pendingAdditionalItemsRef.current = new Map();
+      pendingArrivalsRef.current = [];
       setNotices([]);
       return;
     }
@@ -189,23 +196,36 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
 
         previousStatusesRef.current = new Map(allOrders.map((order) => [Number(order.id), order.status]));
         previousItemsRef.current = countsByOrder;
-        if (!arrivals.length) return;
         const orderSoundEnabled = window.sessionStorage.getItem(ORDER_NOTIFICATION_SOUND_KEY) === "on";
         const adminPageAllowed = pathname === "/orders" || pathname === "/kitchen";
-        if (role === "admin" && (!adminPageAllowed || !orderSoundEnabled)) return;
+        const hasQueuedAdminArrivals = role === "admin" && adminPageAllowed && orderSoundEnabled && pendingArrivalsRef.current.length > 0;
+        if (!arrivals.length && !hasQueuedAdminArrivals) return;
+        if (role === "admin" && !orderSoundEnabled) {
+          pendingArrivalsRef.current = [];
+          return;
+        }
+        if (role === "admin" && !adminPageAllowed) {
+          pendingArrivalsRef.current = [...pendingArrivalsRef.current, ...arrivals].slice(-30);
+          return;
+        }
 
-        const newNotices = arrivals.map(({ order, items: orderItems, isAdditional }) => {
+        const arrivalsToAnnounce = role === "admin"
+          ? [...pendingArrivalsRef.current, ...arrivals]
+          : arrivals;
+        if (role === "admin") pendingArrivalsRef.current = [];
+
+        const newNotices = arrivalsToAnnounce.map(({ order, items: orderItems, isAdditional }, index) => {
           const table = tableNames.get(Number(order.restaurant_table_id)) || null;
           const itemText = orderItems.map((item) => `${item.quantity}× ${item.item_name}`).join(", ");
           const title = isAdditional ? "Additional items for kitchen" : "New order for kitchen";
-          return { id: `${order.id}-${Date.now()}`, title, message: `${tableLabel(table)} · ${itemText || order.order_number}` };
+          return { id: `${order.id}-${Date.now()}-${index}`, title, message: `${tableLabel(table)} · ${itemText || order.order_number}` };
         });
         setNotices((current) => [...current, ...newNotices].slice(-3));
         for (const notice of newNotices) showDesktopOrderNotification(notice.title, notice.message);
 
         if (orderSoundEnabled) playBell();
         if (window.sessionStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on") {
-          for (const { order, items: orderItems, isAdditional } of arrivals) {
+          for (const { order, items: orderItems, isAdditional } of arrivalsToAnnounce) {
             const table = tableNames.get(Number(order.restaurant_table_id)) || null;
             const itemText = orderItems.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
             speak(isAdditional
