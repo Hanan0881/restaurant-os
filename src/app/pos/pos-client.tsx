@@ -440,14 +440,14 @@ export default function POSPage() {
       quantity: number;
       unit_price: number;
       total_price: number;
-      modifier_option_ids?: number[];
+      modifier_option_ids: number[];
     };
     const orderItems = cart.reduce<OrderItemInsert[]>((rows, item) => {
       if (item.product.dealId) {
         rows.push(...(item.product.bundleItems || []).map((component) => {
         const unitPrice = priceAfterDiscount(component.price, item.product.discount_percentage);
         const quantity = component.quantity * item.quantity;
-          return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} · ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity };
+          return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} · ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity, modifier_option_ids: [] };
         }));
       } else {
         rows.push({
@@ -458,7 +458,7 @@ export default function POSPage() {
         quantity: item.quantity,
         unit_price: item.unitPrice,
         total_price: item.unitPrice * item.quantity,
-        modifier_option_ids: item.modifierOptionIds,
+        modifier_option_ids: item.modifierOptionIds || [],
         });
       }
       return rows;
