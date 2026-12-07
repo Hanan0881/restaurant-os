@@ -104,6 +104,7 @@ type OrderRow = {
   created_at: string;
   status: string;
   order_type: string;
+  restaurant_table_id: number | null;
   payment_method: string | null;
   payment_status: string | null;
   created_by: string | null;
@@ -133,6 +134,7 @@ type Order = {
   time: string;
   status: OrderStatus;
   type: string;
+  tableNumber: string | null;
   paymentMethod: string;
   paymentStatus: string;
   inventoryDeducted: boolean;
@@ -194,6 +196,11 @@ function escapeReceiptText(value: unknown) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character] || character);
+}
+
+function orderTableLabel(tableNumber: string | null) {
+  if (!tableNumber) return "";
+  return /^table(?:\s|#|$)/i.test(tableNumber) ? tableNumber : `Table ${tableNumber}`;
 }
 
 const statusColors: Record<string, string> = {
@@ -521,15 +528,17 @@ export default function OrdersPage() {
     setError("");
 
     if (isCashier) {
-      const { data: cashierOrders, error: cashierOrderError } = await supabase
-        .from("orders")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const [cashierOrderResult, cashierTableResult] = await Promise.all([
+        supabase.from("orders").select("*").order("created_at", { ascending: false }),
+        supabase.from("restaurant_tables").select("id, table_number"),
+      ]);
+      const { data: cashierOrders, error: cashierOrderError } = cashierOrderResult;
       if (cashierOrderError) {
         setError(cashierOrderError.message);
         setLoading(false);
         return;
       }
+      const cashierTableNames = new Map((cashierTableResult.data || []).map((table) => [Number(table.id), table.table_number]));
       const records = cashierOrders || [];
       let cashierItems: { order_id: number; item_name: string; quantity: number; unit_price: number; total_price: number }[] = [];
       if (records.length) {
@@ -559,6 +568,7 @@ export default function OrdersPage() {
           time: order.created_at,
           status: order.status as OrderStatus,
           type: order.order_type,
+          tableNumber: order.restaurant_table_id == null ? null : cashierTableNames.get(Number(order.restaurant_table_id)) || null,
           paymentMethod: order.payment_method || "",
           paymentStatus: order.payment_status || "Unpaid",
           inventoryDeducted: false,
@@ -576,11 +586,12 @@ export default function OrdersPage() {
         .select("id, item_name, quantity, minimum_quantity, unit")
         .order("item_name")
       : Promise.resolve({ data: null, error: null });
-    const [orderResult, inventoryResult] = await Promise.all([
+    const [orderResult, inventoryResult, tableResult] = await Promise.all([
       isKitchen
         ? supabase.rpc("kitchen_orders_for_app")
         : supabase.from("orders").select("*").order("created_at", { ascending: false }),
       inventoryRequest,
+      supabase.from("restaurant_tables").select("id, table_number"),
     ]);
     const { data: orderData, error: orderError } = orderResult;
 
@@ -602,6 +613,7 @@ export default function OrdersPage() {
     }
 
     const rawOrders = ((orderData || []) as OrderRow[]).filter((order) => !isKitchen || order.status !== "Pending");
+    const tableNames = new Map((tableResult.data || []).map((table) => [Number(table.id), table.table_number]));
     let itemData: OrderItemRow[] = [];
     let recipeData: OrderRecipeRow[] = [];
     let deductedOrderIds = new Set<number>();
@@ -697,6 +709,7 @@ export default function OrdersPage() {
         time: order.created_at,
         status: order.status as OrderStatus,
         type: order.order_type,
+        tableNumber: order.restaurant_table_id == null ? null : tableNames.get(Number(order.restaurant_table_id)) || null,
         paymentMethod: order.payment_method || "",
         paymentStatus: order.payment_status || "Unpaid",
         inventoryDeducted: deductedOrderIds.has(Number(order.id)),
@@ -1516,7 +1529,7 @@ export default function OrdersPage() {
                     <div className="flex shrink-0 flex-col items-end gap-2"><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><button type="button" onClick={() => printReceipt(order)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2 text-xs font-bold text-[#414923] transition hover:bg-[#EEE8D8]"><FontAwesomeIcon icon={faPrint} aria-hidden="true" />Print receipt</button></div>
                   </header>
 
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Customer</p><p className="mt-1 truncate font-semibold">{order.customer || "Walk-in Customer"}</p></div><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Order type</p><p className="mt-1 font-semibold">{order.type}</p></div></div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Customer</p><p className="mt-1 truncate font-semibold">{order.customer || "Walk-in Customer"}</p></div><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Order type</p><p className="mt-1 font-semibold">{order.type}{order.type === "Dine In" && order.tableNumber ? ` · ${orderTableLabel(order.tableNumber)}` : ""}</p></div></div>
 
                   <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <div className="space-y-2">{order.lines.map((line, index) => <div key={`${line.item_name}-${index}`} className="flex items-start justify-between gap-3 text-sm"><span className="min-w-0"><strong>{line.quantity}×</strong> {line.item_name}</span><span className="shrink-0 font-semibold">Rs {Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>)}</div> : <p className="text-sm text-[#514F42]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
 
@@ -1571,7 +1584,7 @@ export default function OrdersPage() {
                       {!isKitchen && <td className="p-4 font-semibold">
                         Rs. {order.total.toLocaleString()}
                       </td>}
-                      <td className="p-4">{order.type}</td>
+                      <td className="p-4">{order.type}{order.type === "Dine In" && order.tableNumber ? ` · ${orderTableLabel(order.tableNumber)}` : ""}</td>
                       {canViewPaymentDetails && <td className="p-4">
                         {(isAdmin || isCashier) ? <select
                           value={order.paymentMethod}

@@ -671,7 +671,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             </section>
 
             {/* 3x3 Grid on Mobile (grid-cols-3) */}
-            <section className="grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
+            <section id="guest-menu-items" className="scroll-mt-36 grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
               {shownItems.map((item) => {
                 const discountedPrice = item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage);
                 return (
@@ -1036,6 +1036,17 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 className="mt-5 w-full rounded-2xl bg-[#748044] py-3 text-sm font-black text-white"
               >
                 Continue Browsing Menu
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMyOrderOpen(false);
+                  setCancelConfirm(false);
+                  window.requestAnimationFrame(() => document.getElementById("guest-menu-items")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                }}
+                className="mt-2 w-full rounded-xl px-3 py-2 text-xs font-bold text-[#596333] underline decoration-[#748044]/40 underline-offset-2 transition hover:bg-[#748044]/10"
+              >
+                View menu
               </button>
               {order.status === "Pending" && order.can_cancel && (
                 cancelConfirm ? (
