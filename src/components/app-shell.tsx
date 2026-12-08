@@ -16,6 +16,7 @@ type StaffProfile = {
   email: string;
   display_name: string | null;
   can_manage_admins: boolean;
+  is_super_admin: boolean;
   must_change_password: boolean;
 };
 
@@ -70,17 +71,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       let { data: staff, error: staffError } = await withTimeout(supabase
         .from("staff_members")
-        .select("role, email, display_name, can_manage_admins, must_change_password")
+        .select("role, email, display_name, can_manage_admins, is_super_admin, must_change_password")
         .eq("user_id", data.user.id)
         .maybeSingle(), 10000, "Supabase did not respond in time while checking staff access. Check the phone’s internet connection and try again.");
 
       if (staffError?.message.includes("must_change_password")) {
         const fallback = await withTimeout(supabase
           .from("staff_members")
-          .select("role, email, display_name, can_manage_admins")
+          .select("role, email, display_name, can_manage_admins, is_super_admin")
           .eq("user_id", data.user.id)
           .maybeSingle(), 10000, "Supabase did not respond in time while checking staff access. Check the phone’s internet connection and try again.");
-        staff = fallback.data ? { ...fallback.data, can_manage_admins: fallback.data.role === "admin", must_change_password: false } : null;
+        staff = fallback.data ? { ...fallback.data, can_manage_admins: fallback.data.role === "admin", is_super_admin: false, must_change_password: false } : null;
         staffError = fallback.error;
       }
 
@@ -106,6 +107,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         role: (staff.role === "owner" ? "admin" : staff.role) as AppRole,
         isRestaurantOwner: staff.role === "owner",
         can_manage_admins: Boolean(staff.can_manage_admins),
+        is_super_admin: Boolean(staff.is_super_admin),
         must_change_password: Boolean(staff.must_change_password),
       } as StaffProfile;
       setProfile(nextProfile);
@@ -163,7 +165,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(roleHome[profile.role]);
     } else if (pathname === "/login") {
       router.replace(roleHome[profile.role]);
-    } else if (!canAccessPath(profile.role, pathname)) {
+    } else if (!(profile.is_super_admin && pathname === "/super-admin") && !canAccessPath(profile.role, pathname)) {
       router.replace(roleHome[profile.role]);
     }
   }, [authReady, isGuestRoute, pathname, profile, router]);
@@ -216,7 +218,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!canAccessPath(profile.role, pathname)) {
+  if (!(profile.is_super_admin && pathname === "/super-admin") && !canAccessPath(profile.role, pathname)) {
     return (
       <main className="flex min-h-screen items-center justify-center px-5 text-sm text-[#240c16]/80">
         <div className="ros-glass-card rounded-2xl px-6 py-4 font-medium">
@@ -236,7 +238,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       />
       <KitchenActivityNotifications enabled={profile.role === "admin" || profile.role === "kitchen"} role={profile.role} pathname={pathname} />
       <div className="flex min-h-screen flex-col lg:flex-row">
-        <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} />
+        <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} isSuperAdmin={profile.is_super_admin} />
         <div key={pathname} className="app-route-content min-w-0 flex-1">{children}</div>
       </div>
     </AppRoleProvider>

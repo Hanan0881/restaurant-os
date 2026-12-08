@@ -59,7 +59,6 @@ export default function SettingsClient() {
     void supabase
       .from("restaurant_settings")
       .select("latitude, longitude, order_radius_m, restaurant_name, receipt_logo_url, receipt_address, receipt_phone, receipt_footer, heading_background_image_url, heading_background_opacity")
-      .eq("id", 1)
       .maybeSingle()
       .then(({ data, error: loadError }) => {
         if (!active) return;
@@ -129,8 +128,7 @@ export default function SettingsClient() {
     setLocationSaving(true);
     const { error: saveError } = await supabase
       .from("restaurant_settings")
-      .update({ latitude, longitude, order_radius_m: radius, updated_at: new Date().toISOString() })
-      .eq("id", 1);
+      .update({ latitude, longitude, order_radius_m: radius, updated_at: new Date().toISOString() });
     setLocationSaving(false);
     if (saveError) setLocationError(saveError.message);
     else setLocationMessage(latitude === null
@@ -151,8 +149,14 @@ export default function SettingsClient() {
       return;
     }
     setReceiptLogoUploading(true);
+    const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+    if (restaurantError || !restaurantId) {
+      setReceiptLogoUploading(false);
+      setBrandingError("Could not verify this restaurant before uploading its logo. Refresh and try again.");
+      return;
+    }
     const extension = file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "png";
-    const path = `receipt-logos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const path = `${restaurantId}/receipt-logos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     const { data, error: uploadError } = await supabase.storage.from("product-images").upload(path, file, {
       cacheControl: "3600",
       upsert: false,
@@ -168,8 +172,7 @@ export default function SettingsClient() {
     // Apply the logo immediately so the sidebar updates as soon as the upload completes.
     const { error: saveError } = await supabase
       .from("restaurant_settings")
-      .update({ receipt_logo_url: publicUrl, updated_at: new Date().toISOString() })
-      .eq("id", 1);
+      .update({ receipt_logo_url: publicUrl, updated_at: new Date().toISOString() });
     if (saveError) {
       setBrandingError(`Logo uploaded, but it could not be saved to restaurant settings: ${saveError.message}`);
       return;
@@ -191,8 +194,14 @@ export default function SettingsClient() {
       return;
     }
     setHeadingImageUploading(true);
+    const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+    if (restaurantError || !restaurantId) {
+      setHeadingImageUploading(false);
+      setBrandingError("Could not verify this restaurant before uploading its heading image. Refresh and try again.");
+      return;
+    }
     const extension = file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "jpg";
-    const path = `heading-backgrounds/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const path = `${restaurantId}/heading-backgrounds/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     const { data, error: uploadError } = await supabase.storage.from("product-images").upload(path, file, {
       cacheControl: "3600",
       upsert: false,
@@ -230,8 +239,7 @@ export default function SettingsClient() {
         heading_background_image_url: headingImageUrl.trim() || null,
         heading_background_opacity: opacity,
         updated_at: new Date().toISOString(),
-      })
-      .eq("id", 1);
+      });
     setBrandingSaving(false);
     if (saveError) {
       setBrandingError(saveError.message);
@@ -254,8 +262,7 @@ export default function SettingsClient() {
         receipt_phone: receiptPhone.trim() || null,
         receipt_footer: receiptFooter.trim() || "Thank you for your visit!",
         updated_at: new Date().toISOString(),
-      })
-      .eq("id", 1);
+      });
     setReceiptSaving(false);
     if (saveError) setReceiptError(saveError.message);
     else setReceiptMessage("Receipt settings saved. They will appear on the next printed receipt.");

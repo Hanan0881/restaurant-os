@@ -45,7 +45,6 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
       const { data: settings } = await supabase
         .from("restaurant_settings")
         .select("restaurant_name, receipt_logo_url, heading_background_image_url, heading_background_opacity")
-        .eq("id", 1)
         .maybeSingle();
       if (!settings) return;
       setRestaurantName(typeof settings.restaurant_name === "string" && settings.restaurant_name.trim() ? settings.restaurant_name.trim() : "Restaurant OS");
