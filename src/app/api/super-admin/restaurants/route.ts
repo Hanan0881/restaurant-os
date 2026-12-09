@@ -62,7 +62,7 @@ async function recordPlatformAction(
   restaurantId: string | null,
   metadata: Record<string, string | boolean | null> = {},
 ) {
-  const rpc = auth.userClient.rpc as (
+  const rpcMethod = auth.userClient.rpc as (
     functionName: "platform_record_admin_action",
     args: {
       p_action: string;
@@ -70,6 +70,7 @@ async function recordPlatformAction(
       p_metadata: Record<string, string | boolean | null>;
     },
   ) => PromiseLike<{ error: { message: string } | null }>;
+  const rpc = rpcMethod.bind(auth.userClient);
   const { error } = await rpc("platform_record_admin_action", {
     p_action: action,
     p_restaurant_id: restaurantId,
