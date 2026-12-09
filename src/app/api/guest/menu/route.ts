@@ -26,10 +26,10 @@ export async function GET(request: Request) {
     const supabase = serviceClient();
     const { data, error } = await supabase.rpc("guest_menu_for_session", { p_qr_token: token, p_session_token: sessionToken });
     if (error) return Response.json({ error: error.message, code: /visit has ended/i.test(error.message) ? "VISIT_ENDED" : undefined }, { status: /visit has ended/i.test(error.message) ? 410 : 404 });
-    const { data: table, error: tableError } = await supabase.from("restaurant_tables")
-      .select("restaurant_id").eq("qr_token", token).maybeSingle();
-    if (tableError || !table?.restaurant_id) throw new Error("Could not identify the restaurant for this table QR.");
-    const restaurantId = table.restaurant_id;
+    const { data: qrContext, error: qrContextError } = await supabase.rpc("restaurant_settings_for_qr", { p_qr_token: token });
+    const qrSettings = Array.isArray(qrContext) ? qrContext[0] : null;
+    if (qrContextError || !qrSettings?.restaurant_id) throw new Error("Could not identify the restaurant for this table QR.");
+    const restaurantId = qrSettings.restaurant_id;
     const [{ data: settings, error: settingsError }] = await Promise.all([
       supabase.from("restaurant_settings").select("latitude, longitude, restaurant_name")
         .eq("restaurant_id", restaurantId).maybeSingle(),
