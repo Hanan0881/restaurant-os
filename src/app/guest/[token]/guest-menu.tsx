@@ -467,7 +467,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           unit_price: line.price,
         }));
         const priorItems = data.order.merged && order?.order_number === data.order.order_number
-          ? order.items || []
+          ? order?.items || []
           : [];
         setCart([]);
         setCartExpanded(false);
