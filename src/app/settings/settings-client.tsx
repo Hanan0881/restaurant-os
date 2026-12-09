@@ -126,11 +126,21 @@ export default function SettingsClient() {
       return;
     }
     setLocationSaving(true);
-    const { error: saveError } = await supabase
+    const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+    if (restaurantError || !restaurantId) {
+      setLocationSaving(false);
+      setLocationError("Could not verify this restaurant before saving its location. Refresh and try again.");
+      return;
+    }
+    const { data: savedSettings, error: saveError } = await supabase
       .from("restaurant_settings")
-      .update({ latitude, longitude, order_radius_m: radius, updated_at: new Date().toISOString() });
+      .update({ latitude, longitude, order_radius_m: radius, updated_at: new Date().toISOString() })
+      .eq("restaurant_id", restaurantId)
+      .select("restaurant_id")
+      .maybeSingle();
     setLocationSaving(false);
     if (saveError) setLocationError(saveError.message);
+    else if (!savedSettings) setLocationError("No settings record was found for this restaurant.");
     else setLocationMessage(latitude === null
       ? "Location restriction removed. Guest QR orders can now be placed without GPS."
       : "Restaurant location saved. Guest QR orders must now be placed within this radius.");
@@ -170,11 +180,18 @@ export default function SettingsClient() {
     const publicUrl = supabase.storage.from("product-images").getPublicUrl(data.path).data.publicUrl;
     setReceiptLogoUrl(publicUrl);
     // Apply the logo immediately so the sidebar updates as soon as the upload completes.
-    const { error: saveError } = await supabase
+    const { data: savedSettings, error: saveError } = await supabase
       .from("restaurant_settings")
-      .update({ receipt_logo_url: publicUrl, updated_at: new Date().toISOString() });
+      .update({ receipt_logo_url: publicUrl, updated_at: new Date().toISOString() })
+      .eq("restaurant_id", restaurantId)
+      .select("restaurant_id")
+      .maybeSingle();
     if (saveError) {
       setBrandingError(`Logo uploaded, but it could not be saved to restaurant settings: ${saveError.message}`);
+      return;
+    }
+    if (!savedSettings) {
+      setBrandingError("Logo uploaded, but no settings record was found for this restaurant.");
       return;
     }
     await refreshBranding();
@@ -231,7 +248,13 @@ export default function SettingsClient() {
       return;
     }
     setBrandingSaving(true);
-    const { error: saveError } = await supabase
+    const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+    if (restaurantError || !restaurantId) {
+      setBrandingSaving(false);
+      setBrandingError("Could not verify this restaurant before saving branding. Refresh and try again.");
+      return;
+    }
+    const { data: savedSettings, error: saveError } = await supabase
       .from("restaurant_settings")
       .update({
         restaurant_name: trimmedName,
@@ -239,10 +262,17 @@ export default function SettingsClient() {
         heading_background_image_url: headingImageUrl.trim() || null,
         heading_background_opacity: opacity,
         updated_at: new Date().toISOString(),
-      });
+      })
+      .eq("restaurant_id", restaurantId)
+      .select("restaurant_id")
+      .maybeSingle();
     setBrandingSaving(false);
     if (saveError) {
       setBrandingError(saveError.message);
+      return;
+    }
+    if (!savedSettings) {
+      setBrandingError("No settings record was found for this restaurant.");
       return;
     }
     await refreshBranding();
@@ -254,7 +284,13 @@ export default function SettingsClient() {
     setReceiptError("");
     setReceiptMessage("");
     setReceiptSaving(true);
-    const { error: saveError } = await supabase
+    const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+    if (restaurantError || !restaurantId) {
+      setReceiptSaving(false);
+      setReceiptError("Could not verify this restaurant before saving receipt settings. Refresh and try again.");
+      return;
+    }
+    const { data: savedSettings, error: saveError } = await supabase
       .from("restaurant_settings")
       .update({
         receipt_logo_url: receiptLogoUrl.trim() || null,
@@ -262,9 +298,13 @@ export default function SettingsClient() {
         receipt_phone: receiptPhone.trim() || null,
         receipt_footer: receiptFooter.trim() || "Thank you for your visit!",
         updated_at: new Date().toISOString(),
-      });
+      })
+      .eq("restaurant_id", restaurantId)
+      .select("restaurant_id")
+      .maybeSingle();
     setReceiptSaving(false);
     if (saveError) setReceiptError(saveError.message);
+    else if (!savedSettings) setReceiptError("No settings record was found for this restaurant.");
     else setReceiptMessage("Receipt settings saved. They will appear on the next printed receipt.");
   }
 
