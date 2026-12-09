@@ -41,6 +41,15 @@ type GuestOrder = {
   estimated_minutes?: number | null;
   ready_at?: string | null;
   can_cancel?: boolean;
+  items?: GuestOrderLine[];
+};
+
+type GuestOrderLine = {
+  name: string;
+  quantity: number;
+  size: string;
+  modifier_summary: string;
+  unit_price: number;
 };
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
@@ -75,6 +84,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   // Order & Timer States
   const [order, setOrder] = useState<GuestOrder | null>(null);
+  const [orderItemsExpanded, setOrderItemsExpanded] = useState(false);
   const [myOrderOpen, setMyOrderOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [readyOrderStorageKey, setReadyOrderStorageKey] = useState<string | null>(null);
@@ -204,6 +214,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         if (response.ok) {
           const data = await response.json();
           restored = data.order || null;
+          if (restored && savedOrder?.order_number === restored.order_number) {
+            restored = { ...restored, items: savedOrder.items };
+          }
           if (!restored) {
             try { window.localStorage.removeItem(orderStorageKey); } catch { /* Ignore unavailable browser storage. */ }
           }
@@ -347,6 +360,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
   const selectedModifierIds = selected ? Object.values(selectedModifiers).flat() : [];
   const selectedModifierOptions = selected?.modifier_groups?.flatMap((group) => group.options.filter((option) => selectedModifierIds.includes(option.id))) || [];
+  const missingRequiredModifierGroup = selected?.modifier_groups?.find(
+    (group) => group.required && !group.options.some((option) => selectedModifierIds.includes(option.id))
+  );
   const selectedModifierExtra = selectedModifierOptions.reduce((sum, option) => sum + option.price_delta, 0);
   const selectedModifierSummary = selectedModifierOptions.map((option) => option.name).join(", ");
   const sizes = (item: Item) =>
@@ -443,6 +459,16 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       if (!response.ok) {
         setError(data.error || "Could not send your order.");
       } else {
+        const submittedItems: GuestOrderLine[] = cart.map((line) => ({
+          name: line.item.name,
+          quantity: line.quantity,
+          size: line.size,
+          modifier_summary: line.modifier_summary || "",
+          unit_price: line.price,
+        }));
+        const priorItems = data.order.merged && order?.order_number === data.order.order_number
+          ? order?.items || []
+          : [];
         setCart([]);
         setCartExpanded(false);
         setOrder({
@@ -450,7 +476,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           status: data.order.status || "Pending",
           created_at: data.order.created_at || new Date().toISOString(),
           can_cancel: data.order.status === "Pending",
+          items: [...priorItems, ...submittedItems],
         });
+        setOrderItemsExpanded(false);
         setMyOrderOpen(true);
         setNotice(data.order.merged
           ? `Items added to order ${data.order.order_number}.`
@@ -883,7 +911,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </div>
               )}
 
-              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name} · Optional</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name} · {group.required ? "Required" : "Optional"}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
 
               {/* Quantity Selector */}
               <div className="mt-5 flex items-center justify-between rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] px-4 py-3">
@@ -915,9 +943,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     ? itemSizes.find((s) => s.name === size)?.price || 0
                     : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
                 const finalPrice = Number((activePrice + selectedModifierExtra).toFixed(2));
-                const isDisabled = itemSizes.length > 1 && !size;
+                const isDisabled = (itemSizes.length > 1 && !size) || Boolean(missingRequiredModifierGroup);
                 const buttonLabel = itemSizes.length > 1 && !size
                   ? "Choose a size"
+                  : missingRequiredModifierGroup
+                    ? `Choose an option for ${missingRequiredModifierGroup.name}`
                   : selected.modifier_groups?.length
                     ? `Save selection · ${money(finalPrice * modalQty)}`
                     : `Add to Order · ${money(finalPrice * modalQty)}`;
@@ -1041,15 +1071,33 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMyOrderOpen(false);
-                  setCancelConfirm(false);
-                  window.requestAnimationFrame(() => document.getElementById("guest-menu-items")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-                }}
+                onClick={() => setOrderItemsExpanded((expanded) => !expanded)}
+                aria-expanded={orderItemsExpanded}
                 className="mt-2 w-full rounded-xl px-3 py-2 text-xs font-bold text-[#596333] underline decoration-[#748044]/40 underline-offset-2 transition hover:bg-[#748044]/10"
               >
-                View menu
+                {orderItemsExpanded ? "Hide order items" : "View order items"}
               </button>
+              {orderItemsExpanded && (
+                <div className="mt-2 rounded-2xl border border-[#748044]/20 bg-[#F7F3E8] p-3" aria-label="Items in your order">
+                  <p className="mb-2 text-sm font-black text-[#28291F]">Items in your order</p>
+                  {order.items?.length ? (
+                    <ul className="space-y-2">
+                      {order.items.map((item, index) => (
+                        <li key={`${item.name}-${item.size}-${item.modifier_summary}-${index}`} className="flex justify-between gap-3 text-sm">
+                          <span>
+                            <span className="font-bold">{item.quantity} × {item.name}</span>
+                            {item.size && <span className="block text-xs text-[#6E6B58]">{item.size}</span>}
+                            {item.modifier_summary && <span className="block text-xs text-[#6E6B58]">{item.modifier_summary}</span>}
+                          </span>
+                          <span className="shrink-0 font-semibold">{money(item.unit_price * item.quantity)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-[#6E6B58]">Item details are unavailable for this earlier order on this device.</p>
+                  )}
+                </div>
+              )}
               {order.status === "Pending" && order.can_cancel && (
                 cancelConfirm ? (
                   <div className="mt-4 rounded-2xl border border-red-700/20 bg-red-50 p-3 text-center">
