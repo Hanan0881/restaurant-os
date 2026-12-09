@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import PageHeading from "@/components/page-heading";
+import { RESTAURANT_WORKSPACE_CHANGED_EVENT } from "@/components/restaurant-branding-context";
 import { createClient } from "@/lib/supabase-browser";
 
 type Restaurant = {
@@ -118,6 +119,7 @@ export default function SuperAdminRestaurants() {
       setOpeningRestaurantId(null);
       return;
     }
+    window.dispatchEvent(new Event(RESTAURANT_WORKSPACE_CHANGED_EVENT));
     router.push("/");
     router.refresh();
   }
@@ -132,6 +134,7 @@ export default function SuperAdminRestaurants() {
       setError(clearError.message || "Could not close the selected workspace.");
       return;
     }
+    window.dispatchEvent(new Event(RESTAURANT_WORKSPACE_CHANGED_EVENT));
     setActiveWorkspaceId(null);
     setNotice("Workspace access closed. Restaurant data is no longer selected for this sign-in session.");
   }
