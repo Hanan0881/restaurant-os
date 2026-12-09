@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase-browser";
 
+export const RESTAURANT_WORKSPACE_CHANGED_EVENT = "restaurant-workspace-changed";
+
 export type RestaurantBranding = {
   restaurantName: string;
   restaurantLogoUrl: string;
@@ -45,7 +47,6 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
       const { data: settings } = await supabase
         .from("restaurant_settings")
         .select("restaurant_name, receipt_logo_url, heading_background_image_url, heading_background_opacity")
-        .eq("id", 1)
         .maybeSingle();
       if (!settings) return;
       setRestaurantName(typeof settings.restaurant_name === "string" && settings.restaurant_name.trim() ? settings.restaurant_name.trim() : "Restaurant OS");
@@ -60,6 +61,18 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
     void (async () => {
       await refreshBranding();
     })();
+  }, [refreshBranding]);
+
+  useEffect(() => {
+    const refreshForWorkspaceChange = () => {
+      setRestaurantName(defaultBranding.restaurantName);
+      setRestaurantLogoUrl("");
+      setHeadingImageUrl("");
+      setHeadingImageOpacity(defaultBranding.headingImageOpacity);
+      void refreshBranding();
+    };
+    window.addEventListener(RESTAURANT_WORKSPACE_CHANGED_EVENT, refreshForWorkspaceChange);
+    return () => window.removeEventListener(RESTAURANT_WORKSPACE_CHANGED_EVENT, refreshForWorkspaceChange);
   }, [refreshBranding]);
 
   useEffect(() => {

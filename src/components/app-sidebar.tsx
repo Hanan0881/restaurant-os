@@ -54,6 +54,7 @@ const navigation: { name: string; path: string; icon: IconName }[] = [
   { name: "Staff Access", path: "/staff", icon: "staff" },
   { name: "Staff Activity", path: "/activity", icon: "activity" },
   { name: "Settings", path: "/settings", icon: "settings" },
+  { name: "Super Admin", path: "/super-admin", icon: "staff" },
 ];
 
 const navigationIcons: Record<IconName, IconDefinition> = {
@@ -75,7 +76,7 @@ export function NavIcon({ name }: { name: IconName }) {
   return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="h-[1.35rem] w-[1.35rem] shrink-0" />;
 }
 
-export default function AppSidebar({ role, email, displayName, canManageAdmins, isRestaurantOwner }: { role: AppRole; email: string; displayName: string | null; canManageAdmins: boolean; isRestaurantOwner: boolean }) {
+export default function AppSidebar({ role, email, displayName, canManageAdmins, isRestaurantOwner, isSuperAdmin }: { role: AppRole; email: string; displayName: string | null; canManageAdmins: boolean; isRestaurantOwner: boolean; isSuperAdmin: boolean }) {
   const pathname = usePathname();
   const { restaurantName, restaurantLogoUrl } = useRestaurantBranding();
   const supabase = createClient();
@@ -158,7 +159,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
               </button>
             </div>
             <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-              {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => (
+              {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : canAccessPath(role, item.path)).map((item) => (
                 <Link
                   key={item.path}
                   href={item.path}
@@ -201,7 +202,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden">
-          {navigation.filter((item) => canAccessPath(role, item.path)).map((item) => {
+          {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : canAccessPath(role, item.path)).map((item) => {
             const active = pathname === item.path;
             return (
               <Link

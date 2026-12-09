@@ -47,6 +47,7 @@ const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
 export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
   const { restaurantName } = useRestaurantBranding();
+  const [guestRestaurantName, setGuestRestaurantName] = useState("");
   const [tableName, setTableName] = useState("");
   const tableLabel = tableName || "Visit";
   const [items, setItems] = useState<Item[]>([]);
@@ -135,6 +136,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       }
       if (!response.ok) throw new Error(data.error || "Could not open this table menu.");
       setTableName(data.table.name);
+      setGuestRestaurantName(typeof data.restaurant_name === "string" && data.restaurant_name.trim() ? data.restaurant_name.trim() : restaurantName);
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
@@ -142,7 +144,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     } finally {
       setLoading(false);
     }
-  }, [markVisitEnded, sessionToken, token, visitEnded]);
+  }, [markVisitEnded, restaurantName, sessionToken, token, visitEnded]);
 
   useEffect(() => {
     void (async () => {
@@ -577,7 +579,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </Link>
               )}
               <p className="truncate text-[10px] font-semibold uppercase tracking-[.18em] text-[#6E6B58]/75 sm:text-xs">
-                {restaurantName} · Guest menu{preview ? " preview" : ""}
+                {guestRestaurantName || restaurantName} · Guest menu{preview ? " preview" : ""}
               </p>
               <h1 className="mt-0.5 text-xl font-black sm:text-2xl">Menu</h1>
               <p className="text-xs text-[#6E6B58] sm:text-sm">{tableName ? `${tableName} · Dine in` : "Opening table…"}</p>

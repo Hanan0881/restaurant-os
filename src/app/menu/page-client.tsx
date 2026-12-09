@@ -271,8 +271,14 @@ export default function MenuPage() {
     setError("");
     let savedImageUrl = dealImageUrl || null;
     if (dealImageFile) {
+      const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+      if (restaurantError || !restaurantId) {
+        setError("Could not verify this restaurant before uploading the deal picture. Refresh and try again.");
+        setSaving(false);
+        return;
+      }
       const extension = dealImageFile.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const imagePath = `menu-deals/${crypto.randomUUID()}.${extension}`;
+      const imagePath = `${restaurantId}/menu-deals/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from("product-images").upload(imagePath, dealImageFile, {
         cacheControl: "3600",
         contentType: dealImageFile.type,
@@ -348,8 +354,14 @@ export default function MenuPage() {
 
     let savedImageUrl = imageUrl || null;
     if (imageFile) {
+      const { data: restaurantId, error: restaurantError } = await supabase.rpc("current_restaurant_id");
+      if (restaurantError || !restaurantId) {
+        setError("Could not verify this restaurant before uploading the menu picture. Refresh and try again.");
+        setSaving(false);
+        return;
+      }
       const extension = imageFile.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const imagePath = `menu-items/${crypto.randomUUID()}.${extension}`;
+      const imagePath = `${restaurantId}/menu-items/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from("product-images")
         .upload(imagePath, imageFile, {
