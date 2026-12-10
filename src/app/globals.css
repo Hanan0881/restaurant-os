@@ -614,6 +614,34 @@ main :is(input, select, textarea):focus-visible {
 .pos-add-button:focus-visible { outline-color: var(--theme-focus); }
 .pos-add-button:disabled { color: var(--muted); }
 
+.sidebar-chevron-control {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--theme-border) 80%, var(--theme-primary));
+  border-radius: 9999px;
+  color: var(--theme-primary);
+  background: color-mix(in srgb, var(--surface-raised) 74%, transparent);
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, width 200ms ease, opacity 160ms ease;
+}
+.sidebar-chevron-control:hover,
+.sidebar-chevron-control:focus-visible {
+  color: var(--theme-button-text);
+  background: var(--theme-button);
+  border-color: var(--theme-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 16%, transparent), 0 3px 10px color-mix(in srgb, var(--theme-primary) 20%, transparent);
+}
+.sidebar-chevron-control:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
+.sidebar-chevron-control-desktop { width: 0; flex-basis: 0; overflow: hidden; opacity: 0; border-color: transparent; background: transparent; }
+.group\/sidebar:hover .sidebar-chevron-control-desktop,
+.group\/sidebar:focus-within .sidebar-chevron-control-desktop { width: 1.75rem; flex-basis: 1.75rem; opacity: 1; }
+.sidebar-chevron-control-mobile { width: 2rem; height: 2rem; flex-basis: 2rem; }
+.sidebar-chevron-icon { width: .7rem; height: .7rem; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.sidebar-chevron-icon.is-expanded { transform: rotate(180deg); }
+
 /* ── Staggered Entrance & Smooth Hover Animations Across All Pages ── */
 main > div > section,
 main > section,

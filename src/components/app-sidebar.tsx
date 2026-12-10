@@ -142,8 +142,8 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
               <NavIcon name={item.icon} />
               <span className={linkText}>{item.name}</span>
             </Link>
-            {children.length > 0 && <button type="button" aria-label={`${expandedGroups[item.path] ? "Collapse" : "Expand"} ${item.name}`} aria-expanded={Boolean(expandedGroups[item.path])} onClick={() => setExpandedGroups((current) => ({ ...current, [item.path]: !current[item.path] }))} className={isMobile ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#240c16]/65 hover:bg-white/50" : "flex h-8 w-0 shrink-0 items-center justify-center overflow-hidden p-0 text-[#240c16]/65 opacity-0 transition-all group-hover/sidebar:w-8 group-hover/sidebar:opacity-100 hover:bg-white/50"}>
-              <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className={`h-3 w-3 transition-transform ${expandedGroups[item.path] ? "rotate-180" : ""}`} />
+            {children.length > 0 && <button type="button" aria-label={`${expandedGroups[item.path] ? "Collapse" : "Expand"} ${item.name}`} aria-expanded={Boolean(expandedGroups[item.path])} onClick={() => setExpandedGroups((current) => ({ ...current, [item.path]: !current[item.path] }))} className={`sidebar-chevron-control ${isMobile ? "sidebar-chevron-control-mobile" : "sidebar-chevron-control-desktop"}`}>
+              <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className={`sidebar-chevron-icon ${expandedGroups[item.path] ? "is-expanded" : ""}`} />
             </button>}
           </div>
           {children.length > 0 && expandedGroups[item.path] && <div className={isMobile ? "ml-4 space-y-0.5 border-l border-[#9f1d48]/15 pl-2" : "ml-2 space-y-0.5 border-l border-[#9f1d48]/15 pl-1"}>
