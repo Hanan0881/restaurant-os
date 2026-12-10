@@ -126,8 +126,8 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
   function renderNavigation(isMobile: boolean) {
     const visibleItems = navigation.filter((item) => canSeePath(item.path) || item.children?.some((child) => canSeePath(child.path)));
     const linkBase = isMobile
-      ? "flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[0.94rem] font-medium transition"
-      : "flex min-w-0 flex-1 items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3";
+      ? "sidebar-nav-link flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[0.94rem] font-medium transition"
+      : "sidebar-nav-link flex min-w-0 flex-1 items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3";
     const linkText = isMobile
       ? "min-w-0 truncate"
       : "w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100";
