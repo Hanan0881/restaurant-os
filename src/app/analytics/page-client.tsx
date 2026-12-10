@@ -119,8 +119,25 @@ export default function AnalyticsPage() {
     }
 
     const currentOrders = (data || []) as OrderRow[];
-    setOrders(currentOrders);
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session?.access_token) {
+      setError("Your sign-in session expired. Sign in again to load archived sales history.");
+      setOrders([]); setItems([]); setLoading(false); return;
+    }
+    const archiveResponse = await fetch(`/api/analytics/archived-orders?from=${encodeURIComponent(start.toISOString())}&to=${encodeURIComponent(end.toISOString())}`, {
+      headers: { Authorization: `Bearer ${sessionData.session.access_token}` }, cache: "no-store",
+    });
+    const archivePayload = await archiveResponse.json().catch(() => ({})) as { orders?: OrderRow[]; items?: OrderItemRow[]; error?: string };
+    if (!archiveResponse.ok) {
+      setError(archivePayload.error || "Could not load archived sales history.");
+      setOrders([]); setItems([]); setLoading(false); return;
+    }
+    const archivedOrders = (archivePayload.orders || []) as OrderRow[];
+    const archivedItems = (archivePayload.items || []) as OrderItemRow[];
+    const allOrders = [...currentOrders, ...archivedOrders].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    setOrders(allOrders);
 
+    let activeItems: OrderItemRow[] = [];
     if (currentOrders.length) {
       const { data: itemData, error: itemError } = await supabase
         .from("order_items")
@@ -129,16 +146,15 @@ export default function AnalyticsPage() {
 
       if (itemError) {
         setError(itemError.message);
-        setItems([]);
+        activeItems = [];
       } else {
-        setItems((itemData || []) as OrderItemRow[]);
+        activeItems = (itemData || []) as OrderItemRow[];
       }
-    } else {
-      setItems([]);
     }
+    setItems([...activeItems, ...archivedItems]);
 
     const uniqueCustomers = new Set(
-      currentOrders
+      allOrders
         .filter((order) => order.status !== "Cancelled")
         .map((order) => order.customer_id
           ? `id:${order.customer_id}`
@@ -150,7 +166,7 @@ export default function AnalyticsPage() {
     setCustomerCount(uniqueCustomers.size);
 
     const points = createSalesPoints(period, now);
-    currentOrders.forEach((order) => {
+    allOrders.forEach((order) => {
       if (order.payment_status !== "Paid" || order.status === "Cancelled") return;
       const index = salesPointIndex(period, new Date(order.created_at));
       if (points[index]) points[index].amount += Number(order.total_amount || 0);
