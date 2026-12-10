@@ -41,63 +41,27 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
   const [message, setMessage] = useState("");
   const [history, setHistory] = useState<Transaction[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [showAllHistory, setShowAllHistory] = useState(false);
   const [hasMoreHistory, setHasMoreHistory] = useState(false);
+  const pageSize = 20;
 
-  const loadHistory = useCallback(async (loadAll = false) => {
+  const loadHistory = useCallback(async (from = 0, append = false) => {
     setHistoryLoading(true);
+    const { data, error } = await supabase
+      .from("inventory_transactions")
+      .select("id, inventory_item_id, order_number, transaction_type, quantity_change, quantity_before, quantity_after, reason, created_at")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + pageSize);
 
-    if (!loadAll) {
-      const { data, error } = await supabase
-        .from("inventory_transactions")
-        .select(
-          "id, inventory_item_id, order_number, transaction_type, quantity_change, quantity_before, quantity_after, reason, created_at"
-        )
-        .order("created_at", { ascending: false })
-        .limit(9);
-
-      if (error) {
-        setError(error.message);
-      } else {
-        const recentTransactions = (data || []) as Transaction[];
-        setHistory(recentTransactions.slice(0, 8));
-        setHasMoreHistory(recentTransactions.length > 8);
-        setShowAllHistory(false);
-      }
-    } else {
-      const allTransactions: Transaction[] = [];
-      const pageSize = 1000;
-      let from = 0;
-      let failed = false;
-
-      while (true) {
-        const { data, error } = await supabase
-          .from("inventory_transactions")
-          .select(
-            "id, inventory_item_id, order_number, transaction_type, quantity_change, quantity_before, quantity_after, reason, created_at"
-          )
-          .order("created_at", { ascending: false })
-          .range(from, from + pageSize - 1);
-
-        if (error) {
-          setError(error.message);
-          failed = true;
-          break;
-        }
-
-        const page = (data || []) as Transaction[];
-        allTransactions.push(...page);
-        if (page.length < pageSize) break;
-        from += pageSize;
-      }
-
-      if (!failed) {
-        setHistory(allTransactions);
-        setHasMoreHistory(false);
-        setShowAllHistory(true);
-      }
+    if (error) setError(error.message);
+    else {
+      const page = ((data || []) as Transaction[]).slice(0, pageSize);
+      setHistory((current) => {
+        const existingIds = new Set(current.map((entry) => entry.id));
+        return append ? [...current, ...page.filter((entry) => !existingIds.has(entry.id))] : page;
+      });
+      setHasMoreHistory((data || []).length > pageSize);
     }
-
     setHistoryLoading(false);
   }, []);
 
@@ -105,7 +69,7 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
 
   useEffect(() => {
     void (async () => {
-      await loadHistory(false);
+      await loadHistory(0);
     })();
   }, [loadHistory]);
 
@@ -194,7 +158,7 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
     setReason("");
 
     await onRefresh();
-    await loadHistory(showAllHistory);
+    await loadHistory(0);
 
     setSaving(false);
   }
@@ -331,12 +295,12 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
           <div>
             <h2 className="text-xl font-bold">Transaction History</h2>
             <p className="mt-1 text-sm text-[#6A695A]">
-              {showAllHistory ? `All ${history.length} inventory movements` : "Latest 8 inventory movements"}
+              {history.length ? `Latest ${history.length} inventory movements` : "Latest inventory movements"}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => void loadHistory(showAllHistory)}
+            onClick={() => void loadHistory(0)}
             disabled={historyLoading}
             className="rounded-lg border border-[#414923] px-4 py-2 text-sm hover:bg-[#E7E1D0] disabled:opacity-50"
           >
@@ -404,31 +368,19 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
           </table>
         </div>
 
-        {hasMoreHistory && !showAllHistory && (
+        {hasMoreHistory && (
           <div className="border-t border-[#414923] p-4 text-center">
             <button
               type="button"
-              onClick={() => void loadHistory(true)}
+              onClick={() => void loadHistory(history.length, true)}
               disabled={historyLoading}
               className="rounded-lg border border-[#414923] px-5 py-3 text-sm font-semibold text-[#28291F] hover:bg-[#E7E1D0] disabled:opacity-50"
             >
-              {historyLoading ? "Loading history…" : "Go on to see all history"}
+              {historyLoading ? "Loading…" : "See More"}
             </button>
           </div>
         )}
 
-        {showAllHistory && history.length > 8 && (
-          <div className="border-t border-[#414923] p-4 text-center">
-            <button
-              type="button"
-              onClick={() => void loadHistory(false)}
-              disabled={historyLoading}
-              className="rounded-lg border border-[#414923] px-5 py-3 text-sm font-semibold text-[#28291F] hover:bg-[#E7E1D0] disabled:opacity-50"
-            >
-              Show latest 8
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );
