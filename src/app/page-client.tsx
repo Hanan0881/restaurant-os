@@ -177,7 +177,8 @@ export default function Dashboard() {
         else if (period === "This Year") index = orderDate.getMonth();
         else if (period === "This Month") index = orderDate.getDate() - 1;
         else index = Math.round((startOfDay(orderDate).getTime() - startOfDay(now).getTime()) / 86_400_000) + 6;
-        if (points[index]) points[index].amount += Number(order.total_amount || 0);
+        const amount = Number(order.total_amount || 0);
+        if (points[index] && Number.isFinite(amount)) points[index].amount += amount;
       });
       const statusSummary = ["Completed", "Preparing", "Pending"].reduce<Record<string, number>>((result, status) => {
         result[status] = orderRows.filter((order) => order.status === status).length;
@@ -476,7 +477,6 @@ export default function Dashboard() {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
-                      pathLength="1"
                       className="ros-chart-draw"
                     />
                   )}
