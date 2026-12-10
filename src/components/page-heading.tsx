@@ -15,7 +15,7 @@ type PageHeadingProps = {
 export default function PageHeading({ title, subtitle, action, compact = false }: PageHeadingProps) {
   const { restaurantName, restaurantLogoUrl, headingImageUrl, headingImageOpacity } = useRestaurantBranding();
   return (
-    <div className={`ros-glass-card relative isolate overflow-hidden ${compact ? "mb-0" : "mb-8"} flex flex-wrap items-center justify-between gap-4 rounded-2xl ${compact ? "px-4 py-3" : "px-5 py-5 sm:px-6"}`}>
+    <div className={`ros-glass-card ${compact ? "page-heading-compact" : ""} relative isolate overflow-hidden ${compact ? "mb-0" : "mb-8"} flex flex-wrap items-center justify-between gap-4 rounded-2xl ${compact ? "px-4 py-3" : "px-5 py-5 sm:px-6"}`}>
       {headingImageUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center" style={{ backgroundImage: `url("${headingImageUrl.replaceAll('"', "%22")}")`, opacity: headingImageOpacity / 100 }} />}
       <div aria-hidden="true" className="page-heading-theme-overlay pointer-events-none absolute inset-0 z-0" />
       <div aria-hidden="true" className="heading-glow page-heading-theme-glow pointer-events-none absolute -right-10 -top-16 z-0 h-44 w-56 rounded-full blur-3xl" />

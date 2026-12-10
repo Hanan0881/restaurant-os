@@ -126,8 +126,8 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
   function renderNavigation(isMobile: boolean) {
     const visibleItems = navigation.filter((item) => canSeePath(item.path) || item.children?.some((child) => canSeePath(child.path)));
     const linkBase = isMobile
-      ? "sidebar-nav-link flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[0.94rem] font-medium transition"
-      : "sidebar-nav-link flex min-w-0 flex-1 items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3";
+      ? "sidebar-nav-link flex w-full min-w-0 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[0.94rem] font-medium transition"
+      : "sidebar-nav-link flex w-full min-w-0 items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3";
     const linkText = isMobile
       ? "min-w-0 truncate"
       : "w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100";
@@ -137,14 +137,14 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
         const children = item.children?.filter((child) => canSeePath(child.path)) || [];
         const active = pathname === item.path || children.some((child) => pathname === child.path);
         const selectedClass = active ? "active-nav-item font-semibold" : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]";
-        const parentLink = `${linkBase} ${selectedClass}`;
+        const parentLink = `${linkBase} ${selectedClass} ${children.length > 0 ? (isMobile ? "pr-10" : "group-hover/sidebar:pr-10") : ""}`;
         return <div key={item.path} className="space-y-0.5">
-          <div className="flex min-w-0 items-center gap-0">
+          <div className="relative min-w-0">
             <Link href={item.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} className={parentLink} aria-current={pathname === item.path ? "page" : undefined}>
               <NavIcon name={item.icon} />
               <span className={linkText}>{item.name}</span>
             </Link>
-            {children.length > 0 && <button type="button" aria-label={`${expandedGroups[item.path] ? "Collapse" : "Expand"} ${item.name}`} aria-expanded={Boolean(expandedGroups[item.path])} onClick={() => setExpandedGroups((current) => ({ ...current, [item.path]: !current[item.path] }))} className={`sidebar-chevron-control ${isMobile ? "sidebar-chevron-control-mobile" : "sidebar-chevron-control-desktop"}`}>
+            {children.length > 0 && <button type="button" aria-label={`${expandedGroups[item.path] ? "Collapse" : "Expand"} ${item.name}`} aria-expanded={Boolean(expandedGroups[item.path])} onClick={() => setExpandedGroups((current) => ({ ...current, [item.path]: !current[item.path] }))} className={`sidebar-chevron-control absolute right-1 top-1/2 z-10 -translate-y-1/2 ${isMobile ? "sidebar-chevron-control-mobile" : "sidebar-chevron-control-desktop"}`}>
               <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className={`sidebar-chevron-icon ${expandedGroups[item.path] ? "is-expanded" : ""}`} />
             </button>}
           </div>

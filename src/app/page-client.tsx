@@ -304,7 +304,7 @@ export default function Dashboard() {
         {/* Header */}
         <header className="ros-glass-card relative isolate mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl px-5 py-4 sm:px-6">
           {headingImageUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center" style={{ backgroundImage: `url("${headingImageUrl.replaceAll('"', "%22")}")`, opacity: headingImageOpacity / 100 }} />}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-[#ffe3ef]/70 via-[#fff1f7]/50 to-[#ffbfd8]/60" />
+          <div aria-hidden="true" className="page-heading-theme-overlay pointer-events-none absolute inset-0 z-0" />
           <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
 
             <div>

@@ -250,8 +250,8 @@ body {
 }
 
 @keyframes ros-pulse {
-  0%, 100% { box-shadow: 0 4px 16px rgba(159, 29, 72, 0.42); }
-  50% { box-shadow: 0 6px 28px rgba(217, 59, 107, 0.78); }
+  0%, 100% { box-shadow: 0 4px 16px color-mix(in srgb, var(--theme-primary) 24%, transparent); }
+  50% { box-shadow: 0 6px 28px color-mix(in srgb, var(--theme-primary) 38%, transparent); }
 }
 
 @keyframes page-arrive {
@@ -606,8 +606,11 @@ main :is(input, select, textarea):focus-visible {
 :root [class*="hover:bg-white/"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 14%, var(--surface-raised)); }
 :root .ros-glass-sidebar [class*="hover:bg-white/50"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 14%, transparent); }
 :root .ros-glass-sidebar .sidebar-nav-link:not(.active-nav-item) { color: var(--foreground) !important; }
+:root .ros-glass-sidebar .sidebar-nav-link:hover .sidebar-nav-icon { color: var(--theme-primary); }
 :root .ros-glass-sidebar.border-b { border-bottom-color: var(--theme-border); }
-:root .page-heading-theme-overlay { background: linear-gradient(90deg, color-mix(in srgb, var(--theme-secondary) 58%, var(--surface-raised)) 0%, color-mix(in srgb, var(--theme-accent) 42%, var(--surface-raised)) 52%, color-mix(in srgb, var(--theme-primary) 52%, var(--surface-raised)) 100%); }
+:root .page-heading-theme-overlay { background: linear-gradient(90deg, color-mix(in srgb, var(--theme-secondary) 24%, transparent), color-mix(in srgb, var(--theme-accent) 16%, transparent), color-mix(in srgb, var(--theme-primary) 22%, transparent)); }
+:root .page-heading-compact { background: color-mix(in srgb, var(--surface-raised) 24%, transparent) !important; }
+:root .page-heading-compact::before { background: none; }
 :root .page-heading-theme-glow { background: color-mix(in srgb, var(--theme-accent) 28%, transparent); }
 :root .page-heading-brand-mark { background: linear-gradient(135deg, var(--theme-button), var(--theme-primary)); box-shadow: 0 10px 24px color-mix(in srgb, var(--theme-primary) 24%, transparent); }
 .pos-add-button { background: color-mix(in srgb, var(--theme-button) 20%, var(--surface-raised)); color: var(--theme-primary); border: 1px solid color-mix(in srgb, var(--theme-border) 72%, var(--theme-accent)); }
