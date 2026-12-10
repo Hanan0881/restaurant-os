@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
@@ -21,6 +21,7 @@ import {
   faXmark,
   faGear,
   faCashRegister,
+  faChevronDown,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
@@ -45,26 +46,34 @@ export type IconName =
   | "activity"
   | "settings";
 
-const navigation: { name: string; path: string; icon: IconName }[] = [
+type NavigationItem = { name: string; path: string; icon: IconName };
+type NavigationEntry = NavigationItem & { children?: NavigationItem[] };
+
+const navigation: NavigationEntry[] = [
   { name: "Dashboard", path: "/", icon: "dashboard" },
   { name: "Orders", path: "/orders", icon: "orders" },
   { name: "POS System", path: "/pos", icon: "pos" },
-  { name: "Menu", path: "/menu", icon: "menu" },
-  { name: "Recipes", path: "/recipes", icon: "recipes" },
-  { name: "Inventory", path: "/inventory", icon: "inventory" },
-  { name: "Suppliers", path: "/suppliers", icon: "suppliers" },
-  { name: "Purchases", path: "/purchases", icon: "purchases" },
-  { name: "Supplier Payments", path: "/supplier-payments", icon: "supplier-payments" },
-  { name: "Recipe Costing", path: "/recipe-costing", icon: "recipe-costing" },
-  { name: "Tables", path: "/tables", icon: "tables" },
   { name: "Kitchen Display", path: "/kitchen", icon: "pos" },
+  { name: "Menu", path: "/menu", icon: "menu" },
+  { name: "Tables", path: "/tables", icon: "tables" },
+  { name: "Inventory", path: "/inventory", icon: "inventory", children: [
+    { name: "Suppliers", path: "/suppliers", icon: "suppliers" },
+    { name: "Purchases", path: "/purchases", icon: "purchases" },
+    { name: "Supplier Payments", path: "/supplier-payments", icon: "supplier-payments" },
+  ] },
+  { name: "Recipes", path: "/recipes", icon: "recipes", children: [
+    { name: "Recipe Management", path: "/recipes", icon: "recipes" },
+    { name: "Recipe Costing", path: "/recipe-costing", icon: "recipe-costing" },
+  ] },
   { name: "Customers", path: "/customers", icon: "customers" },
   { name: "Analytics", path: "/analytics", icon: "analytics" },
-  { name: "Archived Orders", path: "/archived-orders", icon: "archives" },
-  { name: "Staff Access", path: "/staff", icon: "staff" },
-  { name: "Staff Activity", path: "/activity", icon: "activity" },
-  { name: "Settings", path: "/settings", icon: "settings" },
-  { name: "Super Admin", path: "/super-admin", icon: "staff" },
+  { name: "Staff Access", path: "/staff", icon: "staff", children: [
+    { name: "Staff Management", path: "/staff", icon: "staff" },
+    { name: "Staff Activity", path: "/activity", icon: "activity" },
+  ] },
+  { name: "Settings", path: "/settings", icon: "settings", children: [
+    { name: "Archived Orders", path: "/archived-orders", icon: "archives" },
+  ] },
 ];
 
 const navigationIcons: Record<IconName, IconDefinition> = {
@@ -96,8 +105,57 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
   const { restaurantName, restaurantLogoUrl } = useRestaurantBranding();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => Object.fromEntries(
+    navigation.filter((item) => item.children?.some((child) => child.path === pathname)).map((item) => [item.path, true]),
+  ));
   const accountTitle = displayName?.trim() || (role === "admin" ? (isRestaurantOwner ? "Restaurant Owner" : "Administrator") : email);
   const accountRole = role === "admin" ? (isRestaurantOwner ? "Restaurant Owner" : canManageAdmins ? "First Administrator" : "Second Administrator") : roleLabels[role];
+
+  useEffect(() => {
+    const activeGroup = navigation.find((item) => item.children?.some((child) => child.path === pathname));
+    if (activeGroup) setExpandedGroups((current) => ({ ...current, [activeGroup.path]: true }));
+  }, [pathname]);
+
+  function canSeePath(path: string) {
+    if (path === "/archived-orders") return isRestaurantOwner || isSuperAdmin;
+    return canAccessPath(role, path);
+  }
+
+  function renderNavigation(isMobile: boolean) {
+    const visibleItems = navigation.filter((item) => canSeePath(item.path) || item.children?.some((child) => canSeePath(child.path)));
+    const linkBase = isMobile
+      ? "flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[0.94rem] font-medium transition"
+      : "flex min-w-0 flex-1 items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3";
+    const linkText = isMobile
+      ? "min-w-0 truncate"
+      : "w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100";
+
+    return <>
+      {visibleItems.map((item) => {
+        const children = item.children?.filter((child) => canSeePath(child.path)) || [];
+        const active = pathname === item.path || children.some((child) => pathname === child.path);
+        const selectedClass = active ? "active-nav-item font-semibold" : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]";
+        const parentLink = `${linkBase} ${selectedClass}`;
+        return <div key={item.path} className="space-y-0.5">
+          <div className="flex min-w-0 items-center gap-0">
+            <Link href={item.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} className={parentLink} aria-current={pathname === item.path ? "page" : undefined}>
+              <NavIcon name={item.icon} />
+              <span className={linkText}>{item.name}</span>
+            </Link>
+            {children.length > 0 && <button type="button" aria-label={`${expandedGroups[item.path] ? "Collapse" : "Expand"} ${item.name}`} aria-expanded={Boolean(expandedGroups[item.path])} onClick={() => setExpandedGroups((current) => ({ ...current, [item.path]: !current[item.path] }))} className={isMobile ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#240c16]/65 hover:bg-white/50" : "flex h-8 w-0 shrink-0 items-center justify-center overflow-hidden p-0 text-[#240c16]/65 opacity-0 transition-all group-hover/sidebar:w-8 group-hover/sidebar:opacity-100 hover:bg-white/50"}>
+              <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className={`h-3 w-3 transition-transform ${expandedGroups[item.path] ? "rotate-180" : ""}`} />
+            </button>}
+          </div>
+          {children.length > 0 && expandedGroups[item.path] && <div className={isMobile ? "ml-4 space-y-0.5 border-l border-[#9f1d48]/15 pl-2" : "ml-2 space-y-0.5 border-l border-[#9f1d48]/15 pl-1"}>
+            {children.map((child) => <Link key={child.path} href={child.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} aria-current={pathname === child.path ? "page" : undefined} className={`${linkBase} ${pathname === child.path ? "active-nav-item font-semibold" : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"}`}>
+              <NavIcon name={child.icon} /><span className={linkText}>{child.name}</span>
+            </Link>)}
+          </div>}
+        </div>;
+      })}
+      {isSuperAdmin && <Link href="/super-admin" onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} className={`${linkBase} ${pathname === "/super-admin" ? "active-nav-item font-semibold" : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"}`}><NavIcon name="staff" /><span className={linkText}>Super Admin</span></Link>}
+    </>;
+  }
 
   async function handleLogout() {
     try {
@@ -174,21 +232,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
               </button>
             </div>
             <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-              {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : item.path === "/archived-orders" ? (isRestaurantOwner || isSuperAdmin) : canAccessPath(role, item.path)).map((item) => (
-                <Link
-                  key={item.path}
-                  href={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-[0.94rem] font-medium transition ${
-                    pathname === item.path
-                      ? "active-nav-item font-semibold"
-                      : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]"
-                  }`}
-                >
-                  <NavIcon name={item.icon} />
-                  <span>{item.name}</span>
-                </Link>
-              ))}
+              {renderNavigation(true)}
             </nav>
             <div className="mt-4 border-t border-[#9f1d48]/15 pt-4">
               <p className="truncate text-sm font-semibold text-[#240c16]">{accountTitle}</p>
@@ -217,25 +261,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden">
-          {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : item.path === "/archived-orders" ? (isRestaurantOwner || isSuperAdmin) : canAccessPath(role, item.path)).map((item) => {
-            const active = pathname === item.path;
-            return (
-              <Link
-                key={item.path}
-                href={item.path}
-                className={`flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 ${
-                  active
-                    ? "active-nav-item font-semibold"
-                    : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"
-                }`}
-              >
-                <NavIcon name={item.icon} />
-                <span className="w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
-                  {item.name}
-                </span>
-              </Link>
-            );
-          })}
+          {renderNavigation(false)}
         </nav>
 
         <div className="mt-3 shrink-0 space-y-2 border-t border-[#9f1d48]/15 pt-4">
