@@ -36,6 +36,7 @@ export type IconName =
   | "tables"
   | "customers"
   | "analytics"
+  | "archives"
   | "staff"
   | "activity"
   | "settings";
@@ -51,6 +52,7 @@ const navigation: { name: string; path: string; icon: IconName }[] = [
   { name: "Kitchen Display", path: "/kitchen", icon: "pos" },
   { name: "Customers", path: "/customers", icon: "customers" },
   { name: "Analytics", path: "/analytics", icon: "analytics" },
+  { name: "Archived Orders", path: "/archived-orders", icon: "archives" },
   { name: "Staff Access", path: "/staff", icon: "staff" },
   { name: "Staff Activity", path: "/activity", icon: "activity" },
   { name: "Settings", path: "/settings", icon: "settings" },
@@ -67,6 +69,7 @@ const navigationIcons: Record<IconName, IconDefinition> = {
   tables: faTable,
   customers: faUsers,
   analytics: faChartLine,
+  archives: faClockRotateLeft,
   staff: faUserGear,
   activity: faClockRotateLeft,
   settings: faGear,
@@ -159,7 +162,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
               </button>
             </div>
             <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-              {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : canAccessPath(role, item.path)).map((item) => (
+              {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : item.path === "/archived-orders" ? (isRestaurantOwner || isSuperAdmin) : canAccessPath(role, item.path)).map((item) => (
                 <Link
                   key={item.path}
                   href={item.path}
@@ -195,14 +198,14 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
           <div className={`ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
             {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />}
           </div>
-          <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+          <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
             <h1 className="max-w-[150px] truncate text-lg font-extrabold leading-tight tracking-tight text-[#240c16]">{restaurantName}</h1>
             <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#240c16]/65">Management System</p>
           </div>
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden">
-          {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : canAccessPath(role, item.path)).map((item) => {
+          {navigation.filter((item) => item.path === "/super-admin" ? isSuperAdmin : item.path === "/archived-orders" ? (isRestaurantOwner || isSuperAdmin) : canAccessPath(role, item.path)).map((item) => {
             const active = pathname === item.path;
             return (
               <Link
@@ -215,7 +218,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
                 }`}
               >
                 <NavIcon name={item.icon} />
-                <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+                <span className="w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
                   {item.name}
                 </span>
               </Link>
@@ -229,7 +232,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
             className="flex w-full items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-left text-sm font-semibold text-[#c82848] transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 hover:bg-white/45"
           >
             <FontAwesomeIcon icon={faArrowRightFromBracket} className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+            <span className="w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
               Logout
             </span>
           </button>
@@ -238,7 +241,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-xs font-bold text-white shadow-md shadow-[#9f1d48]/30">
               {(accountTitle.charAt(0) || "U").toUpperCase()}
             </div>
-            <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+            <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
               <p className="truncate text-xs font-semibold text-[#240c16]">{accountTitle}</p>
               <p className="truncate text-[11px] text-[#240c16]/60">{accountRole}</p>
             </div>
