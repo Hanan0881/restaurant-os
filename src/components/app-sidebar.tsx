@@ -97,7 +97,9 @@ const navigationIcons: Record<IconName, IconDefinition> = {
 };
 
 export function NavIcon({ name }: { name: IconName }) {
-  return <FontAwesomeIcon icon={navigationIcons[name]} aria-hidden="true" className="h-[1.35rem] w-[1.35rem] shrink-0" />;
+  return <span className="sidebar-nav-icon" aria-hidden="true">
+    <FontAwesomeIcon icon={navigationIcons[name]} className="sidebar-nav-icon-svg" />
+  </span>;
 }
 
 export default function AppSidebar({ role, email, displayName, canManageAdmins, isRestaurantOwner, isSuperAdmin }: { role: AppRole; email: string; displayName: string | null; canManageAdmins: boolean; isRestaurantOwner: boolean; isSuperAdmin: boolean }) {
@@ -249,13 +251,13 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
       )}
 
       {/* Desktop Hover-Expand Frosted Glass Sidebar */}
-      <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[224px] lg:flex">
+      <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[248px] lg:flex">
         <div className="mb-8 flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3">
           <div className={`ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
             {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />}
           </div>
           <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
-            <h1 className="max-w-[150px] truncate text-lg font-extrabold leading-tight tracking-tight text-[#240c16]">{restaurantName}</h1>
+            <h1 className="whitespace-nowrap text-lg font-extrabold leading-tight tracking-tight text-[#240c16]">{restaurantName}</h1>
             <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#240c16]/65">Management System</p>
           </div>
         </div>

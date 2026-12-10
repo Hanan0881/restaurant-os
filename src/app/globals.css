@@ -619,6 +619,7 @@ main :is(input, select, textarea):focus-visible {
   width: 1.75rem;
   height: 1.75rem;
   flex: 0 0 1.75rem;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border: 1px solid color-mix(in srgb, var(--theme-border) 80%, var(--theme-primary));
@@ -639,8 +640,10 @@ main :is(input, select, textarea):focus-visible {
 .group\/sidebar:hover .sidebar-chevron-control-desktop,
 .group\/sidebar:focus-within .sidebar-chevron-control-desktop { width: 1.75rem; flex-basis: 1.75rem; opacity: 1; }
 .sidebar-chevron-control-mobile { width: 2rem; height: 2rem; flex-basis: 2rem; }
-.sidebar-chevron-icon { width: .7rem; height: .7rem; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.sidebar-chevron-icon { width: .75rem; height: .75rem; flex: 0 0 .75rem; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 .sidebar-chevron-icon.is-expanded { transform: rotate(180deg); }
+.sidebar-nav-icon { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; color: inherit; opacity: 1; }
+.sidebar-nav-icon-svg { display: block; width: 22px; height: 22px; flex: none; opacity: 1; }
 
 /* ── Staggered Entrance & Smooth Hover Animations Across All Pages ── */
 main > div > section,
