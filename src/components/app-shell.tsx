@@ -11,6 +11,7 @@ import WaiterActivityNotifications from "./waiter-activity-notifications";
 import KitchenActivityNotifications from "./kitchen-activity-notifications";
 
 type StaffProfile = {
+  userId: string;
   role: AppRole;
   isRestaurantOwner: boolean;
   email: string;
@@ -38,104 +39,144 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<StaffProfile | null>(null);
+  const profileRef = useRef<StaffProfile | null>(null);
   const [accessError, setAccessError] = useState("");
 
   useEffect(() => {
     let active = true;
     let checkingSession = false;
+    let queuedAuthCheck = false;
+    let authEventVersion = 0;
 
-    async function checkSession() {
-      if (checkingSession) return;
-      checkingSession = true;
+    async function verifySession(version: number) {
+      const isCurrent = () => active && version === authEventVersion;
       try {
-      if (isGuestRoute) {
-        setAuthReady(true);
-        return;
-      }
-      const { data, error } = await withTimeout(
-        supabase.auth.getUser(),
-        10000,
-        "Supabase did not respond in time. Check the phone’s internet connection and try again."
-      );
-      if (!active) return;
+        if (isGuestRoute) {
+          setAuthReady(true);
+          return;
+        }
+        const { data, error } = await withTimeout(
+          supabase.auth.getUser(),
+          10000,
+          "Supabase did not respond in time. Check the phone’s internet connection and try again."
+        );
+        if (!isCurrent()) return;
 
-      if (error || !data.user) {
-        setProfile(null);
-        setAccessError("");
-        await supabase.auth.signOut({ scope: "local" });
-        if (!active) return;
-        setAuthReady(true);
-        if (currentPathRef.current !== "/login") router.replace("/login");
-        return;
-      }
+        if (error || !data.user) {
+          profileRef.current = null;
+          setProfile(null);
+          setAccessError("");
+          await supabase.auth.signOut({ scope: "local" });
+          if (!isCurrent()) return;
+          setAuthReady(true);
+          if (currentPathRef.current !== "/login") router.replace("/login");
+          return;
+        }
 
-      let { data: staff, error: staffError } = await withTimeout(supabase
-        .from("staff_members")
-        .select("role, email, display_name, can_manage_admins, is_super_admin, must_change_password")
-        .eq("user_id", data.user.id)
-        .maybeSingle(), 10000, "Supabase did not respond in time while checking staff access. Check the phone’s internet connection and try again.");
+        if (profileRef.current && profileRef.current.userId !== data.user.id) {
+          profileRef.current = null;
+          setProfile(null);
+          setAccessError("");
+          setAuthReady(false);
+        }
 
-      if (staffError?.message.includes("must_change_password")) {
-        const fallback = await withTimeout(supabase
+        let { data: staff, error: staffError } = await withTimeout(supabase
           .from("staff_members")
-          .select("role, email, display_name, can_manage_admins, is_super_admin")
+          .select("role, email, display_name, can_manage_admins, is_super_admin, must_change_password")
           .eq("user_id", data.user.id)
           .maybeSingle(), 10000, "Supabase did not respond in time while checking staff access. Check the phone’s internet connection and try again.");
-        staff = fallback.data ? { ...fallback.data, can_manage_admins: fallback.data.role === "admin", is_super_admin: false, must_change_password: false } : null;
-        staffError = fallback.error;
-      }
 
-      if (!active) return;
-      if (staffError) {
-        setProfile(null);
-        setAccessError(`Could not load your access role: ${staffError.message}`);
-        setAuthReady(true);
-        return;
-      }
-      if (!staff || !["admin", "owner", "kitchen", "waiter", "cashier"].includes(staff.role)) {
-        setProfile(null);
+        if (staffError?.message.includes("must_change_password")) {
+          const fallback = await withTimeout(supabase
+            .from("staff_members")
+            .select("role, email, display_name, can_manage_admins, is_super_admin")
+            .eq("user_id", data.user.id)
+            .maybeSingle(), 10000, "Supabase did not respond in time while checking staff access. Check the phone’s internet connection and try again.");
+          staff = fallback.data ? { ...fallback.data, can_manage_admins: fallback.data.role === "admin", is_super_admin: false, must_change_password: false } : null;
+          staffError = fallback.error;
+        }
+
+        if (!isCurrent()) return;
+        if (staffError) {
+          profileRef.current = null;
+          setProfile(null);
+          setAccessError(`Could not load your access role: ${staffError.message}`);
+          setAuthReady(true);
+          return;
+        }
+        if (!staff || !["admin", "owner", "kitchen", "waiter", "cashier"].includes(staff.role)) {
+          profileRef.current = null;
+          setProfile(null);
+          setAccessError("");
+          await supabase.auth.signOut({ scope: "local" });
+          if (!isCurrent()) return;
+          setAuthReady(true);
+          router.replace("/login");
+          return;
+        }
+
+        const nextProfile = {
+          ...staff,
+          userId: data.user.id,
+          role: (staff.role === "owner" ? "admin" : staff.role) as AppRole,
+          isRestaurantOwner: staff.role === "owner",
+          can_manage_admins: Boolean(staff.can_manage_admins),
+          is_super_admin: Boolean(staff.is_super_admin),
+          must_change_password: Boolean(staff.must_change_password),
+        } as StaffProfile;
+        profileRef.current = nextProfile;
+        setProfile(nextProfile);
         setAccessError("");
-        await supabase.auth.signOut({ scope: "local" });
-        if (!active) return;
         setAuthReady(true);
-        router.replace("/login");
-        return;
-      }
-
-      const nextProfile = {
-        ...staff,
-        role: (staff.role === "owner" ? "admin" : staff.role) as AppRole,
-        isRestaurantOwner: staff.role === "owner",
-        can_manage_admins: Boolean(staff.can_manage_admins),
-        is_super_admin: Boolean(staff.is_super_admin),
-        must_change_password: Boolean(staff.must_change_password),
-      } as StaffProfile;
-      setProfile(nextProfile);
-      setAccessError("");
-      setAuthReady(true);
       } catch (checkError) {
-        if (!active) return;
+        if (!isCurrent()) return;
+        profileRef.current = null;
         setProfile(null);
         setAccessError(checkError instanceof Error
           ? checkError.message
           : "Could not verify sign-in and staff access. Check the internet connection and try again.");
         setAuthReady(true);
+      }
+    }
+
+    async function checkSession(recheckWhenBusy = false) {
+      if (checkingSession) {
+        queuedAuthCheck ||= recheckWhenBusy;
+        return;
+      }
+      checkingSession = true;
+      try {
+        do {
+          queuedAuthCheck = false;
+          await verifySession(authEventVersion);
+        } while (active && queuedAuthCheck);
       } finally {
         checkingSession = false;
+        if (active && queuedAuthCheck) void checkSession(true);
       }
     }
 
     void checkSession();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        authEventVersion += 1;
+        queuedAuthCheck = false;
+        profileRef.current = null;
         setProfile(null);
         setAccessError("");
         setAuthReady(false);
         if (!currentPathRef.current.startsWith("/guest/")) router.replace("/login");
       } else if (event === "SIGNED_IN") {
-        setAuthReady(false);
-        window.setTimeout(() => void checkSession(), 0);
+        authEventVersion += 1;
+        const sameUser = Boolean(profileRef.current && session?.user.id === profileRef.current.userId);
+        if (!sameUser) {
+          profileRef.current = null;
+          setProfile(null);
+          setAccessError("");
+          setAuthReady(false);
+        }
+        window.setTimeout(() => void checkSession(true), 0);
       }
     });
 
