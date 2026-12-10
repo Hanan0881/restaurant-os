@@ -1006,6 +1006,22 @@ body::-webkit-scrollbar,
   animation: ros-point-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.sales-chart-plot { position: relative; }
+.sales-chart-guide { pointer-events: none; }
+.sales-chart-tooltip {
+  transform: translate(-50%, -115%);
+  border-color: var(--theme-border);
+  background: color-mix(in srgb, var(--surface-raised) 94%, var(--theme-secondary));
+  color: var(--foreground);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: sales-tooltip-in 140ms ease-out both;
+}
+@keyframes sales-tooltip-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
 @keyframes ros-bar-grow {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }

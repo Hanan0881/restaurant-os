@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -92,6 +92,7 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<DashboardOrder[]>([]);
   const [products, setProducts] = useState<PopularProduct[]>([]);
   const [sales, setSales] = useState<{ day: string; amount: number }[]>([]);
+  const [activeSalesPoint, setActiveSalesPoint] = useState<number | null>(null);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [lowStockItems, setLowStockItems] = useState<
     { id: number; item_name: string; unit: string; quantity: number; minimum_quantity: number }[]
@@ -282,6 +283,17 @@ export default function Dashboard() {
     ? `${salesLine} L${salesChartPoints[salesChartPoints.length - 1].x.toFixed(1)},185 L${salesChartPoints[0].x.toFixed(1)},185 Z`
     : "";
   const salesChartKey = `${period}-${sales.map((item) => `${item.day}:${item.amount}`).join("|")}`;
+  const salesChartRef = useRef<SVGSVGElement | null>(null);
+  const selectSalesPointAtPointer = (clientX: number) => {
+    const rect = salesChartRef.current?.getBoundingClientRect();
+    if (!rect || !salesChartPoints.length) return;
+    const chartX = ((clientX - rect.left) / rect.width) * 660;
+    let nearestIndex = 0;
+    for (let index = 1; index < salesChartPoints.length; index++) {
+      if (Math.abs(salesChartPoints[index].x - chartX) < Math.abs(salesChartPoints[nearestIndex].x - chartX)) nearestIndex = index;
+    }
+    setActiveSalesPoint(nearestIndex);
+  };
   const maxSummaryCount = Math.max(1, ...(Object.values(summary).length ? Object.values(summary) : [1]));
   const totalSummaryOrders = (summary.Completed || 0) + (summary.Preparing || 0) + (summary.Pending || 0);
   const labelStep = sales.length <= 12 ? 1 : sales.length <= 20 ? 2 : 4;
@@ -403,7 +415,7 @@ export default function Dashboard() {
               </div>
               <select
                 value={period}
-                onChange={(e) => setPeriod(e.target.value as Period)}
+                onChange={(e) => { setActiveSalesPoint(null); setPeriod(e.target.value as Period); }}
                 className="rounded-full border border-white/90 bg-[#ffeef5]/80 px-3.5 py-1.5 text-xs font-semibold text-[#240c16] shadow-sm outline-none transition hover:bg-white"
               >
                 <option>Today</option>
@@ -413,30 +425,33 @@ export default function Dashboard() {
               </select>
             </div>
 
-            <div className="flex rounded-2xl border border-white/70 bg-white/30 px-2 pb-1 pt-2.5 shadow-inner">
+            <div className="flex rounded-2xl border border-[var(--theme-border)] bg-[color-mix(in_srgb,var(--surface)_75%,transparent)] px-2 pb-1 pt-2.5 shadow-inner">
               <div className="flex min-w-[40px] flex-col justify-between pb-5 pr-2 pt-1 text-right text-[10px] font-semibold text-[#240c16]/55 tabular-nums">
                 <span>{fmtY(maxSales)}</span>
                 <span>{fmtY(maxSales * 0.67)}</span>
                 <span>{fmtY(maxSales * 0.33)}</span>
                 <span>0</span>
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="sales-chart-plot min-w-0 flex-1">
                 <svg
                   key={salesChartKey}
+                  ref={salesChartRef}
                   viewBox="0 0 660 190"
                   preserveAspectRatio="none"
                   role="img"
                   aria-label={`Paid revenue line chart for ${period.toLowerCase()}`}
                   className="block h-48 w-full overflow-visible"
+                  onPointerMove={(event) => selectSalesPointAtPointer(event.clientX)}
+                  onPointerLeave={() => setActiveSalesPoint(null)}
                 >
                   <defs>
                     <linearGradient id="sales-line-gradient" x1="0" x2="1" y1="0" y2="0">
-                      <stop offset="0%" stopColor="#e84c7a" />
-                      <stop offset="100%" stopColor="#9f1d48" />
+                      <stop offset="0%" stopColor="var(--theme-secondary)" />
+                      <stop offset="100%" stopColor="var(--theme-accent)" />
                     </linearGradient>
                     <linearGradient id="sales-area-gradient" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0%" stopColor="#e84c7a" stopOpacity=".32" />
-                      <stop offset="100%" stopColor="#e84c7a" stopOpacity=".01" />
+                      <stop offset="0%" stopColor="var(--theme-accent)" stopOpacity=".28" />
+                      <stop offset="100%" stopColor="var(--theme-accent)" stopOpacity=".015" />
                     </linearGradient>
                   </defs>
                   {[40, 90, 140].map((y) => (
@@ -446,11 +461,11 @@ export default function Dashboard() {
                       x2="660"
                       y1={y}
                       y2={y}
-                      stroke="rgba(159,29,72,.12)"
-                      strokeDasharray="4 5"
+                      stroke="var(--theme-border)"
+                      strokeOpacity=".72"
                     />
                   ))}
-                  <line x1="0" x2="660" y1="185" y2="185" stroke="rgba(159,29,72,.16)" />
+                  <line x1="0" x2="660" y1="185" y2="185" stroke="var(--theme-border)" strokeOpacity=".9" />
                   {salesArea && <path d={salesArea} fill="url(#sales-area-gradient)" className="ros-area-fade" />}
                   {salesLine && (
                     <path
@@ -465,23 +480,51 @@ export default function Dashboard() {
                       className="ros-chart-draw"
                     />
                   )}
+                  {activeSalesPoint !== null && salesChartPoints[activeSalesPoint] && <line
+                    x1={salesChartPoints[activeSalesPoint].x}
+                    x2={salesChartPoints[activeSalesPoint].x}
+                    y1={salesChartPoints[activeSalesPoint].y + 7}
+                    y2="185"
+                    stroke="var(--theme-accent)"
+                    strokeOpacity=".36"
+                    strokeDasharray="3 4"
+                    vectorEffect="non-scaling-stroke"
+                    className="sales-chart-guide"
+                  />}
                   {salesChartPoints.map((point, index) => (
-                    <circle
-                      key={point.day}
-                      cx={point.x}
-                      cy={point.y}
-                      r="4"
-                      fill="#ffffff"
-                      stroke="#c82d62"
-                      strokeWidth="2.5"
-                      vectorEffect="non-scaling-stroke"
-                      className="ros-point-pop cursor-pointer drop-shadow"
-                      style={{ animationDelay: `${0.5 + index * 0.04}s` }}
-                    >
-                      <title>{`${point.day}: ${money(point.amount)}`}</title>
-                    </circle>
+                    <g key={point.day} className="sales-chart-point" onFocus={() => setActiveSalesPoint(index)}>
+                      {activeSalesPoint === index && <circle cx={point.x} cy={point.y} r="9" fill="var(--theme-accent)" fillOpacity=".15" />}
+                      <circle
+                        cx={point.x}
+                        cy={point.y}
+                        r={activeSalesPoint === index ? "5" : "2.5"}
+                        fill="var(--surface-raised)"
+                        stroke="var(--theme-accent)"
+                        strokeWidth={activeSalesPoint === index ? "2.5" : "1.5"}
+                        vectorEffect="non-scaling-stroke"
+                        className="ros-point-pop cursor-pointer drop-shadow"
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`${point.day}: ${money(point.amount)}`}
+                        onFocus={() => setActiveSalesPoint(index)}
+                        onPointerEnter={() => setActiveSalesPoint(index)}
+                      >
+                        <title>{`${point.day}: ${money(point.amount)}`}</title>
+                      </circle>
+                    </g>
                   ))}
                 </svg>
+                {activeSalesPoint !== null && salesChartPoints[activeSalesPoint] && sales[activeSalesPoint] && <div
+                  role="status"
+                  className="sales-chart-tooltip pointer-events-none absolute z-10 rounded-xl border px-3 py-2 shadow-lg"
+                  style={{
+                    left: `${Math.min(92, Math.max(8, (salesChartPoints[activeSalesPoint].x / 660) * 100))}%`,
+                    top: `${Math.max(8, (salesChartPoints[activeSalesPoint].y / 190) * 100)}%`,
+                  }}
+                >
+                  <span className="block text-[10px] font-medium text-[var(--muted)]">{sales[activeSalesPoint].day} · {period}</span>
+                  <span className="block whitespace-nowrap text-sm font-bold text-[var(--foreground)]">{money(sales[activeSalesPoint].amount)}</span>
+                </div>}
                 <div className="flex justify-between gap-1 px-1 pt-1.5">
                   {sales.map((item, idx) => (
                     <span
@@ -497,7 +540,7 @@ export default function Dashboard() {
 
             <div className="mt-4 border-t border-[#9f1d48]/12 pt-3.5">
               <p className="text-xs text-[#240c16]/60">
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#d93b6b]" />
+                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[var(--theme-accent)]" />
                 Paid revenue · {period.toLowerCase()}
               </p>
             </div>
