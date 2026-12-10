@@ -233,7 +233,7 @@ export default function RecipesClient() {
           subtitle={sourceOrderNumber
             ? `Edit the recipe for an item in order ${sourceOrderNumber}.`
             : "Set, change, or remove the ingredients and amount used for one menu portion."}
-          action={sourceOrderNumber ? <Link href="/orders" className="rounded-xl border border-[#6E6B58]/25 bg-[#F7F3E8]/60 px-4 py-3 text-sm font-semibold text-[#6C7541] hover:bg-[#596333]/40">Return to Orders</Link> : undefined}
+          action={sourceOrderNumber ? <Link href="/orders" className="rounded-xl border border-[#6E6B58]/25 bg-[#F7F3E8]/60 px-4 py-3 text-sm font-semibold text-[#6C7541] hover:bg-[#596333]/40">Return to Orders</Link> : <Link href="/recipe-costing" className="rounded-xl bg-[#596333] px-4 py-3 text-sm font-semibold text-white hover:bg-[#748044]">Recipe Costing</Link>}
         />
 
         <section className="mb-6 rounded-2xl border border-[#596333]/30 bg-[#FCFAF2] p-5 sm:p-6">
@@ -329,7 +329,7 @@ export default function RecipesClient() {
         </div>
 
         <p className="mt-6 rounded-xl border border-amber-300/15 bg-amber-300/5 p-4 text-sm leading-6 text-amber-100/80">
-          This screen saves recipe details. Automatic stock deduction when an order is placed will need to be connected as a separate step.
+          This screen saves recipe quantities and variants. Costing and supplier reports are available under Recipe Costing. Stock deduction timing remains controlled by the installed database functions and triggers.
         </p>
       </div>
     </main>

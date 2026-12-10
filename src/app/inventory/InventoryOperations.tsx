@@ -150,7 +150,18 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
 
     let result;
 
-    if (operation === "stock_in") {
+    if (operation === "wastage") {
+      if (!reason.trim()) {
+        setError("Enter a reason to record wastage.");
+        setSaving(false);
+        return;
+      }
+      result = await supabase.rpc("record_inventory_wastage", {
+        p_inventory_item_id: selectedId,
+        p_quantity: amount,
+        p_reason: reason.trim(),
+      });
+    } else if (operation === "stock_in") {
       result = await supabase.rpc("stock_in", {
         p_inventory_item_id: selectedId,
         p_quantity: amount,
@@ -203,7 +214,7 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
       <div className="ros-hover-shine rounded-2xl bg-[#FCFAF2] p-4 transition duration-300 hover:shadow-lg sm:p-6">
         <h2 className="text-xl font-bold">Stock Operations</h2>
         <p className="mt-2 text-sm text-[#6A695A]">
-          Record incoming stock, outgoing stock and quantity corrections.
+          Record incoming stock, outgoing stock, wastage and quantity corrections.
         </p>
 
         {error && (
@@ -252,13 +263,14 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
               >
                 <option value="stock_in">Stock In</option>
                 <option value="stock_out">Stock Out</option>
+                <option value="wastage">Record Wastage</option>
                 <option value="adjustment">Adjust Stock</option>
               </select>
             </div>
 
             <div>
               <label className="mb-2 block text-sm text-[#6E6B58]">
-                {operation === "adjustment" ? "New Quantity" : "Quantity"}
+                {operation === "adjustment" ? "New Quantity" : operation === "wastage" ? "Wasted Quantity" : "Quantity"}
               </label>
               <input
                 type="number"
@@ -290,7 +302,7 @@ export default function InventoryOperations({ items, onRefresh }: Props) {
 
             <div className="sm:col-span-2">
               <label className="mb-2 block text-sm text-[#6E6B58]">
-                Reason / Notes — Optional
+                {operation === "wastage" ? "Wastage Reason — Required" : "Reason / Notes — Optional"}
               </label>
               <input
                 value={reason}

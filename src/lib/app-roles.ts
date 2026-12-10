@@ -15,8 +15,8 @@ export const roleLabels: Record<AppRole, string> = {
 };
 
 const rolePaths: Record<AppRole, string[]> = {
-  admin: ["/", "/orders", "/pos", "/menu", "/recipes", "/inventory", "/tables", "/kitchen", "/customers", "/analytics", "/archived-orders", "/staff", "/activity", "/settings", "/change-password"],
-  kitchen: ["/orders", "/kitchen", "/recipes", "/inventory", "/settings", "/change-password"],
+  admin: ["/", "/orders", "/pos", "/menu", "/recipes", "/recipe-costing", "/inventory", "/suppliers", "/purchases", "/supplier-payments", "/tables", "/kitchen", "/customers", "/analytics", "/archived-orders", "/staff", "/activity", "/settings", "/change-password"],
+  kitchen: ["/orders", "/kitchen", "/recipes", "/recipe-costing", "/inventory", "/purchases", "/settings", "/change-password"],
   waiter: ["/pos", "/orders", "/tables", "/settings", "/change-password"],
   cashier: ["/orders", "/pos", "/settings", "/change-password"],
 };

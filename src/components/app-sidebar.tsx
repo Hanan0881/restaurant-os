@@ -33,6 +33,10 @@ export type IconName =
   | "menu"
   | "recipes"
   | "inventory"
+  | "suppliers"
+  | "purchases"
+  | "supplier-payments"
+  | "recipe-costing"
   | "tables"
   | "customers"
   | "analytics"
@@ -48,6 +52,10 @@ const navigation: { name: string; path: string; icon: IconName }[] = [
   { name: "Menu", path: "/menu", icon: "menu" },
   { name: "Recipes", path: "/recipes", icon: "recipes" },
   { name: "Inventory", path: "/inventory", icon: "inventory" },
+  { name: "Suppliers", path: "/suppliers", icon: "suppliers" },
+  { name: "Purchases", path: "/purchases", icon: "purchases" },
+  { name: "Supplier Payments", path: "/supplier-payments", icon: "supplier-payments" },
+  { name: "Recipe Costing", path: "/recipe-costing", icon: "recipe-costing" },
   { name: "Tables", path: "/tables", icon: "tables" },
   { name: "Kitchen Display", path: "/kitchen", icon: "pos" },
   { name: "Customers", path: "/customers", icon: "customers" },
@@ -66,6 +74,10 @@ const navigationIcons: Record<IconName, IconDefinition> = {
   menu: faUtensils,
   recipes: faBookOpen,
   inventory: faBoxesStacked,
+  suppliers: faUsers,
+  purchases: faReceipt,
+  "supplier-payments": faCashRegister,
+  "recipe-costing": faChartLine,
   tables: faTable,
   customers: faUsers,
   analytics: faChartLine,
