@@ -8,6 +8,7 @@ import { useAppRole } from "@/components/app-role-context";
 import PageHeading from "@/components/page-heading";
 import { roleLabels } from "@/lib/app-roles";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
+import RestaurantThemeStudio from "@/components/restaurant-theme-studio";
 
 export default function SettingsClient() {
   const supabase = useMemo(() => createClient(), []);
@@ -337,6 +338,8 @@ export default function SettingsClient() {
     <main className="min-h-screen px-4 py-6 text-[#28291F] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
         <PageHeading title="Settings" subtitle="Manage restaurant branding, order location, receipts, and your sign-in password." />
+
+        {role === "admin" && <RestaurantThemeStudio />}
 
         <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
