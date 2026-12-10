@@ -626,7 +626,7 @@ export default function POSPage() {
                         }
                         addToCart(product, pending.size, pending.price, source, pending.optionIds, pending.summary, pending.quantity);
                         setPendingCustomizations((current) => { const next = { ...current }; delete next[product.id]; return next; });
-                      }} className="rounded-lg bg-[#596333]/30 px-3 py-1.5 text-xs font-semibold text-[#6E6B58] transition group-hover:bg-[#99A269] group-hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#596333]">
+                      }} className="pos-add-button rounded-lg px-3 py-1.5 text-xs font-semibold transition group-hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                         {pendingCustomizations[product.id] ? "+ Add selected" : "+ Add"}
                       </button>
                     </div>

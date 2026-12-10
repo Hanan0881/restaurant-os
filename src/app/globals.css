@@ -286,16 +286,16 @@ main :where(input, select, textarea) {
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-/* ── Reusable Rose-Pink Glass Cards & Primitives ── */
+/* ── Theme-aware glass cards and primitives; transitions remain independent. ── */
 .ros-glass-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, rgba(255, 228, 240, 0.72) 0%, rgba(255, 178, 210, 0.52) 55%, rgba(242, 142, 182, 0.44) 100%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-raised) 88%, var(--theme-secondary)) 0%, color-mix(in srgb, var(--surface) 78%, var(--theme-secondary)) 55%, color-mix(in srgb, var(--surface) 82%, var(--theme-primary)) 100%);
   backdrop-filter: blur(26px) saturate(1.85);
   -webkit-backdrop-filter: blur(26px) saturate(1.85);
-  border: 1px solid rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--theme-border);
   box-shadow:
-    0 10px 32px rgba(72, 10, 32, 0.16),
+    0 10px 32px color-mix(in srgb, var(--theme-primary) 14%, transparent),
     inset 0 1px 1px rgba(255, 255, 255, 0.95),
     inset 0 -1px 0 rgba(255, 255, 255, 0.38);
   transition:
@@ -316,10 +316,10 @@ main :where(input, select, textarea) {
 }
 
 .ros-glass-card:hover {
-  background: linear-gradient(145deg, rgba(255, 235, 244, 0.82) 0%, rgba(255, 192, 218, 0.62) 55%, rgba(246, 156, 192, 0.54) 100%);
-  border-color: rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-raised) 92%, var(--theme-secondary)) 0%, color-mix(in srgb, var(--surface) 84%, var(--theme-secondary)) 55%, color-mix(in srgb, var(--surface) 88%, var(--theme-primary)) 100%);
+  border-color: var(--theme-accent);
   box-shadow:
-    0 18px 46px rgba(72, 10, 32, 0.24),
+    0 18px 46px color-mix(in srgb, var(--theme-primary) 20%, transparent),
     inset 0 1px 1px #ffffff,
     inset 0 -1px 0 rgba(255, 255, 255, 0.52);
 }
@@ -350,20 +350,21 @@ main :where(input, select, textarea) {
 }
 
 .ros-glass-stat {
-  background: linear-gradient(145deg, rgba(255, 226, 238, 0.78) 0%, rgba(255, 168, 204, 0.58) 58%, rgba(242, 134, 176, 0.50) 100%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-raised) 88%, var(--theme-secondary)) 0%, color-mix(in srgb, var(--surface) 72%, var(--theme-secondary)) 58%, color-mix(in srgb, var(--surface) 78%, var(--theme-primary)) 100%);
 }
 
 .ros-glass-stat:hover {
-  background: linear-gradient(145deg, rgba(255, 234, 243, 0.86) 0%, rgba(255, 182, 214, 0.68) 58%, rgba(246, 148, 186, 0.60) 100%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-raised) 94%, var(--theme-secondary)) 0%, color-mix(in srgb, var(--surface) 82%, var(--theme-secondary)) 58%, color-mix(in srgb, var(--surface) 82%, var(--theme-primary)) 100%);
   transform: translateY(-5px);
 }
 
 .ros-glass-sidebar {
-  background: linear-gradient(180deg, rgba(255, 226, 238, 0.66) 0%, rgba(246, 162, 194, 0.46) 100%);
+  color: var(--foreground);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-raised) 82%, var(--theme-secondary)) 0%, color-mix(in srgb, var(--surface) 78%, var(--theme-primary)) 100%);
   backdrop-filter: blur(30px) saturate(1.85);
   -webkit-backdrop-filter: blur(30px) saturate(1.85);
-  border-right: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: 4px 0 28px rgba(72, 10, 32, 0.14), inset -1px 0 0 rgba(255, 255, 255, 0.5);
+  border-right: 1px solid var(--theme-border);
+  box-shadow: 4px 0 28px color-mix(in srgb, var(--theme-primary) 14%, transparent), inset -1px 0 0 rgba(255, 255, 255, 0.5);
 }
 
 .ros-glass-pill {
@@ -393,7 +394,7 @@ main :where(input, select, textarea) {
   animation: ros-ping 2.2s ease-in-out infinite;
 }
 
-/* ── Global Legacy Palette Override: Apply Rose-Pink Glass System to ALL Pages ── */
+/* ── Global legacy-palette compatibility rules; semantic status colors stay intact. ── */
 
 /* Outer page wrappers become transparent so the blurred room photo & pink glass show everywhere */
 main[class*="bg-[#F7F3E8]"],
@@ -584,6 +585,35 @@ main :is(input, select, textarea):focus-visible {
 .theme-preview-button:focus-visible { outline: 3px solid var(--preview-focus); outline-offset: 2px; }
 .theme-preview-order:hover { transform: translateY(-2px); border-color: var(--preview-accent) !important; box-shadow: 0 8px 20px color-mix(in srgb, var(--preview-primary) 16%, transparent); }
 
+/* Remaining legacy brand utility colors now resolve to the active workspace palette. */
+:root [class*="text-[#240c16]"], :root [class*="text-[#28291F]"], :root [class*="text-[#292A21]"] { color: var(--foreground) !important; }
+:root [class*="text-[#9f1d48]"], :root [class*="text-[#7d1739]"], :root [class*="text-[#c82848]"] { color: var(--theme-accent) !important; }
+:root [class*="text-[#d93b6b]"] { color: var(--theme-accent) !important; }
+:root [class*="text-[#5e0d28]"], :root [class*="text-[#414923]"], :root [class*="text-[#596333]"], :root [class*="text-[#748044]"], :root [class*="text-[#99A269]"] { color: var(--theme-primary) !important; }
+:root [class*="border-[#9f1d48]"], :root [class*="border-[#c82848]"] { border-color: color-mix(in srgb, var(--theme-border) 70%, var(--theme-accent)) !important; }
+:root [class*="from-[#e84c7a]"], :root [class*="to-[#9f1d48]"] { background-image: linear-gradient(135deg, var(--theme-button), var(--theme-primary)) !important; }
+:root [class*="bg-[#9f1d48]"] { background-color: var(--theme-button) !important; }
+:root [class*="bg-[#c82848]"], :root [class*="bg-[#d93b6b]"] { background-color: var(--theme-button) !important; }
+:root [class*="bg-[#F8EAF0]"], :root [class*="bg-[#F5DDE6]"], :root [class*="bg-[#f0c6d6]"], :root [class*="bg-[#ffeef5]"] { background-color: color-mix(in srgb, var(--theme-secondary) 18%, var(--surface-raised)) !important; }
+:root [class*="bg-[#F1EBDD]"] { background-color: color-mix(in srgb, var(--surface-raised) 88%, var(--theme-secondary)) !important; }
+:root [class*="hover:bg-[#F5DDE6]"]:hover, :root [class*="hover:bg-[#f0c6d6]"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 18%, var(--surface-raised)) !important; }
+:root [class*="accent-[#9f1d48]"], :root [class*="accent-[#99A269]"] { accent-color: var(--theme-accent); }
+:root [class*="ring-[#596333]"], :root [class*="ring-[#68733A]"], :root [class*="focus:ring-[#596333]"] { --tw-ring-color: var(--theme-focus); }
+:root [class*="shadow-[#9f1d48]"] { --tw-shadow-color: color-mix(in srgb, var(--theme-primary) 26%, transparent); }
+:root [class~="font-sans"] { font-family: var(--theme-font); }
+:root [class~="bg-white"] { background-color: var(--surface-raised); }
+:root [class*="bg-white/"] { background-color: color-mix(in srgb, var(--surface-raised) 72%, var(--theme-secondary)); }
+:root [class*="hover:bg-white/"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 14%, var(--surface-raised)); }
+:root .ros-glass-sidebar [class*="hover:bg-white/50"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 14%, transparent); }
+:root .ros-glass-sidebar.border-b { border-bottom-color: var(--theme-border); }
+:root .page-heading-theme-overlay { background: linear-gradient(90deg, color-mix(in srgb, var(--theme-secondary) 24%, var(--surface-raised)), color-mix(in srgb, var(--theme-accent) 16%, transparent), color-mix(in srgb, var(--theme-primary) 22%, transparent)); }
+:root .page-heading-theme-glow { background: color-mix(in srgb, var(--theme-accent) 28%, transparent); }
+:root .page-heading-brand-mark { background: linear-gradient(135deg, var(--theme-button), var(--theme-primary)); box-shadow: 0 10px 24px color-mix(in srgb, var(--theme-primary) 24%, transparent); }
+.pos-add-button { background: color-mix(in srgb, var(--theme-button) 20%, var(--surface-raised)); color: var(--theme-primary); border: 1px solid color-mix(in srgb, var(--theme-border) 72%, var(--theme-accent)); }
+.pos-add-button:hover, .pos-add-button:active { background: var(--theme-button); color: var(--theme-button-text); border-color: var(--theme-button); }
+.pos-add-button:focus-visible { outline-color: var(--theme-focus); }
+.pos-add-button:disabled { color: var(--muted); }
+
 /* ── Staggered Entrance & Smooth Hover Animations Across All Pages ── */
 main > div > section,
 main > section,
@@ -651,10 +681,10 @@ main :is(button, a) .svg-inline--fa {
 .active-nav-item {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 224, 236, 0.78)) !important;
-  color: var(--rose) !important;
-  border-color: rgba(255, 255, 255, 0.96) !important;
-  box-shadow: 0 6px 18px rgba(120, 20, 54, 0.14), inset 0 1px rgba(255, 255, 255, 0.9);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--surface-raised) 86%, var(--theme-accent)), color-mix(in srgb, var(--surface) 80%, var(--theme-secondary))) !important;
+  color: var(--theme-primary) !important;
+  border-color: var(--theme-accent) !important;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--theme-primary) 14%, transparent), inset 0 1px rgba(255, 255, 255, 0.72);
 }
 
 .active-nav-item::before {
@@ -662,7 +692,7 @@ main :is(button, a) .svg-inline--fa {
   inset: 20% auto 20% 0;
   width: 3px;
   border-radius: 0 4px 4px 0;
-  background: linear-gradient(180deg, #e84c7a, #9f1d48);
+  background: linear-gradient(180deg, var(--theme-accent), var(--theme-primary));
   content: "";
 }
 
