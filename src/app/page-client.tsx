@@ -275,7 +275,7 @@ export default function Dashboard() {
   const maxSales = Math.max(1, ...sales.map((item) => item.amount));
   const salesChartPoints = sales.map((item, index) => ({
     x: sales.length > 1 ? 14 + (index * 632) / (sales.length - 1) : 330,
-    y: 182 - (item.amount / maxSales) * 138,
+    y: 174 - (item.amount / maxSales) * 130,
     ...item,
   }));
   const salesLine = smoothPath(salesChartPoints);
