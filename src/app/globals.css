@@ -85,8 +85,8 @@ body {
   overflow-x: clip;
 }
 
-/* Restore readable desktop sizing while scaling gently for larger monitors.
-   Tablet and phone layouts keep the browser's normal 100% base size. */
+/* Keep laptop sizing compact and do not enlarge the entire UI on large monitors.
+   Tablet and phone layouts retain the browser's normal 100% base size. */
 @media (min-width: 1280px) and (max-width: 1599px) {
   html {
     font-size: 92%;
@@ -101,7 +101,7 @@ body {
 
 @media (min-width: 1920px) {
   html {
-    font-size: 106%;
+    font-size: 100%;
   }
 }
 
@@ -946,6 +946,22 @@ body::-webkit-scrollbar,
   width: 100%;
   min-width: 0;
   animation: app-route-enter 180ms ease-out both;
+}
+
+@media (min-width: 1024px) and (max-height: 900px) {
+  .pos-page .pos-order-layout {
+    gap: clamp(0.75rem, 1vw, 1rem);
+    padding: clamp(0.75rem, 1vw, 1rem);
+  }
+
+  .pos-page .pos-product-image {
+    height: clamp(6rem, 12vh, 7.5rem);
+  }
+
+  .pos-page .pos-product-details {
+    min-height: 7rem;
+    padding: 0.75rem;
+  }
 }
 
 /* Adaptive layout primitives for existing and future route content. */

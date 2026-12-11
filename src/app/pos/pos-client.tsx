@@ -496,7 +496,7 @@ export default function POSPage() {
       {cartFlyLayer}
       <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} shrink-0 border-b border-[var(--theme-border)] bg-transparent px-4 py-3 sm:px-6`}>
         <div className="mx-auto max-w-7xl">
-          <PageHeading flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
+          <PageHeading compact flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
             <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border-0 bg-transparent px-5 py-3 text-sm font-semibold text-[var(--foreground)] shadow-none transition hover:-translate-y-0.5 hover:bg-transparent active:bg-transparent">
               <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="h-5 w-5 text-[var(--theme-primary)]" />
               <span>Items</span>
@@ -506,7 +506,7 @@ export default function POSPage() {
         </div>
       </header>
 
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:overflow-hidden lg:pb-6 xl:gap-6 xl:p-6">
+      <div className="pos-order-layout mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:overflow-hidden lg:pb-6 xl:gap-5 xl:p-5">
         <section className="min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {isWaiter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#99A269]/25 bg-[#596333]/15 p-4">
             <p className="text-sm text-[#41412F]">Orders stay unpaid until the administrator records the customer’s payment.</p>
@@ -566,7 +566,7 @@ export default function POSPage() {
                   className="ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
-                  <div className="relative -mx-px -mt-px h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-36">
+                  <div className="pos-product-image relative -mx-px -mt-px h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-28 2xl:h-32">
                     {product.image_url ? (
                       <img
                         src={product.image_url}
@@ -584,7 +584,7 @@ export default function POSPage() {
                     )}
                   </div>
 
-                  <div className="flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 xl:min-h-[132px]">
+                  <div className="pos-product-details flex min-h-[138px] flex-1 flex-col p-3 sm:min-h-[150px] sm:p-4 xl:min-h-[124px] xl:p-3">
                     <div className="mb-2 flex min-h-9 items-start justify-between gap-1.5 sm:min-h-10 sm:gap-2">
                       <h3 className="min-w-0 flex-1 pr-1 text-sm font-semibold leading-snug sm:text-base">{product.name}</h3>
                       <span className="flex max-w-[55%] shrink-0 flex-col items-end whitespace-nowrap text-right leading-tight text-[#6E6B58]">
