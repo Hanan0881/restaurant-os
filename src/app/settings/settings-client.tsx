@@ -9,6 +9,7 @@ import PageHeading from "@/components/page-heading";
 import { roleLabels } from "@/lib/app-roles";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 import RestaurantThemeStudio from "@/components/restaurant-theme-studio";
+import SettingsAccordion from "@/components/settings-accordion";
 
 export default function SettingsClient() {
   const supabase = useMemo(() => createClient(), []);
@@ -341,31 +342,7 @@ export default function SettingsClient() {
 
         {role === "admin" && <RestaurantThemeStudio />}
 
-        <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
-            <div>
-              <h2 className="font-semibold">Account</h2>
-              <p className="text-sm text-[#514F42]">Your current sign-in details</p>
-            </div>
-          </div>
-          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl bg-[#F7F3E8] p-4">
-              <dt className="text-xs font-medium uppercase tracking-wide text-[#6A695A]">Email</dt>
-              <dd className="mt-1 break-all text-sm font-semibold">{email}</dd>
-            </div>
-            <div className="rounded-xl bg-[#F7F3E8] p-4">
-              <dt className="text-xs font-medium uppercase tracking-wide text-[#6A695A]">Access role</dt>
-              <dd className="mt-1 text-sm font-semibold">{role === "admin" ? "Restaurant Owner · Administrator" : role ? roleLabels[role] : "Loading…"}</dd>
-            </div>
-          </dl>
-        </section>
-
-        {role === "admin" && <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
-            <div><h2 className="font-semibold">Website branding</h2><p className="text-sm text-[#514F42]">Set the restaurant name shown across the website and style the page headings.</p></div>
-          </div>
+        {role === "admin" && <SettingsAccordion title="Website Branding" description="Set the restaurant name shown across the website and style the page headings." icon={<FontAwesomeIcon icon={faUser} />}>
           {brandingError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{brandingError}</p>}
           {brandingMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{brandingMessage}</p>}
           {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading website branding…</p> : <form onSubmit={saveWebsiteBranding} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -404,16 +381,9 @@ export default function SettingsClient() {
             </label>
             <div className="sm:col-span-2"><button disabled={brandingSaving || headingImageUploading || receiptLogoUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{brandingSaving ? "Saving website branding…" : "Save website branding"}</button></div>
           </form>}
-        </section>}
+        </SettingsAccordion>}
 
-        {role === "admin" && <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
-            <div>
-              <h2 className="font-semibold">Guest QR order location</h2>
-              <p className="text-sm text-[#514F42]">Set the restaurant’s GPS point and the area where guest orders are accepted.</p>
-            </div>
-          </div>
+        {role === "admin" && <SettingsAccordion title="Guest QR Order Location" description="Set the restaurant’s GPS point and the area where guest orders are accepted." icon={<FontAwesomeIcon icon={faUser} />}>
           {locationError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{locationError}</p>}
           {locationMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{locationMessage}</p>}
           {locationLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading restaurant location…</p> : <form onSubmit={saveRestaurantLocation} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -441,13 +411,9 @@ export default function SettingsClient() {
               </button>
             </div>
           </form>}
-        </section>}
+        </SettingsAccordion>}
 
-        {role === "admin" && <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
-            <div><h2 className="font-semibold">Receipt appearance</h2><p className="text-sm text-[#514F42]">Customize the logo, contact details, and message on printed receipts.</p></div>
-          </div>
+        {role === "admin" && <SettingsAccordion title="Simple Appearance" description="Customize the logo, contact details, and message on printed receipts." icon={<FontAwesomeIcon icon={faUser} />}>
           {receiptError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{receiptError}</p>}
           {receiptMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{receiptMessage}</p>}
           {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading receipt settings…</p> : <form onSubmit={saveReceiptSettings} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -483,17 +449,9 @@ export default function SettingsClient() {
             </div>
             <div className="sm:col-span-2"><button disabled={receiptSaving || receiptLogoUploading} className="rounded-xl bg-[#596333] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#414923] disabled:cursor-wait disabled:opacity-60">{receiptSaving ? "Saving receipt settings…" : "Save receipt settings"}</button></div>
           </form>}
-        </section>}
+        </SettingsAccordion>}
 
-        <section className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faLock} /></span>
-            <div>
-              <h2 className="font-semibold">Change password</h2>
-              <p className="text-sm text-[#514F42]">Use at least 8 characters. You’ll stay signed in after saving.</p>
-            </div>
-          </div>
-
+        <SettingsAccordion title="Change Password" description="Use at least 8 characters. You’ll stay signed in after saving." icon={<FontAwesomeIcon icon={faLock} />}>
           {error && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{error}</p>}
           {message && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{message}</p>}
 
@@ -512,6 +470,26 @@ export default function SettingsClient() {
               </button>
             </div>
           </form>
+        </SettingsAccordion>
+
+        <section className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
+            <div>
+              <h2 className="font-semibold">Account</h2>
+              <p className="text-sm text-[#514F42]">Your current sign-in details</p>
+            </div>
+          </div>
+          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl bg-[#F7F3E8] p-4">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[#6A695A]">Email</dt>
+              <dd className="mt-1 break-all text-sm font-semibold">{email}</dd>
+            </div>
+            <div className="rounded-xl bg-[#F7F3E8] p-4">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[#6A695A]">Access role</dt>
+              <dd className="mt-1 text-sm font-semibold">{role === "admin" ? "Restaurant Owner · Administrator" : role ? roleLabels[role] : "Loading…"}</dd>
+            </div>
+          </dl>
         </section>
       </div>
     </main>

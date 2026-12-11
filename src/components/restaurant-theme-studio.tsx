@@ -3,6 +3,7 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { COLOR_FIELDS, CSS_FONT_NAMES, isSupportedThemeColor, normalizeCustomTheme, type RestaurantTheme, type ThemeFont } from "@/lib/restaurant-themes";
 import { useRestaurantTheme } from "@/components/restaurant-theme-context";
+import SettingsAccordion from "@/components/settings-accordion";
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 const fieldLabels: Record<(typeof COLOR_FIELDS)[number], string> = {
@@ -71,8 +72,7 @@ export default function RestaurantThemeStudio() {
     setName("");
   }
 
-  return <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-    <div className="mb-4"><h2 className="text-lg font-semibold">Theme Studio</h2><p className="text-sm text-[var(--muted)]">Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser.</p></div>
+  return <SettingsAccordion title="Theme Studio" description="Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser.">
     <label className="mb-3 block text-sm font-medium">Dashboard theme
       <select value={activeTheme.id} onChange={(event) => setActiveTheme(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--surface-raised)] px-3 py-2.5 sm:max-w-sm" disabled={!tenantReady}>
         {themes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -89,5 +89,5 @@ export default function RestaurantThemeStudio() {
       {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2 lg:col-span-3">{error}</p>}
       <button className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:brightness-110 sm:col-span-2 lg:col-span-3" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>Save and preview custom theme</button>
     </form>
-  </section>;
+  </SettingsAccordion>;
 }
