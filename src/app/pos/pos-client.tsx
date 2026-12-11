@@ -492,9 +492,9 @@ export default function POSPage() {
   };
 
   return (
-    <main className="pos-page min-h-screen bg-[var(--theme-page-background)] text-[var(--foreground)] lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden">
+    <main className="pos-page min-h-screen bg-transparent text-[var(--foreground)] lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden">
       {cartFlyLayer}
-      <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} shrink-0 border-b border-[var(--theme-border)] bg-[var(--theme-page-background)]/95 px-4 py-3 sm:px-6`}>
+      <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} shrink-0 border-b border-[var(--theme-border)] bg-transparent px-4 py-3 sm:px-6`}>
         <div className="mx-auto max-w-7xl">
           <PageHeading flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
             <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border-0 bg-transparent px-5 py-3 text-sm font-semibold text-[var(--foreground)] shadow-none transition hover:-translate-y-0.5 hover:bg-transparent active:bg-transparent">
