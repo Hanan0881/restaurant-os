@@ -4,6 +4,8 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { COLOR_FIELDS, CSS_FONT_NAMES, isSupportedThemeColor, normalizeCustomTheme, type RestaurantTheme, type ThemeFont } from "@/lib/restaurant-themes";
 import { useRestaurantTheme } from "@/components/restaurant-theme-context";
 import SettingsAccordion from "@/components/settings-accordion";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPalette } from "@fortawesome/free-solid-svg-icons";
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 const fieldLabels: Record<(typeof COLOR_FIELDS)[number], string> = {
@@ -72,7 +74,7 @@ export default function RestaurantThemeStudio() {
     setName("");
   }
 
-  return <SettingsAccordion title="Theme Studio" description="Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser.">
+  return <SettingsAccordion title="Theme Studio" description="Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser." icon={<FontAwesomeIcon icon={faPalette} />} watermark={<FontAwesomeIcon icon={faPalette} className="h-full w-full" />}>
     <label className="mb-3 block text-sm font-medium">Dashboard theme
       <select value={activeTheme.id} onChange={(event) => setActiveTheme(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--surface-raised)] px-3 py-2.5 sm:max-w-sm" disabled={!tenantReady}>
         {themes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}

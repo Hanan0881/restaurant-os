@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faLock, faUser } from "@fortawesome/free-solid-svg-icons";
+import { faGlobe, faLocationDot, faLock, faReceipt, faUser } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { useAppRole } from "@/components/app-role-context";
 import PageHeading from "@/components/page-heading";
@@ -342,7 +342,7 @@ export default function SettingsClient() {
 
         {role === "admin" && <RestaurantThemeStudio />}
 
-        {role === "admin" && <SettingsAccordion title="Website Branding" description="Set the restaurant name shown across the website and style the page headings." icon={<FontAwesomeIcon icon={faUser} />}>
+        {role === "admin" && <SettingsAccordion title="Website Branding" description="Set the restaurant name shown across the website and style the page headings." icon={<FontAwesomeIcon icon={faGlobe} />} watermark={<FontAwesomeIcon icon={faGlobe} className="h-full w-full" />}>
           {brandingError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{brandingError}</p>}
           {brandingMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{brandingMessage}</p>}
           {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading website branding…</p> : <form onSubmit={saveWebsiteBranding} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -383,7 +383,7 @@ export default function SettingsClient() {
           </form>}
         </SettingsAccordion>}
 
-        {role === "admin" && <SettingsAccordion title="Guest QR Order Location" description="Set the restaurant’s GPS point and the area where guest orders are accepted." icon={<FontAwesomeIcon icon={faUser} />}>
+        {role === "admin" && <SettingsAccordion title="Guest QR Order Location" description="Set the restaurant’s GPS point and the area where guest orders are accepted." icon={<FontAwesomeIcon icon={faLocationDot} />} watermark={<FontAwesomeIcon icon={faLocationDot} className="h-full w-full" />}>
           {locationError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{locationError}</p>}
           {locationMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{locationMessage}</p>}
           {locationLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading restaurant location…</p> : <form onSubmit={saveRestaurantLocation} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -413,7 +413,7 @@ export default function SettingsClient() {
           </form>}
         </SettingsAccordion>}
 
-        {role === "admin" && <SettingsAccordion title="Simple Appearance" description="Customize the logo, contact details, and message on printed receipts." icon={<FontAwesomeIcon icon={faUser} />}>
+        {role === "admin" && <SettingsAccordion title="Receipt Customization" description="Customize the appearance and layout of your restaurant receipts." icon={<FontAwesomeIcon icon={faReceipt} />} watermark={<FontAwesomeIcon icon={faReceipt} className="h-full w-full" />}>
           {receiptError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{receiptError}</p>}
           {receiptMessage && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{receiptMessage}</p>}
           {receiptLoading ? <p className="mt-5 text-sm text-[#514F42]">Loading receipt settings…</p> : <form onSubmit={saveReceiptSettings} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -451,7 +451,7 @@ export default function SettingsClient() {
           </form>}
         </SettingsAccordion>}
 
-        <SettingsAccordion title="Change Password" description="Use at least 8 characters. You’ll stay signed in after saving." icon={<FontAwesomeIcon icon={faLock} />}>
+        <SettingsAccordion title="Change Password" description="Use at least 8 characters. You’ll stay signed in after saving." icon={<FontAwesomeIcon icon={faLock} />} watermark={<FontAwesomeIcon icon={faLock} className="h-full w-full" />}>
           {error && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{error}</p>}
           {message && <p role="status" className="mt-5 rounded-xl border border-green-700/20 bg-green-100 p-3 text-sm text-green-900">{message}</p>}
 
@@ -472,14 +472,7 @@ export default function SettingsClient() {
           </form>
         </SettingsAccordion>
 
-        <section className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
-            <div>
-              <h2 className="font-semibold">Account</h2>
-              <p className="text-sm text-[#514F42]">Your current sign-in details</p>
-            </div>
-          </div>
+        <SettingsAccordion title="Account" description="Your current sign-in details" icon={<FontAwesomeIcon icon={faUser} />} watermark={<FontAwesomeIcon icon={faUser} className="h-full w-full" />}>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl bg-[#F7F3E8] p-4">
               <dt className="text-xs font-medium uppercase tracking-wide text-[#6A695A]">Email</dt>
@@ -490,7 +483,7 @@ export default function SettingsClient() {
               <dd className="mt-1 text-sm font-semibold">{role === "admin" ? "Restaurant Owner · Administrator" : role ? roleLabels[role] : "Loading…"}</dd>
             </div>
           </dl>
-        </section>
+        </SettingsAccordion>
       </div>
     </main>
   );
