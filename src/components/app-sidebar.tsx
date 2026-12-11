@@ -186,7 +186,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
     <>
       <div className="ros-glass-sidebar sticky top-0 z-40 flex items-center justify-between border-b border-white/60 px-4 py-3 text-[#240c16] lg:hidden">
         <div className="flex items-center gap-2.5">
-          <div className={`ros-pulse-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
+          <div className={`ros-pulse-logo theme-brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${restaurantLogoUrl ? "theme-logo-backplate overflow-hidden p-1" : ""}`}>
             {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />}
           </div>
           <div className="min-w-0">
@@ -216,7 +216,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
           <aside className="ros-sidebar-drawer-enter ros-glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col overflow-hidden p-5 text-[#240c16] shadow-2xl lg:hidden">
             <div className="mb-7 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className={`ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
+                <div className={`ros-pulse-logo theme-brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${restaurantLogoUrl ? "theme-logo-backplate overflow-hidden p-1" : ""}`}>
                   {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-4 w-4" />}
                 </div>
                 <div className="min-w-0">
@@ -253,7 +253,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
       {/* Desktop Hover-Expand Frosted Glass Sidebar */}
       <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[248px] lg:flex">
         <div className="mb-8 flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3">
-          <div className={`ros-pulse-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : "bg-gradient-to-br from-[#e84c7a] to-[#9f1d48]"}`}>
+          <div className={`ros-pulse-logo theme-brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "theme-logo-backplate overflow-hidden p-1" : ""}`}>
             {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />}
           </div>
           <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">

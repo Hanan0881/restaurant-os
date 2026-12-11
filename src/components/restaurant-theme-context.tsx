@@ -28,7 +28,7 @@ function isTheme(value: unknown): value is RestaurantTheme {
   const colors = [candidate.primary, candidate.secondary, candidate.background, candidate.surfaceRaised, candidate.text, candidate.muted, candidate.accent, candidate.border, candidate.button, candidate.buttonText, candidate.hover, candidate.focus];
   return candidate.custom === true && /^custom-[a-z\d]+$/.test(candidate.id) && typeof candidate.name === "string" && candidate.name.length <= 40
     && ["system", "Arial", "Georgia", "Tahoma", "Trebuchet MS", "Verdana", "Times New Roman", "Courier New"].includes(candidate.font) && colors.every((color) => typeof color === "string" && isSupportedThemeColor(color))
-    && candidate.surface === "rgba(255,255,255,.78)";
+    && typeof candidate.surface === "string" && (isSupportedThemeColor(candidate.surface) || candidate.surface === "rgba(255,255,255,.78)");
 }
 
 export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
@@ -70,7 +70,6 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     const refreshForWorkspaceChange = () => {
       setTenantReady(false);
       setRestaurantId("");
-      setActiveThemeState(defaultTheme);
       setCustomThemes([]);
       void loadTenantTheme();
     };
@@ -82,7 +81,18 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset.restaurantTheme = activeTheme.id;
     for (const [key, value] of Object.entries(themeVariables(activeTheme))) root.style.setProperty(key, value);
-    root.style.colorScheme = activeTheme.id === "midnight" ? "dark" : "light";
+    const colorProbe = document.createElement("span");
+    colorProbe.style.color = activeTheme.background;
+    root.append(colorProbe);
+    const channels = getComputedStyle(colorProbe).color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+    colorProbe.remove();
+    if (channels?.length === 3) {
+      const luminance = channels.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      root.style.colorScheme = luminance < 0.42 ? "dark" : "light";
+    }
   }, [activeTheme]);
 
   const setActiveTheme = useCallback((id: string) => {

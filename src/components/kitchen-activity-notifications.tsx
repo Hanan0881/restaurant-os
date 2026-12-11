@@ -260,7 +260,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
   return createPortal(
     <div className="fixed bottom-4 right-4 z-[150] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 sm:bottom-6 sm:right-6">
       {notices.map((notice) => (
-        <section key={notice.id} role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-[#fffdf8]/95 p-4 text-[#28291F] shadow-[0_18px_55px_rgba(25,24,18,0.28)] backdrop-blur-xl">
+        <section key={notice.id} role="status" aria-live="polite" className="ros-theme-notification rounded-2xl border border-emerald-200 bg-[#fffdf8]/95 p-4 text-[#28291F] shadow-[0_18px_55px_rgba(25,24,18,0.28)] backdrop-blur-xl">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800"><FontAwesomeIcon icon={faBell} aria-hidden="true" className="h-5 w-5 bell-ring" /></span>
             <div className="min-w-0 flex-1">

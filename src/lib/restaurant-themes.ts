@@ -39,7 +39,7 @@ export const BUILT_IN_THEMES: RestaurantTheme[] = [
   theme("modern-teal", "Modern Teal", { primary: "#155E63", secondary: "#6EA6A4", background: "#EDF5F4", surface: "rgba(255,255,255,.78)", surfaceRaised: "#FFFFFF", text: "#172829", muted: "#506365", accent: "#21858A", border: "#C5DAD9", button: "#155E63", buttonText: "#FFFFFF", hover: "#104B4F", focus: "#21858A" }),
 ];
 
-export const COLOR_FIELDS = ["primary", "secondary", "background", "surfaceRaised", "text", "accent"] as const;
+export const COLOR_FIELDS = ["primary", "secondary", "background", "surface", "surfaceRaised", "text", "muted", "accent", "border", "button", "buttonText", "hover", "focus"] as const;
 export const CSS_FONT_NAMES: ThemeFont[] = ["system", "Arial", "Georgia", "Tahoma", "Trebuchet MS", "Verdana", "Times New Roman", "Courier New"];
 
 const FALLBACK_COLOR_NAMES = new Set("aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent".split(" "));
@@ -59,10 +59,9 @@ export function normalizeCustomTheme(name: string, colors: Record<(typeof COLOR_
   return {
     id: `custom-${Date.now().toString(36)}`,
     name: normalizedName,
-    primary: colors.primary.trim(), secondary: colors.secondary.trim(), background: colors.background.trim(),
-    surface: "rgba(255,255,255,.78)", surfaceRaised: colors.surfaceRaised.trim(), text: colors.text.trim(),
-    muted: "#625E58", accent: colors.accent.trim(), border: "#D8D3CA", button: colors.primary.trim(),
-    buttonText: "#FFFFFF", hover: colors.primary.trim(), focus: colors.accent.trim(), font, custom: true,
+    ...Object.fromEntries(COLOR_FIELDS.map((field) => [field, colors[field].trim()])) as Palette,
+    font,
+    custom: true,
   };
 }
 
@@ -77,6 +76,24 @@ export function themeVariables(value: RestaurantTheme): Record<string, string> {
     "--muted2": value.muted, "--theme-primary": value.primary, "--theme-secondary": value.secondary,
     "--theme-accent": value.accent, "--theme-border": value.border, "--theme-button": value.button,
     "--theme-button-text": value.buttonText, "--theme-hover": value.hover, "--theme-focus": value.focus,
+    "--theme-page-background": value.background,
+    "--theme-page-background-alt": `color-mix(in srgb, ${value.background} 92%, ${value.primary})`,
+    "--theme-sidebar-surface": `color-mix(in srgb, ${value.surface} 82%, ${value.primary})`,
+    "--theme-header-surface": `color-mix(in srgb, ${value.surface} 76%, ${value.secondary})`,
+    "--theme-heading-surface": `color-mix(in srgb, ${value.surface} 68%, ${value.primary})`,
+    "--theme-card-surface": `color-mix(in srgb, ${value.surface} 94%, ${value.secondary})`,
+    "--theme-panel-surface": `color-mix(in srgb, ${value.surface} 82%, ${value.primary})`,
+    "--theme-nested-surface": `color-mix(in srgb, ${value.surfaceRaised} 90%, ${value.secondary})`,
+    "--theme-input-surface": `color-mix(in srgb, ${value.surfaceRaised} 92%, ${value.background})`,
+    "--theme-nav-hover-surface": `color-mix(in srgb, ${value.accent} 14%, ${value.surface})`,
+    "--theme-nav-active-surface": `color-mix(in srgb, ${value.accent} 24%, ${value.surface})`,
+    "--theme-disabled-surface": `color-mix(in srgb, ${value.muted} 12%, ${value.surface})`,
+    "--theme-divider": value.border,
+    "--theme-icon": value.primary,
+    "--theme-shadow-color": `color-mix(in srgb, ${value.primary} 16%, transparent)`,
+    "--theme-overlay": `color-mix(in srgb, ${value.background} 42%, transparent)`,
+    "--theme-chart-primary": value.accent,
+    "--theme-chart-secondary": value.secondary,
     "--theme-font": fontFamily,
   };
 }

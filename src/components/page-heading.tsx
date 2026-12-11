@@ -20,7 +20,7 @@ export default function PageHeading({ title, subtitle, action, compact = false }
       <div aria-hidden="true" className="page-heading-theme-overlay pointer-events-none absolute inset-0 z-0" />
       <div aria-hidden="true" className="heading-glow page-heading-theme-glow pointer-events-none absolute -right-10 -top-16 z-0 h-44 w-56 rounded-full blur-3xl" />
       <div className="relative z-10 flex min-w-0 flex-1 items-center gap-4">
-        <div className={`page-heading-brand-mark ros-pulse-logo flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-lg ${restaurantLogoUrl ? "overflow-hidden bg-white p-1" : ""}`}>
+        <div className={`page-heading-brand-mark ros-pulse-logo flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-lg ${restaurantLogoUrl ? "theme-logo-backplate overflow-hidden p-1" : ""}`}>
           {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt={`${restaurantName} logo`} className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} aria-hidden="true" className="h-5 w-5" />}
         </div>
         <div className="min-w-0">

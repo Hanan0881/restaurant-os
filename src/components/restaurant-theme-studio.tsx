@@ -6,7 +6,7 @@ import { useRestaurantTheme } from "@/components/restaurant-theme-context";
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 const fieldLabels: Record<(typeof COLOR_FIELDS)[number], string> = {
-  primary: "Primary", secondary: "Secondary", background: "Background", surfaceRaised: "Card / surface", text: "Text", accent: "Accent",
+  primary: "Primary", secondary: "Secondary", background: "Background", surface: "Panel surface", surfaceRaised: "Raised surface", text: "Primary text", muted: "Muted text", accent: "Accent", border: "Border", button: "Button", buttonText: "Button text", hover: "Button hover", focus: "Focus ring",
 };
 
 function parsedRgb(color: string) {
@@ -57,16 +57,16 @@ export default function RestaurantThemeStudio() {
   const { activeTheme, themes, tenantReady, setActiveTheme, saveCustomTheme } = useRestaurantTheme();
   const [name, setName] = useState("");
   const [font, setFont] = useState<ThemeFont>("system");
-  const [colors, setColors] = useState<Record<(typeof COLOR_FIELDS)[number], string>>({ primary: "#44413A", secondary: "#A8A398", background: "#F4F3EF", surfaceRaised: "#FFFFFF", text: "#24231F", accent: "#626A62" });
+  const [colors, setColors] = useState<Record<(typeof COLOR_FIELDS)[number], string>>({ primary: "#44413A", secondary: "#A8A398", background: "#F4F3EF", surface: "#FFFFFF", surfaceRaised: "#FFFFFF", text: "#24231F", muted: "#65635D", accent: "#626A62", border: "#D8D6CF", button: "#44413A", buttonText: "#FFFFFF", hover: "#302F2A", focus: "#626A62" });
   const [error, setError] = useState("");
-  const paletteContrast = Math.min(contrast(colors.text, colors.background), contrast("#FFFFFF", colors.primary));
+  const paletteContrast = Math.min(contrast(colors.text, colors.background), contrast(colors.text, colors.surface), contrast(colors.text, colors.surfaceRaised), contrast(colors.buttonText, colors.button));
 
   function createTheme(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const next = normalizeCustomTheme(name, colors, font);
     if (!next) { setError("Enter a theme name and valid HEX or CSS color names for every color."); return; }
-    if (paletteContrast < 4.5) { setError("Text/background and white button-text/primary contrast must each be at least 4.5:1. Adjust the colors and try again."); return; }
+    if (paletteContrast < 4.5) { setError("Text must contrast with the backgrounds, and button text must contrast with the button color, by at least 4.5:1. Adjust the colors and try again."); return; }
     saveCustomTheme(next);
     setName("");
   }
