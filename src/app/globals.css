@@ -22,8 +22,8 @@
   --theme-page-background: var(--background);
   --theme-page-background-alt: color-mix(in srgb, var(--background) 92%, var(--theme-primary));
   --theme-sidebar-surface: color-mix(in srgb, var(--surface) 82%, var(--theme-primary));
-  --theme-sidebar-glass: color-mix(in srgb, var(--surface) 90%, transparent);
-  --theme-sidebar-glass-strong: color-mix(in srgb, var(--surface) 96%, transparent);
+  --theme-sidebar-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --theme-sidebar-glass-strong: color-mix(in srgb, var(--surface) 86%, transparent);
   --theme-sidebar-glass-border: color-mix(in srgb, var(--theme-border) 72%, transparent);
   --theme-sidebar-glass-hover: color-mix(in srgb, var(--theme-accent) 18%, color-mix(in srgb, var(--surface) 82%, transparent));
   --theme-sidebar-glass-active: color-mix(in srgb, var(--theme-accent) 24%, color-mix(in srgb, var(--surface) 88%, transparent));
@@ -618,7 +618,8 @@ main :is(input, select, textarea):focus-visible {
   background: var(--theme-sidebar-glass-hover);
   border-color: var(--theme-sidebar-glass-border);
 }
-:root .ros-glass-sidebar [class*="hover:bg-white/50"]:hover { background-color: var(--theme-sidebar-glass-hover); }
+:root .ros-glass-sidebar [class*="bg-white/"] { background: transparent; }
+:root .ros-glass-sidebar [class*="hover:bg-white/"]:hover { background: var(--theme-sidebar-glass-hover); }
 :root .ros-glass-sidebar .sidebar-nav-link:not(.active-nav-item) { color: var(--foreground) !important; }
 :root .ros-glass-sidebar .sidebar-nav-link:hover .sidebar-nav-icon { color: var(--theme-primary); }
 :root .ros-glass-sidebar.border-b { border-bottom-color: var(--theme-border); }
