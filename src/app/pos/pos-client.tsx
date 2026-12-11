@@ -506,8 +506,8 @@ export default function POSPage() {
         </div>
       </header>
 
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] lg:items-start lg:overflow-hidden lg:pb-6 xl:gap-6 xl:p-6">
-        <section className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:overflow-hidden lg:pb-6 xl:gap-6 xl:p-6">
+        <section className="min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {isWaiter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#99A269]/25 bg-[#596333]/15 p-4">
             <p className="text-sm text-[#41412F]">Orders stay unpaid until the administrator records the customer’s payment.</p>
             <Link href="/orders" className="rounded-lg border border-[#6E6B58]/20 px-4 py-2 text-sm font-semibold text-[#28291F] hover:bg-white/5">Track my orders</Link>
@@ -648,7 +648,7 @@ export default function POSPage() {
         </section>
 
         {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
-        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} flex flex-col border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[104px] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-hidden md:overscroll-contain md:rounded-2xl md:shadow-none lg:static lg:h-auto lg:min-h-0 lg:max-h-full lg:overflow-hidden`}>
+        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} flex flex-col border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[104px] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-hidden md:overscroll-contain md:rounded-2xl md:shadow-none lg:static lg:h-fit lg:min-h-0 lg:max-h-full lg:self-start lg:overflow-hidden`}>
           <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full shrink-0 items-center justify-between border-b border-[var(--theme-border)] bg-[var(--theme-heading-surface)] p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div className="flex items-center gap-3">
