@@ -71,7 +71,7 @@ export default function RestaurantThemeStudio() {
     setName("");
   }
 
-  return <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--surface-raised)] p-5 shadow-sm sm:p-6">
+  return <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
     <div className="mb-4"><h2 className="text-lg font-semibold">Theme Studio</h2><p className="text-sm text-[var(--muted)]">Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser.</p></div>
     <label className="mb-3 block text-sm font-medium">Dashboard theme
       <select value={activeTheme.id} onChange={(event) => setActiveTheme(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--surface-raised)] px-3 py-2.5 sm:max-w-sm" disabled={!tenantReady}>

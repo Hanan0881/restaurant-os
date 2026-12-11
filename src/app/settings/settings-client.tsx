@@ -341,7 +341,7 @@ export default function SettingsClient() {
 
         {role === "admin" && <RestaurantThemeStudio />}
 
-        <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+        <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
             <div>
@@ -361,7 +361,7 @@ export default function SettingsClient() {
           </dl>
         </section>
 
-        {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+        {role === "admin" && <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
             <div><h2 className="font-semibold">Website branding</h2><p className="text-sm text-[#514F42]">Set the restaurant name shown across the website and style the page headings.</p></div>
@@ -406,7 +406,7 @@ export default function SettingsClient() {
           </form>}
         </section>}
 
-        {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+        {role === "admin" && <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
             <div>
@@ -443,7 +443,7 @@ export default function SettingsClient() {
           </form>}
         </section>}
 
-        {role === "admin" && <section className="mb-5 rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+        {role === "admin" && <section className="mb-5 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faUser} /></span>
             <div><h2 className="font-semibold">Receipt appearance</h2><p className="text-sm text-[#514F42]">Customize the logo, contact details, and message on printed receipts.</p></div>
@@ -485,7 +485,7 @@ export default function SettingsClient() {
           </form>}
         </section>}
 
-        <section className="rounded-2xl border border-[#596333]/20 bg-[#FCFAF2] p-5 shadow-sm sm:p-6">
+        <section className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#68733A]/15 text-[#414923]"><FontAwesomeIcon icon={faLock} /></span>
             <div>
