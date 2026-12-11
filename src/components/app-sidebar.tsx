@@ -211,7 +211,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
             type="button"
             aria-label="Close navigation"
             onClick={() => setMobileMenuOpen(false)}
-            className="fixed inset-0 z-40 bg-[#3c0818]/40 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
           />
           <aside className="ros-sidebar-drawer-enter ros-glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col overflow-hidden p-5 text-[#240c16] shadow-2xl lg:hidden">
             <div className="mb-7 flex items-center justify-between gap-3">

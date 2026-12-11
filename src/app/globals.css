@@ -22,6 +22,13 @@
   --theme-page-background: var(--background);
   --theme-page-background-alt: color-mix(in srgb, var(--background) 92%, var(--theme-primary));
   --theme-sidebar-surface: color-mix(in srgb, var(--surface) 82%, var(--theme-primary));
+  --theme-sidebar-glass: color-mix(in srgb, var(--surface) 90%, transparent);
+  --theme-sidebar-glass-strong: color-mix(in srgb, var(--surface) 96%, transparent);
+  --theme-sidebar-glass-border: color-mix(in srgb, var(--theme-border) 72%, transparent);
+  --theme-sidebar-glass-hover: color-mix(in srgb, var(--theme-accent) 18%, color-mix(in srgb, var(--surface) 82%, transparent));
+  --theme-sidebar-glass-active: color-mix(in srgb, var(--theme-accent) 24%, color-mix(in srgb, var(--surface) 88%, transparent));
+  --theme-sidebar-glass-shadow: color-mix(in srgb, var(--theme-primary) 24%, transparent);
+  --theme-sidebar-glass-highlight: color-mix(in srgb, var(--surface-raised) 24%, transparent);
   --theme-header-surface: color-mix(in srgb, var(--surface) 76%, var(--theme-secondary));
   --theme-heading-surface: color-mix(in srgb, var(--surface) 68%, var(--theme-primary));
   --theme-card-surface: color-mix(in srgb, var(--surface) 94%, var(--theme-secondary));
@@ -378,11 +385,15 @@ main :where(input, select, textarea) {
 
 .ros-glass-sidebar {
   color: var(--foreground);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--theme-sidebar-surface) 88%, var(--theme-secondary)) 0%, color-mix(in srgb, var(--theme-sidebar-surface) 90%, var(--theme-primary)) 100%);
-  backdrop-filter: blur(30px) saturate(1.85);
-  -webkit-backdrop-filter: blur(30px) saturate(1.85);
-  border-right: 1px solid var(--theme-divider);
-  box-shadow: 4px 0 28px var(--theme-shadow-color), inset -1px 0 0 color-mix(in srgb, var(--surface-raised) 24%, transparent);
+  background: linear-gradient(165deg, var(--theme-sidebar-glass-strong) 0%, var(--theme-sidebar-glass) 100%);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  backdrop-filter: blur(24px) saturate(1.35);
+  border-right: 1px solid var(--theme-sidebar-glass-border);
+  box-shadow: 4px 0 24px var(--theme-sidebar-glass-shadow), inset -1px 0 0 var(--theme-sidebar-glass-highlight);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ros-glass-sidebar { background: var(--theme-sidebar-surface); }
 }
 
 .ros-glass-pill {
@@ -602,7 +613,12 @@ main :is(input, select, textarea):focus-visible {
 :root [class*="hover:bg-white/"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 14%, var(--surface-raised)); }
 :root [class*="bg-[#fffdf8]"] { background: var(--theme-card-surface) !important; }
 :root [class*="hover:bg-black/5"]:hover { background-color: var(--theme-nav-hover-surface); }
-:root .ros-glass-sidebar [class*="hover:bg-white/50"]:hover { background-color: color-mix(in srgb, var(--theme-accent) 14%, transparent); }
+:root .ros-glass-sidebar .sidebar-nav-link:not(.active-nav-item):hover,
+:root .ros-glass-sidebar .sidebar-nav-link:not(.active-nav-item):focus-visible {
+  background: var(--theme-sidebar-glass-hover);
+  border-color: var(--theme-sidebar-glass-border);
+}
+:root .ros-glass-sidebar [class*="hover:bg-white/50"]:hover { background-color: var(--theme-sidebar-glass-hover); }
 :root .ros-glass-sidebar .sidebar-nav-link:not(.active-nav-item) { color: var(--foreground) !important; }
 :root .ros-glass-sidebar .sidebar-nav-link:hover .sidebar-nav-icon { color: var(--theme-primary); }
 :root .ros-glass-sidebar.border-b { border-bottom-color: var(--theme-border); }
@@ -627,16 +643,16 @@ main :is(input, select, textarea):focus-visible {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--theme-border) 80%, var(--theme-primary));
+  border: 1px solid var(--theme-sidebar-glass-border);
   border-radius: 9999px;
   color: var(--theme-primary);
-  background: color-mix(in srgb, var(--surface-raised) 74%, transparent);
+  background: var(--theme-sidebar-glass);
   transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, width 200ms ease, opacity 160ms ease;
 }
 .sidebar-chevron-control:hover,
 .sidebar-chevron-control:focus-visible {
   color: var(--theme-button-text);
-  background: var(--theme-button);
+  background: var(--theme-sidebar-glass-active);
   border-color: var(--theme-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 16%, transparent), 0 3px 10px color-mix(in srgb, var(--theme-primary) 20%, transparent);
 }
@@ -730,6 +746,12 @@ main :is(button, a) .svg-inline--fa {
   border-radius: 0 4px 4px 0;
   background: linear-gradient(180deg, var(--theme-accent), var(--theme-primary));
   content: "";
+}
+
+:root .ros-glass-sidebar .active-nav-item {
+  background: linear-gradient(135deg, var(--theme-sidebar-glass-active), var(--theme-sidebar-glass)) !important;
+  border-color: var(--theme-accent) !important;
+  box-shadow: 0 5px 18px var(--theme-sidebar-glass-shadow), inset 0 1px var(--theme-sidebar-glass-highlight);
 }
 
 /* Keep pages and inner panels scrollable while hiding every scrollbar track. */
