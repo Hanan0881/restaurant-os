@@ -82,6 +82,18 @@ function salesLabels(period: Period, now: Date) {
   });
 }
 
+function completeSalesSeries(
+  period: Period,
+  now: Date,
+  sales: { day: string; amount: number }[]
+) {
+  const amountsByDay = new Map(sales.map(({ day, amount }) => [day, amount]));
+  return salesLabels(period, now).map((day) => {
+    const amount = amountsByDay.get(day);
+    return { day, amount: typeof amount === "number" && Number.isFinite(amount) ? amount : 0 };
+  });
+}
+
 export default function Dashboard() {
   const { restaurantName, headingImageUrl, headingImageOpacity } = useRestaurantBranding();
   const router = useRouter();
@@ -273,9 +285,10 @@ export default function Dashboard() {
   const filteredOrders = orders
     .filter((order) => `${order.id} ${order.name}`.toLowerCase().includes(search.toLowerCase()))
     .slice(0, 5);
-  const maxSales = Math.max(1, ...sales.map((item) => item.amount));
-  const salesChartPoints = sales.map((item, index) => ({
-    x: sales.length > 1 ? 14 + (index * 632) / (sales.length - 1) : 330,
+  const chartSales = completeSalesSeries(period, new Date(), sales);
+  const maxSales = Math.max(1, ...chartSales.map((item) => item.amount));
+  const salesChartPoints = chartSales.map((item, index) => ({
+    x: chartSales.length > 1 ? 14 + (index * 632) / (chartSales.length - 1) : 330,
     y: 174 - (item.amount / maxSales) * 130,
     ...item,
   }));
@@ -283,7 +296,7 @@ export default function Dashboard() {
   const salesArea = salesChartPoints.length
     ? `${salesLine} L${salesChartPoints[salesChartPoints.length - 1].x.toFixed(1)},185 L${salesChartPoints[0].x.toFixed(1)},185 Z`
     : "";
-  const salesChartKey = `${period}-${sales.map((item) => `${item.day}:${item.amount}`).join("|")}`;
+  const salesChartKey = `${period}-${chartSales.map((item) => `${item.day}:${item.amount}`).join("|")}`;
   const salesChartRef = useRef<SVGSVGElement | null>(null);
   const selectSalesPointAtPointer = (clientX: number) => {
     const rect = salesChartRef.current?.getBoundingClientRect();
@@ -297,7 +310,7 @@ export default function Dashboard() {
   };
   const maxSummaryCount = Math.max(1, ...(Object.values(summary).length ? Object.values(summary) : [1]));
   const totalSummaryOrders = (summary.Completed || 0) + (summary.Preparing || 0) + (summary.Pending || 0);
-  const labelStep = sales.length <= 12 ? 1 : sales.length <= 20 ? 2 : 4;
+  const labelStep = chartSales.length <= 12 ? 1 : chartSales.length <= 20 ? 2 : 4;
 
   return (
     <main className="min-h-screen min-w-0 flex-1 p-5 sm:p-6 lg:px-8 lg:py-7">
@@ -514,7 +527,7 @@ export default function Dashboard() {
                     </g>
                   ))}
                 </svg>
-                {activeSalesPoint !== null && salesChartPoints[activeSalesPoint] && sales[activeSalesPoint] && <div
+                {activeSalesPoint !== null && salesChartPoints[activeSalesPoint] && chartSales[activeSalesPoint] && <div
                   role="status"
                   className="sales-chart-tooltip pointer-events-none absolute z-10 rounded-xl border px-3 py-2 shadow-lg"
                   style={{
@@ -522,16 +535,16 @@ export default function Dashboard() {
                     top: `${Math.max(8, (salesChartPoints[activeSalesPoint].y / 190) * 100)}%`,
                   }}
                 >
-                  <span className="block text-[10px] font-medium text-[var(--muted)]">{sales[activeSalesPoint].day} · {period}</span>
-                  <span className="block whitespace-nowrap text-sm font-bold text-[var(--foreground)]">{money(sales[activeSalesPoint].amount)}</span>
+                  <span className="block text-[10px] font-medium text-[var(--muted)]">{chartSales[activeSalesPoint].day} · {period}</span>
+                  <span className="block whitespace-nowrap text-sm font-bold text-[var(--foreground)]">{money(chartSales[activeSalesPoint].amount)}</span>
                 </div>}
                 <div className="flex justify-between gap-1 px-1 pt-1.5">
-                  {sales.map((item, idx) => (
+                  {chartSales.map((item, idx) => (
                     <span
                       key={item.day}
                       className="min-w-0 flex-1 truncate text-center text-[10px] font-medium text-[#240c16]/60"
                     >
-                      {idx % labelStep === 0 || idx === sales.length - 1 ? item.day : ""}
+                      {idx % labelStep === 0 || idx === chartSales.length - 1 ? item.day : ""}
                     </span>
                   ))}
                 </div>
