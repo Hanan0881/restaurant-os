@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 :root {
+  /* Shared responsive layout contract. Breakpoint changes stay mobile-first in Tailwind. */
+  --layout-gutter: clamp(0.75rem, 2.2vw, 2rem);
+  --layout-content-max: 90rem;
+  --layout-touch-target: 2.75rem;
   --background: #f4f3ef;
   --foreground: #24231f;
   --surface: rgba(255, 255, 255, 0.82);
@@ -53,6 +57,15 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--theme-font);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Explicit Tailwind 4 mobile-first breakpoints shared across every module. */
+@theme {
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
 }
 
 /* ── Base Rose-Burgundy Backdrop (fallback + theme) ── */
@@ -929,7 +942,48 @@ body::-webkit-scrollbar,
 }
 
 .app-route-content {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   animation: app-route-enter 180ms ease-out both;
+}
+
+/* Adaptive layout primitives for existing and future route content. */
+.ros-responsive-container {
+  width: min(100%, var(--layout-content-max));
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: var(--layout-gutter);
+}
+
+.ros-responsive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  min-width: 0;
+}
+
+.ros-touch-target {
+  min-width: var(--layout-touch-target);
+  min-height: var(--layout-touch-target);
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  .app-route-content,
+  .app-route-content > main {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-route-content main :where(input, select, textarea) {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .app-route-content main:not(.pos-page) {
+    padding-inline: var(--layout-gutter);
+  }
 }
 
 .tables-manage-overlay {

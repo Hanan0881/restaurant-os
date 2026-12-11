@@ -30,7 +30,7 @@ export default function PageHeading({ title, subtitle, action, compact = false, 
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#240c16]/60">
             {restaurantName} <span className="px-1 text-[#d93b6b]">·</span> Workspace
           </p>
-          <h1 className={`${compact ? "mt-0.5 text-lg" : "mt-1 text-2xl sm:text-3xl"} font-bold leading-tight text-[#240c16]`}>{title}</h1>
+          <h1 className={`${compact ? "mt-0.5 text-[clamp(1rem,1.6vw,1.125rem)]" : "mt-1 text-[clamp(1.25rem,2.4vw,1.875rem)]"} font-bold leading-tight text-[#240c16]`}>{title}</h1>
           <p className="mt-1 text-xs text-[#240c16]/65 sm:text-sm">{subtitle}</p>
         </div>
       </div>
