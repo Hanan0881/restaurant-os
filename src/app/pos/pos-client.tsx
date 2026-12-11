@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
+import { faMagnifyingGlass, faBurger, faCartShopping, faBasketShopping, faPaperPlane, faCashRegister } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { useAppRole } from "../../components/app-role-context";
@@ -492,22 +492,22 @@ export default function POSPage() {
   };
 
   return (
-    <main className="pos-page min-h-screen bg-[#F7F3E8] text-[#28291F]">
+    <main className="pos-page min-h-screen bg-[var(--theme-page-background)] text-[var(--foreground)] lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden">
       {cartFlyLayer}
-      <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} border-b border-[#596333]/25 bg-[#F7F3E8]/95 px-4 py-3 sm:px-6`}>
-        <div className="mx-auto max-w-[1600px]">
-          <PageHeading compact title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
-            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border-0 bg-transparent px-5 py-3 text-sm font-semibold text-[#28291F] shadow-none transition hover:-translate-y-0.5 hover:bg-transparent active:bg-transparent">
-              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="h-5 w-5 text-[#596333]" />
+      <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} shrink-0 border-b border-[var(--theme-border)] bg-[var(--theme-page-background)]/95 px-4 py-3 sm:px-6`}>
+        <div className="mx-auto max-w-7xl">
+          <PageHeading flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
+            <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border-0 bg-transparent px-5 py-3 text-sm font-semibold text-[var(--foreground)] shadow-none transition hover:-translate-y-0.5 hover:bg-transparent active:bg-transparent">
+              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="h-5 w-5 text-[var(--theme-primary)]" />
               <span>Items</span>
-              <span className="min-w-7 rounded-full bg-[#596333]/15 px-2 py-1 text-center font-extrabold tabular-nums text-[#414923]">{itemCount}</span>
+              <span className="min-w-7 rounded-full bg-[var(--theme-nav-active-surface)] px-2 py-1 text-center font-extrabold tabular-nums text-[var(--theme-primary)]">{itemCount}</span>
             </button>
           } />
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-6 xl:p-6">
-        <section className="min-w-0">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch lg:overflow-hidden lg:pb-6 xl:gap-6 xl:p-6">
+        <section className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {isWaiter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#99A269]/25 bg-[#596333]/15 p-4">
             <p className="text-sm text-[#41412F]">Orders stay unpaid until the administrator records the customer’s payment.</p>
             <Link href="/orders" className="rounded-lg border border-[#6E6B58]/20 px-4 py-2 text-sm font-semibold text-[#28291F] hover:bg-white/5">Track my orders</Link>
@@ -543,7 +543,7 @@ export default function POSPage() {
                 onClick={() => setCategory(item)}
                 className={`ros-hover-shine shrink-0 rounded-xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-sm font-medium transition ${
                   category === item
-                    ? "bg-[#596333] text-white shadow-lg"
+                    ? "bg-[#596333] text-[var(--theme-button-text)] shadow-lg"
                     : "border border-[#596333]/25 bg-[#FCFAF2] text-[#6E6B58]/80 hover:text-white"
                 }`}
               >
@@ -648,26 +648,30 @@ export default function POSPage() {
         </section>
 
         {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
-        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} border border-[#596333]/30 bg-[#FCFAF2] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[104px] md:h-[calc(100dvh-120px)] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:shadow-none`}>
-          <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full items-center justify-between border-b border-[#596333]/25 p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
+        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} flex flex-col border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[104px] md:h-[calc(100dvh-120px)] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:shadow-none lg:static lg:h-full lg:min-h-0 lg:max-h-full lg:overflow-hidden`}>
+          <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex w-full shrink-0 items-center justify-between border-b border-[var(--theme-border)] bg-[var(--theme-heading-surface)] p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold sm:text-lg">Current Order</h2>
-                <p className="mt-0.5 text-[11px] text-[#6E6B58]/60 sm:mt-1 sm:text-xs md:hidden">{itemCount ? `${itemCount} item${itemCount === 1 ? "" : "s"} · ${money(total)}` : "Your shopping cart is empty"}</p>
-                <p className="mt-1 hidden text-xs text-[#6E6B58]/60 md:block">Your shopping cart</p>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--theme-nav-active-surface)] text-[var(--theme-primary)]"><FontAwesomeIcon icon={faCartShopping} aria-hidden="true" /></span>
+                <span>
+                  <h2 className="text-base font-bold tracking-tight sm:text-lg md:text-xl">Current Order</h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--muted)] sm:mt-1 sm:text-xs md:hidden">{itemCount ? `${itemCount} item${itemCount === 1 ? "" : "s"} · ${money(total)}` : "Your shopping cart is empty"}</p>
+                  <p className="mt-1 hidden text-xs text-[var(--muted)] md:block">Build and review your order</p>
+                </span>
               </div>
-              <span className="rounded-full bg-[#596333]/40 px-3 py-1.5 text-xs font-bold text-[#6E6B58] md:hidden">
+              <span className="rounded-full bg-[var(--theme-nav-active-surface)] px-3 py-1.5 text-xs font-bold text-[var(--theme-primary)] md:hidden">
                 {itemCount} items
               </span>
             </div>
             <div className="ml-3 flex shrink-0 items-center gap-3">
-              <span aria-hidden="true" className="text-lg text-[#6E6B58] md:hidden">{cartOpen ? "⌄" : "⌃"}</span>
-              <span className="hidden rounded-full bg-[#596333]/40 px-3 py-1.5 text-xs font-bold text-[#6E6B58] md:block">{itemCount} items</span>
+              <span aria-hidden="true" className="text-lg text-[var(--theme-primary)] md:hidden">{cartOpen ? "⌄" : "⌃"}</span>
+              <span className="hidden rounded-full bg-[var(--theme-nav-active-surface)] px-3 py-1.5 text-xs font-bold text-[var(--theme-primary)] md:block">{itemCount} items</span>
             </div>
           </button>
 
-          <div className={cartOpen ? "" : "hidden md:block"}>
-          <div className="border-b border-[#596333]/25 p-3 sm:p-5">
+          <div className={`${cartOpen ? "" : "hidden md:block"} lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden`}>
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+          <div className="border-b border-[var(--theme-border)] p-3 sm:p-5">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">
               Customer Name (Optional)
             </p>
@@ -702,7 +706,7 @@ export default function POSPage() {
                       onClick={() => setOrderType(type)}
                       className={`ros-hover-shine rounded-lg border px-2 py-3 text-xs font-semibold ${
                         orderType === type
-                          ? "border-[#99A269] bg-[#596333]/50 text-white"
+                          ? "border-[#99A269] bg-[#596333]/50 text-[var(--theme-button-text)]"
                           : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
                       }`}
                     >
@@ -736,16 +740,16 @@ export default function POSPage() {
             )}
           </div>
 
-          <div className="max-h-[360px] min-h-[130px] space-y-4 overflow-y-auto p-5">
+          <div className="space-y-4 p-5">
             {cart.length === 0 ? (
-              <div className="relative isolate overflow-hidden rounded-2xl border border-[#6E6B58]/10 bg-gradient-to-br from-[#596333]/30 via-[#FCFAF2] to-[#F7F3E8] px-4 py-5 text-center sm:py-8">
-                <div aria-hidden="true" className="pointer-events-none absolute -bottom-8 -right-5 text-[#6C7541]/20">
+              <div className="relative isolate overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-card-surface)] px-4 py-5 text-center sm:py-8" style={{ backgroundImage: "linear-gradient(135deg, var(--theme-nav-active-surface), var(--theme-card-surface))" }}>
+                <div aria-hidden="true" className="pointer-events-none absolute -bottom-8 -right-5 text-[var(--theme-primary)] opacity-15">
                   <FontAwesomeIcon icon={faBasketShopping} className="h-32 w-32 sm:h-40 sm:w-40" aria-hidden="true" />
                 </div>
                 <div aria-hidden="true" className="pointer-events-none absolute -left-8 -top-10 h-32 w-32 rounded-full bg-[#99A269]/10 blur-2xl" />
                 <div className="relative z-10">
-                  <FontAwesomeIcon icon={faCartShopping} role="img" aria-label="Shopping cart" className="mx-auto h-11 w-11 text-[#6C7541]" />
-                  <p className="mt-4 font-semibold text-white">Your cart is empty</p>
+                  <FontAwesomeIcon icon={faCartShopping} role="img" aria-label="Shopping cart" className="mx-auto h-11 w-11 text-[var(--theme-primary)]" />
+                  <p className="mt-4 font-semibold text-[var(--foreground)]">Your cart is empty</p>
                 </div>
               </div>
             ) : (
@@ -812,8 +816,9 @@ export default function POSPage() {
               ))
             )}
           </div>
+          </div>
 
-          <div className="space-y-4 border-t border-[#596333]/25 p-5">
+          <div className="space-y-4 border-t border-[var(--theme-border)] p-5 lg:max-h-[48%] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain">
             {!isWaiter && <div>
               <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">
                 Payment Method
@@ -825,7 +830,7 @@ export default function POSPage() {
                     onClick={() => setPayment(method)}
                     className={`ros-hover-shine rounded-lg border px-3 py-3 text-sm font-semibold ${
                       payment === method
-                        ? "border-[#99A269] bg-[#596333]/40 text-white"
+                        ? "border-[#99A269] bg-[#596333]/40 text-[var(--theme-button-text)]"
                         : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
                     }`}
                   >
@@ -858,7 +863,7 @@ export default function POSPage() {
             <button
               onClick={completeOrder}
               disabled={cart.length === 0 || saving}
-              className={`ros-hover-shine w-full rounded-xl py-4 text-sm font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
+              className={`ros-hover-shine w-full rounded-xl py-4 text-sm font-extrabold text-[var(--theme-button-text)] transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
             >
               {isWaiter && <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" className="mr-2 h-4 w-4" />}
               {saving ? "Saving Order..." : `${isWaiter ? "Confirm & Send to Kitchen" : "Complete Order"} - ${money(total)}`}
@@ -896,8 +901,8 @@ export default function POSPage() {
             </div>
             {hasSizePrices(selectedSizeProduct) && <fieldset className="mb-4"><legend className="mb-2 text-sm font-bold">Choose a size</legend><div className="grid grid-cols-2 gap-2">{selectedSizeOptions.map((option) => <button type="button" key={option.label} onClick={() => setSelectedModalSize(option.label)} className={`rounded-xl border p-3 text-left ${selectedModalSize === option.label ? "border-[#596333] bg-[#EEE8D8]" : "border-[#596333]/20 bg-[#F7F3E8]"}`}><span className="block font-semibold">{option.label}</span><span className="text-xs">{money(option.price)}</span></button>)}</div></fieldset>}
             <div className="space-y-3">{(selectedSizeProduct.modifierGroups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name} · Optional</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
-            <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F3E8] p-3"><span className="font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setModalQuantity((q) => Math.max(1, q - 1))} className="h-8 w-8 rounded-full bg-white">−</button><span className="font-bold">{modalQuantity}</span><button type="button" onClick={() => setModalQuantity((q) => q + 1)} className="h-8 w-8 rounded-full bg-[#596333] text-white">+</button></div></div>
-            <button type="button" disabled={hasSizePrices(selectedSizeProduct) && !selectedModalSize} onClick={() => { setPendingCustomizations((current) => ({ ...current, [selectedSizeProduct.id]: { size: selectedModalSize || null, optionIds: selectedModifierIds, summary: selectedModifierSummary, price: selectedTotalPrice, quantity: modalQuantity } })); setSelectedSizeProduct(null); }} className="mt-4 w-full rounded-xl bg-[#596333] py-3 font-bold text-white disabled:opacity-40">Save selection · {money(selectedTotalPrice * modalQuantity)}</button>
+            <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F3E8] p-3"><span className="font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setModalQuantity((q) => Math.max(1, q - 1))} className="h-8 w-8 rounded-full bg-white">−</button><span className="font-bold">{modalQuantity}</span><button type="button" onClick={() => setModalQuantity((q) => q + 1)} className="h-8 w-8 rounded-full bg-[#596333] text-[var(--theme-button-text)]">+</button></div></div>
+            <button type="button" disabled={hasSizePrices(selectedSizeProduct) && !selectedModalSize} onClick={() => { setPendingCustomizations((current) => ({ ...current, [selectedSizeProduct.id]: { size: selectedModalSize || null, optionIds: selectedModifierIds, summary: selectedModifierSummary, price: selectedTotalPrice, quantity: modalQuantity } })); setSelectedSizeProduct(null); }} className="mt-4 w-full rounded-xl bg-[#596333] py-3 font-bold text-[var(--theme-button-text)] disabled:opacity-40">Save selection · {money(selectedTotalPrice * modalQuantity)}</button>
           </section>
         </div>,
         document.body

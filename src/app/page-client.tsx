@@ -677,17 +677,17 @@ export default function Dashboard() {
         {/* Popular Products */}
         <section className="ros-glass-card rounded-[22px] p-5 sm:p-6">
           <div className="mb-4">
-            <h3 className="text-base font-bold tracking-tight text-[#240c16]">Popular Menu Items</h3>
-            <p className="mt-0.5 text-xs text-[#240c16]/60">Your best-selling restaurant products</p>
+            <h3 className="text-base font-bold tracking-tight text-[var(--foreground)]">Popular Menu Items</h3>
+            <p className="mt-0.5 text-xs text-[var(--muted)]">Your best-selling restaurant products</p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {products.map((product) => (
               <div
                 key={product.name}
-                className="group flex items-center gap-3 rounded-2xl border border-white/85 bg-gradient-to-br from-[#ffe8f2]/70 to-[#ffbad6]/45 p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-white hover:shadow-lg"
+                className="group flex items-center gap-3 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-card-surface)] p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--theme-accent)] hover:shadow-lg"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d93b6b]/20 bg-[#d93b6b]/12 text-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--theme-border)] bg-[var(--theme-nav-active-surface)] text-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
                   {product.imageUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -701,16 +701,16 @@ export default function Dashboard() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[#240c16]">{product.name}</p>
-                  <p className="mt-0.5 text-xs text-[#240c16]/60">{product.sold} sold</p>
-                  <p className="mt-0.5 text-xs font-bold text-[#9f1d48]">{product.price}</p>
+                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{product.name}</p>
+                  <p className="mt-0.5 text-xs text-[var(--muted)]">{product.sold} sold</p>
+                  <p className="mt-0.5 text-xs font-bold text-[var(--theme-primary)]">{product.price}</p>
                 </div>
               </div>
             ))}
             {!productsLoading && products.length === 0 && (
-              <p className="text-sm text-[#240c16]/65">No menu items sold in this period.</p>
+              <p className="text-sm text-[var(--muted)]">No menu items sold in this period.</p>
             )}
-            {productsLoading && <p className="text-sm text-[#240c16]/65">Loading popular items…</p>}
+            {productsLoading && <p className="text-sm text-[var(--muted)]">Loading popular items…</p>}
           </div>
         </section>
 
