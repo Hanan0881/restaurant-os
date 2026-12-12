@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { resolveRestaurantTheme } from "@/lib/restaurant-themes";
 
 type GuestMenuItem = {
   id: number;
@@ -30,8 +31,10 @@ export async function GET(request: Request) {
     const qrSettings = Array.isArray(qrContext) ? qrContext[0] : null;
     if (qrContextError || !qrSettings?.restaurant_id) throw new Error("Could not identify the restaurant for this table QR.");
     const restaurantId = qrSettings.restaurant_id;
-    const [{ data: settings, error: settingsError }] = await Promise.all([
+    const [{ data: settings, error: settingsError }, { data: themeRow }] = await Promise.all([
       supabase.from("restaurant_settings").select("latitude, longitude, restaurant_name")
+        .eq("restaurant_id", restaurantId).maybeSingle(),
+      supabase.from("restaurant_guest_themes").select("theme_id, custom_theme")
         .eq("restaurant_id", restaurantId).maybeSingle(),
     ]);
     // Keep the public menu available even if the settings read is temporarily
@@ -91,7 +94,10 @@ export async function GET(request: Request) {
         is_available: bundleItems.length === rows.length && bundleItems.every((item) => item.is_available), bundle_items: bundleItems,
       }];
     });
-    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", items: [...menuItems, ...deals], location_required: Boolean(locationRequired) }, { headers: { "Cache-Control": "no-store" } });
+    const guestTheme = themeRow
+      ? resolveRestaurantTheme(themeRow.theme_id, themeRow.custom_theme)
+      : null;
+    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", items: [...menuItems, ...deals], location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }

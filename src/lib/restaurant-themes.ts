@@ -39,6 +39,24 @@ export const BUILT_IN_THEMES: RestaurantTheme[] = [
   theme("modern-teal", "Modern Teal", { primary: "#155E63", secondary: "#6EA6A4", background: "#EDF5F4", surface: "rgba(255,255,255,.78)", surfaceRaised: "#FFFFFF", text: "#172829", muted: "#506365", accent: "#21858A", border: "#C5DAD9", button: "#155E63", buttonText: "#FFFFFF", hover: "#104B4F", focus: "#21858A" }),
 ];
 
+export function isCustomRestaurantTheme(value: unknown): value is RestaurantTheme {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as RestaurantTheme;
+  const colors = [candidate.primary, candidate.secondary, candidate.background, candidate.surfaceRaised, candidate.text, candidate.muted, candidate.accent, candidate.border, candidate.button, candidate.buttonText, candidate.hover, candidate.focus];
+  return candidate.custom === true && /^custom-[a-z\d]+$/.test(candidate.id) && typeof candidate.name === "string" && candidate.name.length <= 40
+    && ["system", "Arial", "Georgia", "Tahoma", "Trebuchet MS", "Verdana", "Times New Roman", "Courier New"].includes(candidate.font)
+    && colors.every((color) => typeof color === "string" && isSupportedThemeColor(color))
+    && typeof candidate.surface === "string" && (isSupportedThemeColor(candidate.surface) || candidate.surface === "rgba(255,255,255,.78)");
+}
+
+export function resolveRestaurantTheme(themeId: unknown, customTheme?: unknown): RestaurantTheme | null {
+  if (typeof themeId !== "string") return null;
+  const builtIn = BUILT_IN_THEMES.find((item) => item.id === themeId);
+  if (builtIn) return customTheme == null ? builtIn : null;
+  if (isCustomRestaurantTheme(customTheme) && customTheme.id === themeId) return customTheme;
+  return null;
+}
+
 export const COLOR_FIELDS = ["primary", "secondary", "background", "surface", "surfaceRaised", "text", "muted", "accent", "border", "button", "buttonText", "hover", "focus"] as const;
 export const CSS_FONT_NAMES: ThemeFont[] = ["system", "Arial", "Georgia", "Tahoma", "Trebuchet MS", "Verdana", "Times New Roman", "Courier New"];
 

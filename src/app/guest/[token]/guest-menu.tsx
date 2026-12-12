@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
+import { guestMenuLayoutComponents } from "@/components/guest-menu-layouts";
+import { getGuestMenuPresentation, isGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
 
 type Item = {
   id: number;
@@ -54,9 +58,22 @@ type GuestOrderLine = {
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
-export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
+export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false, layout }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean; layout?: string }) {
+  const activeLayout = isGuestMenuLayoutId(layout) ? layout : "clean-cart";
+  const presentation = getGuestMenuPresentation(activeLayout);
+  const layoutStyle = {
+    "--guest-columns-mobile": presentation.mobileColumns,
+    "--guest-columns-tablet": presentation.tabletColumns,
+    "--guest-columns-desktop": presentation.desktopColumns,
+    "--guest-image-aspect-ratio": presentation.imageAspectRatio,
+    "--guest-card-radius": presentation.cardRadius,
+    "--guest-motion-duration": presentation.motion,
+    "--guest-category-style": presentation.categoryStyle,
+  } as CSSProperties;
   const { restaurantName } = useRestaurantBranding();
   const [guestRestaurantName, setGuestRestaurantName] = useState("");
+  const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
+  const guestThemeOriginalRef = useRef<{ themeId: string | undefined; colorScheme: string; variables: Record<string, string> } | null>(null);
   const [tableName, setTableName] = useState("");
   const tableLabel = tableName || "Visit";
   const [items, setItems] = useState<Item[]>([]);
@@ -66,6 +83,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const selectedImageRef = useRef<HTMLImageElement>(null);
   const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [category, setCategory] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(sessionError);
   const [visitEnded, setVisitEnded] = useState(false);
@@ -113,8 +131,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   useEffect(() => {
     if (sessionToken || sessionError) return;
     const previewQuery = preview ? "&preview=1" : "";
-    window.location.replace(`/api/guest/start?token=${encodeURIComponent(token)}${previewQuery}`);
-  }, [preview, sessionError, sessionToken, token]);
+    const layoutQuery = isGuestMenuLayoutId(layout) ? `&layout=${encodeURIComponent(layout)}` : "";
+    window.location.replace(`/api/guest/start?token=${encodeURIComponent(token)}${previewQuery}${layoutQuery}`);
+  }, [layout, preview, sessionError, sessionToken, token]);
 
   useEffect(() => {
     if (!sessionToken || visitEnded) return;
@@ -147,6 +166,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       if (!response.ok) throw new Error(data.error || "Could not open this table menu.");
       setTableName(data.table.name);
       setGuestRestaurantName(typeof data.restaurant_name === "string" && data.restaurant_name.trim() ? data.restaurant_name.trim() : restaurantName);
+      const publicTheme = data.guest_theme as { theme_id?: unknown; custom_theme?: unknown } | null;
+      setGuestTheme(publicTheme ? resolveRestaurantTheme(publicTheme.theme_id, publicTheme.custom_theme) : null);
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
@@ -161,6 +182,44 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       await loadMenu();
     })();
   }, [loadMenu]);
+
+  useEffect(() => {
+    if (!guestTheme) return;
+    const root = document.documentElement;
+    const variables = themeVariables(guestTheme);
+    if (!guestThemeOriginalRef.current) {
+      guestThemeOriginalRef.current = {
+        themeId: root.dataset.restaurantTheme,
+        colorScheme: root.style.colorScheme,
+        variables: Object.fromEntries(Object.keys(variables).map((key) => [key, root.style.getPropertyValue(key)])),
+      };
+    }
+    root.dataset.restaurantTheme = guestTheme.id;
+    for (const [key, value] of Object.entries(variables)) root.style.setProperty(key, value);
+    const colorProbe = document.createElement("span");
+    colorProbe.style.color = guestTheme.background;
+    root.append(colorProbe);
+    const channels = getComputedStyle(colorProbe).color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+    colorProbe.remove();
+    if (channels?.length === 3) {
+      const luminance = channels.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      root.style.colorScheme = luminance < 0.42 ? "dark" : "light";
+    }
+    return () => {
+      const original = guestThemeOriginalRef.current;
+      if (!original) return;
+      if (original.themeId) root.dataset.restaurantTheme = original.themeId;
+      else delete root.dataset.restaurantTheme;
+      for (const [key, value] of Object.entries(original.variables)) {
+        if (value) root.style.setProperty(key, value);
+        else root.style.removeProperty(key);
+      }
+      root.style.colorScheme = original.colorScheme;
+    };
+  }, [guestTheme]);
 
   const fetchSavedOrderStatus = useCallback(async (savedOrder: GuestOrder, qrToken: string, visitToken: string) => {
     try {
@@ -353,9 +412,12 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       .filter((name) => name !== "Deals");
     return ["All", "Deals", ...menuCategories];
   }, [items]);
-  const shownItems = items.filter((item) =>
-    category === "All" || (category === "Deals" ? Boolean(item.deal_id) : !item.deal_id && (item.category || "Other") === category)
-  );
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+  const shownItems = items.filter((item) => {
+    const categoryMatches = category === "All" || (category === "Deals" ? Boolean(item.deal_id) : !item.deal_id && (item.category || "Other") === category);
+    const searchMatches = !normalizedSearch || [item.name, item.description || "", item.category || ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch));
+    return categoryMatches && searchMatches;
+  });
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
   const selectedModifierIds = selected ? Object.values(selectedModifiers).flat() : [];
@@ -374,6 +436,16 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     ]
       .filter((s) => s.originalPrice > 0)
       .map((s) => ({ ...s, price: item.deal_price ?? priceAfterDiscount(s.originalPrice, item.discount_percentage) }));
+
+  function quickAdd(item: Item) {
+    if (!item.is_available) return;
+    const itemSizes = sizes(item);
+    if (itemSizes.length > 1 || item.modifier_groups?.length) {
+      openItemDetail(item);
+      return;
+    }
+    add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
+  }
 
   function openItemDetail(item: Item) {
     const itemSizes = sizes(item);
@@ -564,11 +636,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   if (visitEnded) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 text-[#28291F]">
-        <section className="w-full max-w-md rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] p-7 text-center shadow-xl">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">{tableLabel}</p>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
+        <section className="w-full max-w-md rounded-3xl border border-[var(--theme-border)]/25 bg-[var(--theme-card-surface)] p-7 text-center shadow-xl">
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--muted)]">{tableLabel}</p>
           <h1 className="mt-2 text-2xl font-black">This visit has ended</h1>
-          <p className="mt-3 text-sm leading-6 text-[#514F42]">This menu can no longer view orders or send requests for this table. To order during a new visit, scan the table QR code again.</p>
+          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">This menu can no longer view orders or send requests for this table. To order during a new visit, scan the table QR code again.</p>
         </section>
       </main>
     );
@@ -576,11 +648,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   if (!sessionToken) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F3E8] px-5 text-[#28291F]">
-        <section role={sessionError ? "alert" : undefined} className="w-full max-w-md rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] p-7 text-center shadow-xl">
+      <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
+        <section role={sessionError ? "alert" : undefined} className="w-full max-w-md rounded-3xl border border-[var(--theme-border)]/25 bg-[var(--theme-card-surface)] p-7 text-center shadow-xl">
           <h1 className="text-xl font-black">{sessionError ? "Could not open this table" : "Opening your table menu…"}</h1>
-          <p className="mt-3 text-sm leading-6 text-[#514F42]">{sessionError || "Connecting this page to the current table visit."}</p>
-          {sessionError && <p className="mt-3 text-sm text-[#6E6B58]">Please ask a staff member for help, or scan the table QR again when the table is available.</p>}
+          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{sessionError || "Connecting this page to the current table visit."}</p>
+          {sessionError && <p className="mt-3 text-sm text-[var(--muted)]">Please ask a staff member for help, or scan the table QR again when the table is available.</p>}
         </section>
       </main>
     );
@@ -588,29 +660,31 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   return (
     <main
-      className={`min-h-screen bg-[#F7F3E8] px-2.5 text-[#28291F] sm:px-6 ${
+      data-guest-layout={activeLayout}
+      style={layoutStyle}
+      className={`guest-menu min-h-screen bg-[var(--theme-page-background)] px-2.5 text-[var(--foreground)] sm:px-6 ${
         cart.length === 0 ? "pb-10" : cartExpanded ? "pb-72" : "pb-32"
       }`}
     >
       {cartFlyLayer}
       <div className="mx-auto max-w-5xl">
         {/* Sticky Header */}
-        <header className="sticky top-0 z-20 -mx-2.5 border-b border-[#596333]/30 bg-[#F7F3E8]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4">
+        <header className="sticky top-0 z-20 -mx-2.5 border-b border-[var(--theme-border)]/30 bg-[var(--theme-page-background)]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4">
           <div className="mx-auto flex max-w-5xl flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               {preview && (
                 <Link
                   href="/tables"
-                  className="mb-1.5 inline-flex rounded-xl border border-[#748044]/50 bg-[#FCFAF2] px-2.5 py-1.5 text-xs font-bold text-[#28291F]"
+                  className="mb-1.5 inline-flex rounded-xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--foreground)]"
                 >
                   ← Back to Tables
                 </Link>
               )}
-              <p className="truncate text-[10px] font-semibold uppercase tracking-[.18em] text-[#6E6B58]/75 sm:text-xs">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-[.18em] text-[var(--muted)]/75 sm:text-xs">
                 {guestRestaurantName || restaurantName} · Guest menu{preview ? " preview" : ""}
               </p>
               <h1 className="mt-0.5 text-xl font-black sm:text-2xl">Menu</h1>
-              <p className="text-xs text-[#6E6B58] sm:text-sm">{tableName ? `${tableName} · Dine in` : "Opening table…"}</p>
+              <p className="text-xs text-[var(--muted)] sm:text-sm">{tableName ? `${tableName} · Dine in` : "Opening table…"}</p>
             </div>
 
             <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
@@ -620,13 +694,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 panel.open = !panel.open;
                 setCartExpanded(panel.open);
                 if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" }));
-              }} className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-[#748044]/45 bg-[#FCFAF2] px-3 py-2.5 text-sm font-black text-[#414923] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              }} className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-[var(--theme-button)]/45 bg-[var(--theme-card-surface)] px-3 py-2.5 text-sm font-black text-[var(--theme-primary)] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <span aria-hidden="true">🛒</span><span className="tabular-nums">{count}</span>
               </button>
               {order && (
                 <button
                   onClick={() => setMyOrderOpen(true)}
-                  className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#748044] px-2.5 py-2.5 text-xs font-extrabold text-white shadow-md sm:flex-none sm:px-4 sm:py-3 sm:text-sm"
+                  className="ros-touch-target flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--theme-button)] px-2.5 py-2.5 text-xs font-extrabold text-[var(--theme-button-text)] shadow-md sm:flex-none sm:px-4 sm:py-3 sm:text-sm"
                 >
                   <span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />
                   <span className="whitespace-nowrap">My Order</span>
@@ -642,27 +716,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               )}
               <button
                 onClick={() => setHelpOpen(true)}
-                className="shrink-0 whitespace-nowrap rounded-2xl border border-[#748044]/60 bg-[#FCFAF2] px-3 py-2.5 text-xs font-bold sm:px-4 sm:py-3 sm:text-sm"
+                className="shrink-0 whitespace-nowrap rounded-2xl border border-[var(--theme-button)]/60 bg-[var(--theme-card-surface)] px-3 py-2.5 text-xs font-bold sm:px-4 sm:py-3 sm:text-sm"
               >
                 Need help?
               </button>
             </div>
           </div>
 
-          {/* Categories */}
-          <div className="mx-auto mt-3 flex max-w-5xl gap-1.5 overflow-x-auto pb-1 sm:mt-4 sm:gap-2">
-            {categories.map((c) => (
-              <button
-                key={c}
-                onClick={() => setCategory(c)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold sm:px-4 sm:py-2 ${
-                  category === c ? "bg-[#748044] text-white" : "bg-[#FCFAF2] text-[#6E6B58]"
-                }`}
-              >
-                {c === "All" ? "All Menu" : c}
-              </button>
-            ))}
-          </div>
         </header>
 
         {error && locationPermissionBlocked && locationRequired ? (
@@ -671,7 +731,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             <p className="mt-2"><strong>iPhone:</strong> Settings → Privacy &amp; Security → Location Services → On. In Safari, set this website’s Location to Ask or Allow.</p>
             <p className="mt-1"><strong>Android:</strong> Phone Settings → Location → On. In Chrome, Site settings → Location → Allow.</p>
             <p className="mt-2 text-xs">A website can’t turn device location on for you. After changing the setting, return here and retry.</p>
-            <button type="button" disabled={submitting} onClick={reloadAfterEnablingLocation} className="mt-3 rounded-lg bg-[#596333] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">I enabled location · Reload menu</button>
+            <button type="button" disabled={submitting} onClick={reloadAfterEnablingLocation} className="ros-touch-target mt-3 rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">I enabled location · Reload menu</button>
           </div>
         ) : error && (
           <p role="alert" className="my-3 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">
@@ -685,105 +745,33 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         )}
 
         {loading ? (
-          <div className="py-20 text-center text-[#6E6B58]">Loading menu…</div>
+          <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div>
         ) : items.length === 0 ? (
-          <div className="py-20 text-center text-[#6E6B58]">No menu items are available right now.</div>
+          <div className="py-20 text-center text-[var(--muted)]">No menu items are available right now.</div>
         ) : (
-          <>
-            <section className="my-4 rounded-2xl border border-[#596333]/35 bg-gradient-to-r from-[#EEE6D4] to-[#FCFAF2] p-4 sm:my-5 sm:rounded-3xl sm:p-7">
-              <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#6C7541] sm:text-xs">
-                Made fresh for you
-              </p>
-              <h2 className="mt-1 text-xl font-black sm:mt-2 sm:text-3xl">Choose something delicious</h2>
-              <p className="mt-1 text-xs text-[#6E6B58] sm:mt-2 sm:text-sm">
-                Tap any dish for details &amp; order from your table
-              </p>
-            </section>
-
-            {/* 3x3 Grid on Mobile (grid-cols-3) */}
-            <section id="guest-menu-items" className="scroll-mt-36 grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
-              {shownItems.map((item) => {
-                const discountedPrice = item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage);
-                return (
-                  <article
-                    key={item.id}
-                    onClick={() => item.is_available && openItemDetail(item)}
-                    className={`flex flex-col justify-between overflow-hidden rounded-xl border border-[#596333]/25 bg-[#FCFAF2] shadow-sm transition sm:rounded-3xl sm:shadow-lg ${item.is_available ? "cursor-pointer active:scale-[0.98]" : "opacity-75"}`}
-                  >
-                    <div>
-                      <div className="relative">
-                        {item.image_url ? (
-                          <img
-                            src={item.image_url}
-                            alt={item.name}
-                            className="h-24 w-full object-cover sm:h-40 lg:h-44"
-                          />
-                        ) : (
-                          <div className="flex h-24 items-center justify-center bg-gradient-to-br from-[#EFE9D8] to-[#EEE8D8] text-3xl sm:h-40 sm:text-5xl">
-                            🍽️
-                          </div>
-                        )}
-                        {item.discount_percentage > 0 && (
-                          <span className="absolute left-1.5 top-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:text-[10px]">
-                            -{item.discount_percentage}%
-                          </span>
-                        )}
-                        {!item.is_available && (
-                          <span className="absolute right-1.5 top-1.5 rounded-full bg-[#28291F]/85 px-1.5 py-0.5 text-[9px] font-bold text-white sm:text-[10px]">
-                            Unavailable
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="p-2 sm:p-4">
-                        <p className="truncate text-[9px] font-bold uppercase tracking-wide text-[#6E6B58] sm:text-xs">
-                          {item.category}
-                        </p>
-                        <h3 className="mt-0.5 line-clamp-2 min-h-[2.25rem] text-xs font-extrabold leading-tight sm:mt-1 sm:min-h-10 sm:text-base">
-                          {item.name}
-                        </h3>
-                        <div className="mt-1 flex flex-wrap items-baseline gap-1 text-[11px] font-black text-[#7A8445] sm:text-sm">
-                          <span>{money(discountedPrice)}</span>
-                          {item.discount_percentage > 0 && (
-                            <span className="text-[9px] font-normal text-[#6A695A] line-through sm:text-xs">
-                              {money(Number(item.price))}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-[#596333]/10 p-1.5 sm:px-4 sm:py-2.5">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!item.is_available) return;
-                          const itemSizes = sizes(item);
-                          if (itemSizes.length > 1) {
-                            openItemDetail(item);
-                            return;
-                          }
-                          add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
-                        }}
-                        disabled={!item.is_available}
-                        className="w-full rounded-lg bg-[#748044] py-1.5 text-[11px] font-extrabold text-white enabled:hover:bg-[#596333] disabled:cursor-not-allowed disabled:bg-[#8B897C] sm:rounded-xl sm:py-2 sm:text-xs"
-                      >
-                        {!item.is_available ? "Unavailable" : sizes(item).length > 1 ? "Choose & add" : "+ Add"}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </section>
-          </>
+          <div className="guest-layout-content space-y-4 py-2">
+            {presentation.sectionOrder.map((section) => {
+              if (!presentation.visibleSections[section]) return null;
+              if (section === "search") return <label key={section} className="guest-menu-search flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-input-surface)] px-3">
+                <span className="sr-only">Search menu</span><span aria-hidden="true">⌕</span>
+                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search dishes…" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-[var(--muted)]" />
+              </label>;
+              if (section === "categories") return <nav key={section} aria-label="Menu categories" data-category-style={presentation.categoryStyle} className="guest-category-nav flex gap-1.5 overflow-x-auto pb-1 sm:gap-2">
+                {categories.map((entry) => <button key={entry} type="button" aria-pressed={category === entry} onClick={() => setCategory(entry)} className={`guest-category-button ros-touch-target shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold sm:px-4 sm:py-2 ${category === entry ? "is-selected" : ""}`}>{entry === "All" ? "All Menu" : entry}</button>)}
+              </nav>;
+              const Layout = guestMenuLayoutComponents[activeLayout];
+              return <section key={section} id="guest-menu-items" className="scroll-mt-36 py-1">
+                {shownItems.length ? <Layout items={shownItems} restaurantName={guestRestaurantName || restaurantName} onOpen={(item) => openItemDetail(item as Item)} onQuickAdd={(item) => quickAdd(item as Item)} /> : <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-card-surface)] px-4 py-12 text-center text-sm text-[var(--muted)]">{normalizedSearch ? "No dishes match your search." : "No dishes in this category."}</div>}
+              </section>;
+            })}
+          </div>
         )}
       </div>
 
       {/* Bottom Cart Bar */}
       {cart.length > 0 &&
         createPortal(
-          <aside className="fixed inset-x-2.5 bottom-2.5 z-30 mx-auto max-w-5xl rounded-3xl border border-[#8F9958]/60 bg-[#FCFAF2] p-3.5 shadow-2xl shadow-black/40 sm:inset-x-3 sm:bottom-6 sm:p-4">
+          <aside className="guest-cart-panel fixed inset-x-2.5 bottom-2.5 z-30 mx-auto max-w-5xl rounded-3xl border border-[var(--theme-border)]/60 bg-[var(--theme-card-surface)] p-3.5 shadow-2xl shadow-black/40 sm:inset-x-3 sm:bottom-6 sm:p-4">
             <details ref={guestCartDetailsRef} onToggle={(event) => setCartExpanded(event.currentTarget.open)}>
               <summary className="cursor-pointer list-none">
                 <div className="flex items-center justify-between gap-3">
@@ -791,8 +779,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     <p className="text-sm font-black sm:text-base">
                       Your order · {count} item{count === 1 ? "" : "s"}
                     </p>
-                    <p className="text-xs text-[#6E6B58] sm:text-sm">{money(total)} · Tap to review</p>
-                    {locationRequired && <p className="mt-1 text-[10px] text-[#6E6B58] sm:text-xs">Location is checked once when you place the order.</p>}
+                    <p className="text-xs text-[var(--muted)] sm:text-sm">{money(total)} · Tap to review</p>
+                    {locationRequired && <p className="mt-1 text-[10px] text-[var(--muted)] sm:text-xs">Location is checked once when you place the order.</p>}
                   </div>
                   <button
                     type="button"
@@ -801,28 +789,28 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                       void placeOrder();
                     }}
                     disabled={submitting}
-                    className="rounded-2xl bg-[#748044] px-4 py-2.5 text-sm font-black text-white disabled:opacity-60 sm:px-5 sm:py-3"
+                    className="ros-touch-target rounded-2xl bg-[var(--theme-button)] px-4 py-2.5 text-sm font-black text-[var(--theme-button-text)] disabled:opacity-60 sm:px-5 sm:py-3"
                   >
                     {submitting ? "Sending…" : "Place Order"}
                   </button>
                 </div>
               </summary>
-              <div className="mt-3 max-h-44 space-y-2 overflow-y-auto border-t border-[#596333]/15 pt-3">
+              <div className="mt-3 max-h-44 space-y-2 overflow-y-auto border-t border-[var(--theme-border)]/15 pt-3">
                 {cart.map((line) => (
                   <div key={`${line.item.id}-${line.size}-${(line.modifier_option_ids || []).join("-")}`} className="flex items-center justify-between gap-3 text-sm">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">
                         {line.item.name} {line.size && `(${line.size})`}
-                        {line.modifier_summary && <span className="block text-xs text-[#6E6B58]">{line.modifier_summary}</span>}
+                        {line.modifier_summary && <span className="block text-xs text-[var(--muted)]">{line.modifier_summary}</span>}
                       </p>
-                      <p className="text-xs text-[#6E6B58]">{money(line.price * line.quantity)}</p>
+                      <p className="text-xs text-[var(--muted)]">{money(line.price * line.quantity)}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
                         aria-label={`Remove one ${line.item.name}`}
                         onClick={() => changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [])}
-                        className="flex h-7 w-7 items-center justify-center rounded-full border border-[#748044]/50 font-black text-[#6C7541]"
+                        className="ros-touch-target flex items-center justify-center rounded-full border border-[var(--theme-button)]/50 font-black text-[var(--theme-primary)]"
                       >
                         −
                       </button>
@@ -831,7 +819,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                         type="button"
                         aria-label={`Add one ${line.item.name}`}
                         onClick={() => changeQuantity(line.item.id, line.size, 1, line.modifier_option_ids || [])}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#748044] font-black text-white"
+                        className="ros-touch-target flex items-center justify-center rounded-full bg-[var(--theme-button)] font-black text-[var(--theme-button-text)]"
                       >
                         +
                       </button>
@@ -856,53 +844,53 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               aria-modal="true"
               aria-labelledby="guest-item-detail-title"
               onClick={(e) => e.stopPropagation()}
-              className="viewport-modal-panel guest-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-3xl border border-[#748044]/50 bg-[#FCFAF2] p-4 shadow-2xl sm:p-5"
+              className="viewport-modal-panel guest-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-4 shadow-2xl sm:p-5"
               style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             >
-              <div className="relative mb-4 overflow-hidden rounded-2xl">
+              <div className="relative mb-4 h-44 overflow-hidden rounded-2xl">
                 {selected.image_url ? (
-                  <img ref={selectedImageRef} src={selected.image_url} alt={selected.name} className="h-44 w-full object-cover" />
+                  <Image ref={selectedImageRef} src={selected.image_url} alt={selected.name} fill sizes="(max-width: 640px) 100vw, 32rem" unoptimized loading="lazy" decoding="async" className="object-cover" />
                 ) : (
-                  <div className="flex h-36 items-center justify-center bg-gradient-to-br from-[#EFE9D8] to-[#EEE8D8] text-5xl">
+                  <div className="flex h-full items-center justify-center bg-gradient-to-br from-[var(--theme-page-background-alt)] to-[var(--theme-page-background-alt)] text-5xl">
                     🍽️
                   </div>
                 )}
                 <button
                   onClick={() => setSelected(null)}
                   aria-label="Close"
-                  className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-lg font-bold text-white"
+                  className="ros-touch-target absolute right-2.5 top-2.5 flex items-center justify-center rounded-full bg-black/60 text-lg font-bold text-white"
                 >
                   ×
                 </button>
               </div>
 
-              <p className="text-[11px] font-bold uppercase tracking-widest text-[#6E6B58]">{selected.category}</p>
-              <h2 id="guest-item-detail-title" className="mt-0.5 text-2xl font-black text-[#28291F]">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--muted)]">{selected.category}</p>
+              <h2 id="guest-item-detail-title" className="mt-0.5 text-2xl font-black text-[var(--foreground)]">
                 {selected.name}
               </h2>
 
               {selected.description && (
-                <p className="mt-2 text-sm leading-relaxed text-[#6A695A]">{selected.description}</p>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{selected.description}</p>
               )}
 
               {/* Size Selector (only shown if multiple sizes exist) */}
               {sizes(selected).length > 1 && (
                 <div className="mt-4">
-                  <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">Choose a size</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">Choose a size</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {sizes(selected).map((s) => (
                       <button
                         key={s.name}
                         type="button"
                         onClick={() => setSize(s.name)}
-                        className={`rounded-xl border p-2.5 text-left transition ${
+                        className={`ros-touch-target rounded-xl border p-2.5 text-left transition ${
                           size === s.name
-                            ? "border-[#596333] bg-[#748044] text-white"
-                            : "border-[#596333]/20 bg-[#F7F3E8] text-[#28291F]"
+                            ? "border-[var(--theme-button)] bg-[var(--theme-button)] text-[var(--theme-button-text)]"
+                            : "border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] text-[var(--foreground)]"
                         }`}
                       >
                         <span className="block text-sm font-bold">{s.name}</span>
-                        <span className={`text-xs font-bold ${size === s.name ? "text-white/90" : "text-[#6E6B58]"}`}>
+                        <span className={`text-xs font-bold ${size === s.name ? "text-[var(--theme-button-text)]" : "text-[var(--muted)]"}`}>
                           {money(s.price)}
                         </span>
                       </button>
@@ -911,16 +899,16 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </div>
               )}
 
-              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[#596333]/20 bg-[#F7F3E8] p-3"><legend className="px-1 text-sm font-bold">{group.name} · {group.required ? "Required" : "Optional"}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] p-3"><legend className="px-1 text-sm font-bold">{group.name} · {group.required ? "Required" : "Optional"}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="ros-touch-target flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-[var(--theme-nested-surface)] px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
 
               {/* Quantity Selector */}
-              <div className="mt-5 flex items-center justify-between rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] px-4 py-3">
-                <span className="text-sm font-bold text-[#28291F]">Quantity</span>
+              <div className="mt-5 flex items-center justify-between rounded-2xl border border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] px-4 py-3">
+                <span className="text-sm font-bold text-[var(--foreground)]">Quantity</span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setModalQty((q) => Math.max(1, q - 1))}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#748044]/60 bg-white font-black text-[#28291F]"
+                    className="ros-touch-target flex items-center justify-center rounded-full border border-[var(--theme-button)]/60 bg-[var(--theme-nested-surface)] font-black text-[var(--foreground)]"
                   >
                     −
                   </button>
@@ -928,7 +916,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                   <button
                     type="button"
                     onClick={() => setModalQty((q) => q + 1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#748044] font-black text-white"
+                    className="ros-touch-target flex items-center justify-center rounded-full bg-[var(--theme-button)] font-black text-[var(--theme-button-text)]"
                   >
                     +
                   </button>
@@ -957,7 +945,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     type="button"
                     disabled={isDisabled}
                     onClick={() => add(selected, itemSizes.length > 1 ? size : "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
-                    className="mt-4 w-full rounded-2xl bg-[#748044] py-3.5 text-sm font-black text-white shadow-lg disabled:opacity-40"
+                    className="ros-touch-target mt-4 w-full rounded-2xl bg-[var(--theme-button)] py-3.5 text-sm font-black text-[var(--theme-button-text)] shadow-lg disabled:opacity-40"
                   >
                     {buttonLabel}
                   </button>
@@ -981,14 +969,14 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               aria-modal="true"
               aria-labelledby="my-order-title"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-[#748044]/50 bg-[#FCFAF2] p-6 shadow-2xl"
+              className="w-full max-w-md rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-6 shadow-2xl"
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">
+                  <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
                     Order #{order.order_number} · {tableLabel}
                   </p>
-                  <h2 id="my-order-title" className="mt-1 text-2xl font-black text-[#28291F]">
+                  <h2 id="my-order-title" className="mt-1 text-2xl font-black text-[var(--foreground)]">
                     {order.status === "Pending"
                       ? "Waiting for Review"
                       : order.status === "Preparing"
@@ -1001,48 +989,48 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 <button
                   onClick={() => { setMyOrderOpen(false); setCancelConfirm(false); }}
                   aria-label="Close"
-                  className="rounded-full bg-[#F7F3E8] px-3 py-1 font-bold text-[#28291F]"
+                  className="rounded-full bg-[var(--theme-page-background)] px-3 py-1 font-bold text-[var(--foreground)]"
                 >
                   ×
                 </button>
               </div>
 
               {/* Live Kitchen Timer Display */}
-              <div className="my-5 rounded-2xl border border-[#596333]/30 bg-gradient-to-br from-[#EEE6D4] to-[#F7F3E8] p-5 text-center">
+              <div className="my-5 rounded-2xl border border-[var(--theme-border)]/30 bg-gradient-to-br from-[var(--theme-page-background-alt)] to-[var(--theme-page-background)] p-5 text-center">
                 {order.status === "Completed" ? (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#6C7541]">Status</p>
-                    <p className="mt-1 text-2xl font-black text-[#28291F]">Order completed</p>
-                    <p className="mt-1 text-xs text-[#6E6B58]">Thank you. Your order is complete.</p>
+                    <p className="text-xs font-bold uppercase tracking-widest text-[var(--theme-primary)]">Status</p>
+                    <p className="mt-1 text-2xl font-black text-[var(--foreground)]">Order completed</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">Thank you. Your order is complete.</p>
                   </>
                 ) : order.status === "Ready" || order.status === "Served" ? (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#6C7541]">Status</p>
-                    <p className="mt-1 text-2xl font-black text-[#28291F]">Your order is ready!</p>
-                    <p className="mt-1 text-xs text-[#6E6B58]">Our staff is bringing it to your table.</p>
+                    <p className="text-xs font-bold uppercase tracking-widest text-[var(--theme-primary)]">Status</p>
+                    <p className="mt-1 text-2xl font-black text-[var(--foreground)]">Your order is ready!</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">Our staff is bringing it to your table.</p>
                   </>
                 ) : secondsLeft !== null && secondsLeft > 0 ? (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">
+                    <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
                       Estimated Time Remaining
                     </p>
-                    <p className="mt-2 font-mono text-4xl font-black tracking-tight text-[#748044]">
+                    <p className="mt-2 font-mono text-4xl font-black tracking-tight text-[var(--theme-button)]">
                       {formatTimer(secondsLeft)}
                     </p>
-                    <p className="mt-1 text-xs text-[#6E6B58]">Set by kitchen staff</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">Set by kitchen staff</p>
                   </>
                 ) : secondsLeft === 0 ? (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">Almost there</p>
-                    <p className="mt-1 text-xl font-black text-[#28291F]">Finishing up in kitchen…</p>
+                    <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">Almost there</p>
+                    <p className="mt-1 text-xl font-black text-[var(--foreground)]">Finishing up in kitchen…</p>
                   </>
                 ) : (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#6E6B58]">Waiting for Kitchen</p>
-                    <p className="mt-1 text-lg font-extrabold text-[#28291F]">
+                    <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">Waiting for Kitchen</p>
+                    <p className="mt-1 text-lg font-extrabold text-[var(--foreground)]">
                       Your order is waiting for restaurant staff review…
                     </p>
-                    <p className="mt-1 text-xs text-[#6E6B58]">
+                    <p className="mt-1 text-xs text-[var(--muted)]">
                       Prep timer will appear here as soon as kitchen confirms.
                     </p>
                   </>
@@ -1052,7 +1040,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               {/* Progress Bar */}
               <div className="h-2.5 overflow-hidden rounded-full bg-black/10">
                 <div
-                  className={`h-full rounded-full bg-[#748044] transition-all duration-500 ${
+                  className={`h-full rounded-full bg-[var(--theme-button)] transition-all duration-500 ${
                     order.status === "Pending"
                       ? "w-1/4"
                       : order.status === "Preparing"
@@ -1065,7 +1053,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               <button
                 type="button"
                 onClick={() => setMyOrderOpen(false)}
-                className="mt-5 w-full rounded-2xl bg-[#748044] py-3 text-sm font-black text-white"
+                className="ros-touch-target mt-5 w-full rounded-2xl bg-[var(--theme-button)] py-3 text-sm font-black text-[var(--theme-button-text)]"
               >
                 Continue Browsing Menu
               </button>
@@ -1073,28 +1061,28 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 type="button"
                 onClick={() => setOrderItemsExpanded((expanded) => !expanded)}
                 aria-expanded={orderItemsExpanded}
-                className="mt-2 w-full rounded-xl px-3 py-2 text-xs font-bold text-[#596333] underline decoration-[#748044]/40 underline-offset-2 transition hover:bg-[#748044]/10"
+                className="mt-2 w-full rounded-xl px-3 py-2 text-xs font-bold text-[var(--theme-border)] underline decoration-[var(--theme-button)]/40 underline-offset-2 transition hover:bg-[var(--theme-button)]/10"
               >
                 {orderItemsExpanded ? "Hide order items" : "View order items"}
               </button>
               {orderItemsExpanded && (
-                <div className="mt-2 rounded-2xl border border-[#748044]/20 bg-[#F7F3E8] p-3" aria-label="Items in your order">
-                  <p className="mb-2 text-sm font-black text-[#28291F]">Items in your order</p>
+                <div className="mt-2 rounded-2xl border border-[var(--theme-button)]/20 bg-[var(--theme-page-background)] p-3" aria-label="Items in your order">
+                  <p className="mb-2 text-sm font-black text-[var(--foreground)]">Items in your order</p>
                   {order.items?.length ? (
                     <ul className="space-y-2">
                       {order.items.map((item, index) => (
                         <li key={`${item.name}-${item.size}-${item.modifier_summary}-${index}`} className="flex justify-between gap-3 text-sm">
                           <span>
                             <span className="font-bold">{item.quantity} × {item.name}</span>
-                            {item.size && <span className="block text-xs text-[#6E6B58]">{item.size}</span>}
-                            {item.modifier_summary && <span className="block text-xs text-[#6E6B58]">{item.modifier_summary}</span>}
+                            {item.size && <span className="block text-xs text-[var(--muted)]">{item.size}</span>}
+                            {item.modifier_summary && <span className="block text-xs text-[var(--muted)]">{item.modifier_summary}</span>}
                           </span>
                           <span className="shrink-0 font-semibold">{money(item.unit_price * item.quantity)}</span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-[#6E6B58]">Item details are unavailable for this earlier order on this device.</p>
+                    <p className="text-xs text-[var(--muted)]">Item details are unavailable for this earlier order on this device.</p>
                   )}
                 </div>
               )}
@@ -1103,8 +1091,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                   <div className="mt-4 rounded-2xl border border-red-700/20 bg-red-50 p-3 text-center">
                     <p className="text-sm font-bold text-red-900">Cancel this order before staff approves it?</p>
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => setCancelConfirm(false)} disabled={cancellingOrder} className="flex-1 rounded-xl border border-[#596333]/25 bg-white px-3 py-2 text-sm font-bold text-[#414923]">Keep order</button>
-                      <button type="button" onClick={() => void cancelGuestOrder()} disabled={cancellingOrder} className="flex-1 rounded-xl bg-red-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{cancellingOrder ? "Cancelling…" : "Confirm cancel"}</button>
+                      <button type="button" onClick={() => setCancelConfirm(false)} disabled={cancellingOrder} className="ros-touch-target flex-1 rounded-xl border border-[var(--theme-border)]/25 bg-[var(--theme-nested-surface)] px-3 py-2 text-sm font-bold text-[var(--theme-primary)]">Keep order</button>
+                      <button type="button" onClick={() => void cancelGuestOrder()} disabled={cancellingOrder} className="ros-touch-target flex-1 rounded-xl bg-red-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{cancellingOrder ? "Cancelling…" : "Confirm cancel"}</button>
                     </div>
                   </div>
                 ) : (
@@ -1124,9 +1112,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               role="dialog"
               aria-modal="true"
               aria-labelledby="guest-help-title"
-              className="my-auto w-full max-w-sm rounded-3xl border border-[#748044]/40 bg-[#FCFAF2] p-6"
+              className="my-auto w-full max-w-sm rounded-3xl border border-[var(--theme-button)]/40 bg-[var(--theme-card-surface)] p-6"
             >
-              <p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">{tableLabel}</p>
+              <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--muted)]">{tableLabel}</p>
               <h2 id="guest-help-title" className="mt-2 text-2xl font-black">
                 Need something?
               </h2>
@@ -1141,13 +1129,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     disabled={!!requesting}
                     key={key}
                     onClick={() => void requestHelp(key)}
-                    className="rounded-2xl border border-[#748044]/35 bg-[#F7F3E8] p-4 font-bold disabled:opacity-50"
+                    className="rounded-2xl border border-[var(--theme-button)]/35 bg-[var(--theme-page-background)] p-4 font-bold disabled:opacity-50"
                   >
                     {requesting === key ? "Sending…" : label}
                   </button>
                 ))}
               </div>
-              <button onClick={() => setHelpOpen(false)} className="mt-4 w-full rounded-xl p-3 text-sm text-[#6E6B58]">
+              <button onClick={() => setHelpOpen(false)} className="mt-4 w-full rounded-xl p-3 text-sm text-[var(--muted)]">
                 Close
               </button>
             </section>

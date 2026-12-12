@@ -948,6 +948,118 @@ body::-webkit-scrollbar,
   animation: app-route-enter 180ms ease-out both;
 }
 
+/* Guest menu layouts share the same ordering UI tokens; layout only changes composition. */
+.guest-product-card {
+  border-radius: var(--guest-card-radius, 1rem);
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--theme-primary) 9%, transparent);
+  transition: transform var(--guest-motion-duration, 180ms) ease, box-shadow var(--guest-motion-duration, 180ms) ease, border-color var(--guest-motion-duration, 180ms) ease;
+}
+
+.guest-product-media {
+  aspect-ratio: var(--guest-image-aspect-ratio, 4 / 3);
+}
+
+.guest-product-media-featured {
+  aspect-ratio: 16 / 9;
+}
+
+.guest-category-button {
+  background: var(--theme-nested-surface);
+  color: var(--foreground);
+}
+
+.guest-category-button.is-selected {
+  background: var(--theme-button);
+  color: var(--theme-button-text);
+}
+
+.guest-category-nav[data-category-style="tabs"] .guest-category-button {
+  border-radius: 0.25rem;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+}
+
+.guest-category-nav[data-category-style="tabs"] .guest-category-button.is-selected {
+  border-bottom-color: var(--theme-accent);
+  color: var(--theme-primary);
+}
+
+.guest-product-studio-media {
+  aspect-ratio: 1 / 1;
+}
+
+.guest-layout-content [data-guest-product-grid] {
+  grid-template-columns: repeat(var(--guest-columns-mobile, 2), minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .guest-layout-content [data-guest-product-grid] {
+    grid-template-columns: repeat(var(--guest-columns-tablet, 3), minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .guest-layout-content [data-guest-product-grid] {
+    grid-template-columns: repeat(var(--guest-columns-desktop, 4), minmax(0, 1fr));
+  }
+}
+
+.guest-layout-editorial > .guest-product-card:first-child {
+  grid-column: span 2;
+}
+
+.guest-layout-dark .guest-product-card {
+  background: color-mix(in srgb, var(--theme-primary) 78%, #101014);
+  color: var(--theme-button-text);
+}
+
+.guest-layout-dark .guest-product-card p {
+  color: color-mix(in srgb, var(--theme-button-text) 72%, transparent);
+}
+
+.guest-layout-motion-glass .guest-product-card {
+  background: var(--theme-sidebar-glass-strong);
+}
+
+@media (min-width: 40rem) {
+  .guest-layout-motion-glass .guest-product-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .guest-product-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--theme-primary) 16%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-product-card,
+  .guest-product-card img {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 359px) {
+  .guest-layout-content [data-guest-product-grid] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guest-layout-editorial > .guest-product-card:first-child {
+    grid-column: auto;
+  }
+}
+
+.guest-cart-panel {
+  bottom: max(0.625rem, env(safe-area-inset-bottom));
+  max-height: min(70dvh, 32rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
+}
+
 @media (min-width: 1024px) and (max-height: 900px) {
   .pos-page .pos-order-layout {
     gap: clamp(0.75rem, 1vw, 1rem);
