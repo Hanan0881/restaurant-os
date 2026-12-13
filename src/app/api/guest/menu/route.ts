@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
-import { resolveRestaurantTheme } from "@/lib/restaurant-themes";
+import { DEFAULT_THEME_ID, resolveRestaurantTheme } from "@/lib/restaurant-themes";
 import { isGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
-import { normalizeGuestMenuDesignConfig, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { getGuestMenuLayoutTheme, normalizeGuestMenuDesignConfig, resolveGuestMenuLayoutDesign, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type GuestMenuItem = {
   id: number;
@@ -96,12 +96,27 @@ export async function GET(request: Request) {
         is_available: bundleItems.length === rows.length && bundleItems.every((item) => item.is_available), bundle_items: bundleItems,
       }];
     });
-    const guestTheme = themeRow
+    const assignedGuestTheme = themeRow
       ? resolveRestaurantTheme(themeRow.theme_id, themeRow.custom_theme)
       : null;
     const publishedLayout = isGuestMenuLayoutId(themeRow?.layout_id) ? themeRow.layout_id : "clean-cart";
-    const guestDesign = toPublicGuestMenuDesignConfig(normalizeGuestMenuDesignConfig(themeRow?.design_config));
-    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", restaurant_logo_url: settings?.receipt_logo_url || "", items: [...menuItems, ...deals], location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null, published_layout_id: publishedLayout, guest_design: guestDesign }, { headers: { "Cache-Control": "no-store" } });
+    const normalizedDesign = normalizeGuestMenuDesignConfig(themeRow?.design_config);
+    const guestTheme = normalizedDesign.layoutThemes[publishedLayout]
+      ? getGuestMenuLayoutTheme(normalizedDesign, publishedLayout, assignedGuestTheme || resolveRestaurantTheme(DEFAULT_THEME_ID)!)
+      : assignedGuestTheme;
+    const guestDesign = toPublicGuestMenuDesignConfig(normalizedDesign);
+    const publishedSurface = resolveGuestMenuLayoutDesign(normalizedDesign, publishedLayout);
+    const menuItemsWithPresentation = [...menuItems, ...deals].map((item) => {
+      const override = publishedSurface.productOverrides[String(item.id)];
+      if (!override) return item;
+      const { imageUrl, name, description, category } = override;
+      return { ...item, ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(category !== undefined ? { category } : {}), ...(imageUrl ? { image_url: imageUrl } : {}) };
+    });
+    const order = new Map(publishedSurface.productOrder.map((id, index) => [id, index]));
+    const hidden = new Set(publishedSurface.hiddenProductIds);
+    const publicItems = menuItemsWithPresentation.filter((item) => !hidden.has(String(item.id)));
+    if (order.size) publicItems.sort((a, b) => (order.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER) - (order.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER));
+    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", restaurant_logo_url: settings?.receipt_logo_url || "", items: publicItems, location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null, published_layout_id: publishedLayout, guest_design: guestDesign }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }

@@ -7,7 +7,8 @@ const RESTAURANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][
 
 function normalizeRestaurantDesign(value: unknown, restaurantId: string) {
   const design = normalizeGuestMenuDesignConfig(value);
-  const invalidAsset = design.floatingFoods.some((food) =>
+  const assetLists = [design.floatingFoods, ...Object.values(design.layoutOverrides).map((override) => override?.floatingFoods || [])];
+  const invalidAsset = assetLists.flat().some((food) =>
     food.originalPath !== undefined && !isRestaurantOriginalPath(food.originalPath, restaurantId)
     || food.displayPath !== undefined && !new RegExp(`^${restaurantId}/guest-design/[0-9a-f-]{36}\\.(png|jpg|webp)$`, "i").test(food.displayPath)
     || food.cutoutPath !== undefined && !new RegExp(`^${restaurantId}/guest-design/[0-9a-f-]{36}\\.(png|jpg|webp)$`, "i").test(food.cutoutPath));

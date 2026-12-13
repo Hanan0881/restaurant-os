@@ -11,7 +11,7 @@ import { guestMenuLayoutComponents } from "@/components/guest-menu-layouts";
 import GuestMenuFoodAssets from "@/components/guest-menu-food-assets";
 import { getGuestMenuAssetPlacement, getGuestMenuPresentation, isGuestMenuLayoutId, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
-import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, resolveGuestMenuLayoutDesign, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type Item = {
   id: number;
@@ -206,8 +206,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       setGuestTheme(publicTheme ? resolveRestaurantTheme(publicTheme.theme_id, publicTheme.custom_theme) : null);
       const nextDesign = normalizeGuestMenuDesignConfig(data.guest_design);
       if (!nextDesign.brand.logoUrl && typeof data.restaurant_logo_url === "string") nextDesign.brand.logoUrl = data.restaurant_logo_url;
-      setGuestDesign(nextDesign);
-      setActiveLayout(isGuestMenuLayoutId(data.published_layout_id) ? data.published_layout_id : "clean-cart");
+      const nextLayout = isGuestMenuLayoutId(data.published_layout_id) ? data.published_layout_id : "clean-cart";
+      setGuestDesign(resolveGuestMenuLayoutDesign(nextDesign, nextLayout));
+      setActiveLayout(nextLayout);
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
@@ -703,8 +704,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       data-guest-layout={activeLayout}
       data-animation={guestDesign.appearance.animationEnabled && guestDesign.appearance.animationStyle !== "none" ? guestDesign.appearance.animationStyle : "off"}
       style={layoutStyle}
-      className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-2.5 text-[var(--guest-body-color)] sm:px-6 ${
-        cart.length === 0 ? "pb-10" : cartExpanded ? "pb-72" : "pb-32"
+              className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-2.5 text-[var(--guest-body-color)] sm:px-6 ${
+        cart.length === 0 ? "pb-28" : cartExpanded ? "pb-72" : "pb-32"
       }`}
     >
       {cartFlyLayer}
@@ -899,6 +900,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               aria-labelledby="guest-item-detail-title"
               onClick={(e) => e.stopPropagation()}
               className="viewport-modal-panel guest-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-4 shadow-2xl sm:p-5"
+              data-detail-layout={activeLayout}
               style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             >
               <div className="relative mb-4 h-44 overflow-hidden rounded-2xl">
@@ -1009,6 +1011,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           </div>,
           document.body
         )}
+
+      {cart.length === 0 && <nav className={`guest-layout-bottom-nav guest-bottom-${activeLayout} fixed inset-x-4 bottom-3 z-40 mx-auto flex max-w-sm items-center justify-around rounded-full border p-2 shadow-xl sm:hidden`} aria-label="Guest menu navigation">
+        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Home"><span aria-hidden="true">{activeLayout === "chef-journey" ? "⌂" : "⌂"}</span><small>Home</small></button>
+        <button type="button" onClick={() => document.getElementById("guest-menu-items")?.scrollIntoView({ behavior: "smooth", block: "start" })} aria-label="Browse menu"><span aria-hidden="true">{activeLayout === "culinary-magazine" ? "▤" : "☷"}</span><small>Menu</small></button>
+        <button type="button" onClick={() => { setNotice("Choose a dish to start your order."); window.setTimeout(() => setNotice(""), 2500); }} aria-label="Cart"><span aria-hidden="true">🛒</span><small>Cart</small></button>
+        <button type="button" onClick={() => setHelpOpen(true)} aria-label="Need help"><span aria-hidden="true">{activeLayout === "editorial-food" ? "♡" : "☺"}</span><small>Help</small></button>
+      </nav>}
 
       {/* My Order Live Timer Modal */}
       {myOrderOpen &&

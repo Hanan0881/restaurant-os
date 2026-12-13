@@ -121,9 +121,23 @@ export async function DELETE(request: Request) {
   if (publishedError || draftError) return designManagementError("Could not verify whether the selected restaurant still uses this asset.", 503);
   const displayUrl = validDisplay ? auth.service.storage.from(DISPLAY_BUCKET).getPublicUrl(requestedDisplayPath as string).data.publicUrl : null;
   const isReferenced = [published?.design_config, draft?.design_config].some((config) => {
-    if (!config || typeof config !== "object" || !Array.isArray((config as { floatingFoods?: unknown }).floatingFoods)) return false;
-    return ((config as { floatingFoods: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }> }).floatingFoods).some((food) =>
-      validOriginal && food.originalPath === originalPath || Boolean(validDisplay && (food.displayPath === requestedDisplayPath || food.cutoutPath === requestedDisplayPath || displayUrl && food.url === displayUrl)));
+    if (!config || typeof config !== "object") return false;
+    const design = config as {
+      floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>;
+      productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }>;
+      layoutOverrides?: Record<string, { floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>; productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> }>;
+    };
+    const foods = [
+      ...(Array.isArray(design.floatingFoods) ? design.floatingFoods : []),
+      ...Object.values(design.layoutOverrides || {}).flatMap((override) => Array.isArray(override?.floatingFoods) ? override.floatingFoods : []),
+    ];
+    const productImages = [
+      ...Object.values(design.productOverrides || {}),
+      ...Object.values(design.layoutOverrides || {}).flatMap((override) => Object.values(override?.productOverrides || {})),
+    ];
+    return foods.some((food) =>
+      validOriginal && food.originalPath === originalPath || Boolean(validDisplay && (food.displayPath === requestedDisplayPath || food.cutoutPath === requestedDisplayPath || displayUrl && food.url === displayUrl)))
+      || productImages.some((image) => validOriginal && image.originalPath === originalPath || Boolean(validDisplay && (image.displayPath === requestedDisplayPath || displayUrl && image.imageUrl === displayUrl)));
   });
   if (isReferenced) return designManagementError("Remove this asset from the saved draft and published design before deleting it.", 409);
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import PageHeading from "@/components/page-heading";
 import { createClient } from "@/lib/supabase-browser";
-import { BUILT_IN_THEMES, DEFAULT_THEME_ID, isCustomRestaurantTheme, resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
+import { BUILT_IN_THEMES, COLOR_FIELDS, CSS_FONT_NAMES, DEFAULT_THEME_ID, isCustomRestaurantTheme, normalizeCustomTheme, resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
 
 type Restaurant = { id: string; name: string; slug: string };
 type AssignmentResponse = {
@@ -15,6 +15,16 @@ type AssignmentResponse = {
 
 const draftKey = (restaurantId: string) => `restaurant-dashboard-theme-draft:${restaurantId}`;
 const defaultTheme = BUILT_IN_THEMES.find((theme) => theme.id === DEFAULT_THEME_ID) || BUILT_IN_THEMES[0];
+const customThemeKey = (restaurantId: string) => `restaurant-themes:${restaurantId}`;
+type CustomThemeColors = Pick<RestaurantTheme, (typeof COLOR_FIELDS)[number]>;
+
+function makeCustomThemeId() {
+  return `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function editableCustomColors(theme: RestaurantTheme): CustomThemeColors {
+  return Object.fromEntries(COLOR_FIELDS.map((field) => [field, field === "surface" && theme.surface.startsWith("rgba(") ? "#FFFFFF" : theme[field]])) as CustomThemeColors;
+}
 
 function parseTheme(value: unknown): RestaurantTheme | null {
   if (!value || typeof value !== "object") return null;
@@ -39,6 +49,11 @@ export default function WebsiteThemeStudio() {
   const [draftSaved, setDraftSaved] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [customThemeLibrary, setCustomThemeLibrary] = useState<RestaurantTheme[]>([]);
+  const [editingCustomThemeId, setEditingCustomThemeId] = useState<string | null>(null);
+  const [customThemeName, setCustomThemeName] = useState("");
+  const [customThemeFont, setCustomThemeFont] = useState<RestaurantTheme["font"]>(defaultTheme.font);
+  const [customThemeColors, setCustomThemeColors] = useState<CustomThemeColors>(() => editableCustomColors(defaultTheme));
 
   const accessToken = useCallback(async () => {
     const { data, error: sessionError } = await supabase.auth.getSession();
@@ -90,17 +105,11 @@ export default function WebsiteThemeStudio() {
   }, [load]);
 
   const customThemes = useMemo(() => {
-    const themes: RestaurantTheme[] = [];
-    if (restaurantId) {
-      try {
-        const parsed: unknown = JSON.parse(localStorage.getItem(`restaurant-themes:${restaurantId}`) || "[]");
-        if (Array.isArray(parsed)) themes.push(...parsed.filter(isCustomRestaurantTheme).slice(0, 20));
-      } catch { /* Ignore invalid local-only palettes. */ }
-    }
+    const themes: RestaurantTheme[] = [...customThemeLibrary];
     if (liveTheme?.custom) themes.push(liveTheme);
     if (draftTheme?.custom) themes.push(draftTheme);
     return [...new Map(themes.map((theme) => [theme.id, theme])).values()];
-  }, [draftTheme, liveTheme, restaurantId]);
+  }, [customThemeLibrary, draftTheme, liveTheme]);
   const library = useMemo(() => [...BUILT_IN_THEMES, ...customThemes], [customThemes]);
   const previewTheme = previewing && draftTheme ? draftTheme : liveTheme || defaultTheme;
 
@@ -109,7 +118,16 @@ export default function WebsiteThemeStudio() {
     setSelectedRestaurant(null);
     setLiveTheme(null);
     setDraftTheme(null);
+    setCustomThemeLibrary([]);
+    setEditingCustomThemeId(null);
+    setCustomThemeName("");
     setDraftSaved(false);
+    if (id) {
+      try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(customThemeKey(id)) || "[]");
+        setCustomThemeLibrary(Array.isArray(parsed) ? parsed.filter(isCustomRestaurantTheme).slice(0, 20) : []);
+      } catch { setCustomThemeLibrary([]); }
+    }
     if (id) void load(id);
     else { setLoading(false); setAssignmentEmpty(); }
   }
@@ -134,14 +152,67 @@ export default function WebsiteThemeStudio() {
     try {
       localStorage.setItem(draftKey(restaurantId), JSON.stringify(draftTheme));
       if (draftTheme.custom) {
-        const existing = customThemes.filter((theme) => theme.id !== draftTheme.id);
-        localStorage.setItem(`restaurant-themes:${restaurantId}`, JSON.stringify([...existing, draftTheme].slice(-20)));
+        persistCustomThemes([...customThemeLibrary.filter((theme) => theme.id !== draftTheme.id), draftTheme]);
       }
       setDraftSaved(true);
       setNotice("Draft saved in this browser. It has not changed the live dashboard.");
     } catch {
       setError("Could not save the draft in this browser. Check available browser storage and try again.");
     } finally { setSavingDraft(false); }
+  }
+
+  function persistCustomThemes(themes: RestaurantTheme[]) {
+    const next = themes.filter((theme) => theme.custom).slice(-20);
+    localStorage.setItem(customThemeKey(restaurantId), JSON.stringify(next));
+    setCustomThemeLibrary(next);
+  }
+
+  function editCustomTheme(theme: RestaurantTheme) {
+    setEditingCustomThemeId(theme.id);
+    setCustomThemeName(theme.name);
+    setCustomThemeFont(theme.font);
+    setCustomThemeColors(editableCustomColors(theme));
+    setError("");
+    setNotice("");
+  }
+
+  function saveCustomTheme() {
+    if (!restaurantId) return;
+    const normalized = normalizeCustomTheme(customThemeName, customThemeColors, customThemeFont);
+    if (!normalized) { setError("Enter a theme name and valid supported colours for every field."); return; }
+    const id = editingCustomThemeId || makeCustomThemeId();
+    const customTheme = { ...normalized, id, custom: true };
+    try {
+      persistCustomThemes([...customThemeLibrary.filter((theme) => theme.id !== id), customTheme]);
+      setDraftTheme(customTheme);
+      setDraftSaved(false);
+      setPreviewing(true);
+      setEditingCustomThemeId(null);
+      setCustomThemeName("");
+      setNotice(`${customTheme.name} saved to this restaurant’s custom theme library. Preview it, then publish when ready.`);
+      setError("");
+    } catch { setError("Could not save this custom theme in this browser."); }
+  }
+
+  function duplicateCustomTheme(theme: RestaurantTheme) {
+    const duplicate = { ...theme, id: makeCustomThemeId(), name: `${theme.name} Copy`.slice(0, 40), custom: true };
+    try {
+      persistCustomThemes([...customThemeLibrary, duplicate]);
+      editCustomTheme(duplicate);
+      setNotice(`${theme.name} duplicated. Rename or edit the copy before publishing.`);
+    } catch { setError("Could not duplicate this custom theme."); }
+  }
+
+  function deleteCustomTheme(theme: RestaurantTheme) {
+    if (!window.confirm(`Delete the saved custom theme “${theme.name}” from this restaurant’s local library?`)) return;
+    if (liveTheme?.id === theme.id) { setError("This custom theme is currently live. Publish another theme for this restaurant before deleting it."); return; }
+    try {
+      persistCustomThemes(customThemeLibrary.filter((item) => item.id !== theme.id));
+      if (draftTheme?.id === theme.id) { setDraftTheme(liveTheme || defaultTheme); setPreviewing(false); }
+      if (editingCustomThemeId === theme.id) setEditingCustomThemeId(null);
+      setNotice(`${theme.name} was deleted from the custom theme library.`);
+      setError("");
+    } catch { setError("Could not delete this custom theme."); }
   }
 
   async function publishTheme() {
@@ -204,8 +275,21 @@ export default function WebsiteThemeStudio() {
               <p className="text-sm text-[var(--muted)]">Selected draft: <span className="font-semibold text-[var(--foreground)]">{draftTheme?.name || "None"}</span>{draftSaved ? " · saved" : " · unsaved"}</p>
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {library.map((theme) => <ThemeCard key={theme.id} theme={theme} selected={draftTheme?.id === theme.id} onSelect={() => chooseTheme(theme)} />)}
+              {library.map((theme) => <div key={theme.id} className="min-w-0">
+                <ThemeCard theme={theme} selected={draftTheme?.id === theme.id} onSelect={() => chooseTheme(theme)} />
+                {theme.custom && <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => editCustomTheme(theme)} className="rounded-lg border border-[var(--theme-border)] px-2.5 py-1.5 text-xs font-semibold">Edit / Rename</button><button type="button" onClick={() => duplicateCustomTheme(theme)} className="rounded-lg border border-[var(--theme-border)] px-2.5 py-1.5 text-xs font-semibold">Duplicate</button><button type="button" onClick={() => deleteCustomTheme(theme)} className="rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs font-semibold text-red-700">Delete</button></div>}
+              </div>)}
             </div>
+            <details open className="mt-5 rounded-xl border border-[var(--theme-border)] p-4">
+              <summary className="cursor-pointer font-bold">{editingCustomThemeId ? "Edit custom theme" : "Create a custom theme"}</summary>
+              <p className="mt-2 text-sm text-[var(--muted)]">Custom palettes are saved in this browser’s restaurant-specific library. Publishing uses the protected Super Admin assignment endpoint.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-xs font-semibold text-[var(--muted)] sm:col-span-2">Theme name<input maxLength={40} value={customThemeName} onChange={(event) => setCustomThemeName(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-[var(--theme-border)] bg-[var(--theme-input-surface)] px-3 text-sm text-[var(--foreground)]" placeholder="My custom theme" /></label>
+                <label className="block text-xs font-semibold text-[var(--muted)] sm:col-span-2">Font family<select value={customThemeFont} onChange={(event) => setCustomThemeFont(event.target.value as RestaurantTheme["font"])} className="mt-1 min-h-10 w-full rounded-lg border border-[var(--theme-border)] bg-[var(--theme-input-surface)] px-3 text-sm text-[var(--foreground)]">{CSS_FONT_NAMES.map((font) => <option key={font} value={font}>{font}</option>)}</select></label>
+                {COLOR_FIELDS.map((field) => <label key={field} className="block text-xs font-semibold capitalize text-[var(--muted)]">{field.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}<span className="mt-1 flex min-h-10 items-center gap-2 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-input-surface)] p-1.5"><input aria-label={`${field} color picker`} type="color" value={/^#[\da-f]{6}$/i.test(customThemeColors[field]) ? customThemeColors[field] : "#ffffff"} onChange={(event) => setCustomThemeColors((current) => ({ ...current, [field]: event.target.value }))} className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent" /><input aria-label={`${field} color value`} value={customThemeColors[field]} onChange={(event) => setCustomThemeColors((current) => ({ ...current, [field]: event.target.value }))} className="min-w-0 flex-1 bg-transparent px-1 text-sm text-[var(--foreground)] outline-none" /></span></label>)}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={saveCustomTheme} className="min-h-10 rounded-lg px-4 py-2 text-sm font-bold" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>{editingCustomThemeId ? "Save theme changes" : "Save custom theme"}</button>{editingCustomThemeId && <button type="button" onClick={() => { setEditingCustomThemeId(null); setCustomThemeName(""); }} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-4 py-2 text-sm font-semibold">Cancel edit</button>}</div>
+            </details>
           </section>
 
           <section className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,.8fr)]">
