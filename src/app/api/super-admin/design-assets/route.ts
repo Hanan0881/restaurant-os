@@ -1,0 +1,136 @@
+import { authorizeSuperAdminApi, designManagementError, isResponse } from "@/lib/super-admin-design-server";
+
+const RESTAURANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const mimeExtensions: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const ORIGINAL_BUCKET = "guest-design-originals";
+const DISPLAY_BUCKET = "product-images";
+
+function isImageSignature(bytes: Uint8Array, mime: string) {
+  if (mime === "image/png") return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  if (mime === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  return false;
+}
+
+async function validateRestaurant(auth: Exclude<Awaited<ReturnType<typeof authorizeSuperAdminApi>>, Response>, restaurantId: unknown) {
+  if (typeof restaurantId !== "string" || !RESTAURANT_ID_PATTERN.test(restaurantId)) return { error: designManagementError("Choose a valid restaurant.", 400) };
+  const { data: restaurant, error } = await auth.service.from("restaurants")
+    .select("id").eq("id", restaurantId).eq("is_active", true).maybeSingle();
+  if (error) return { error: designManagementError("Could not validate the selected restaurant.", 500) };
+  if (!restaurant) return { error: designManagementError("The selected restaurant is unavailable.", 404) };
+  return { restaurantId };
+}
+
+export async function POST(request: Request) {
+  const auth = await authorizeSuperAdminApi(request);
+  if (isResponse(auth)) return auth;
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > 18 * 1024 * 1024) return designManagementError("The image upload is too large.", 413);
+
+  let uploadedOriginalPath: string | null = null;
+  let uploadedDisplayPath: string | null = null;
+  try {
+    const form = await request.formData();
+    const restaurantId = form.get("restaurantId");
+    const original = form.get("original");
+    const display = form.get("display");
+    const displayMode = form.get("displayMode");
+    const validation = await validateRestaurant(auth, restaurantId);
+    if (validation.error) return validation.error;
+    if (!(original instanceof File) || !(display instanceof File) || !["photo", "cutout"].includes(String(displayMode))) return designManagementError("Upload the original image and choose its public photo or cutout presentation.", 400);
+    if (original.size < 1 || original.size > MAX_FILE_BYTES || display.size < 1 || display.size > MAX_FILE_BYTES) return designManagementError("Each image must be smaller than 8 MB.", 413);
+    if (!mimeExtensions[original.type] || !mimeExtensions[display.type] || displayMode === "cutout" && !["image/png", "image/webp"].includes(display.type)) return designManagementError("Use PNG, JPEG, or WebP for the source photo and a transparent PNG or WebP for a cutout.", 415);
+
+    const [originalBytes, displayBytes] = await Promise.all([original.arrayBuffer(), display.arrayBuffer()]);
+    if (!isImageSignature(new Uint8Array(originalBytes), original.type) || !isImageSignature(new Uint8Array(displayBytes), display.type)) return designManagementError("The uploaded file contents do not match the selected image types.", 415);
+
+    // Independent random names and separate buckets prevent deriving the private
+    // original object path from the public cutout URL.
+    const originalPath = `${ORIGINAL_BUCKET}/${validation.restaurantId}/${crypto.randomUUID()}.${mimeExtensions[original.type]}`;
+    const displayPath = `${validation.restaurantId}/guest-design/${crypto.randomUUID()}.${mimeExtensions[display.type]}`;
+    const originals = auth.service.storage.from(ORIGINAL_BUCKET);
+    const publicImages = auth.service.storage.from(DISPLAY_BUCKET);
+    const originalObjectPath = `${validation.restaurantId}/${originalPath.split("/").at(-1)}`;
+    const { error: originalError } = await originals.upload(originalObjectPath, originalBytes, {
+      contentType: original.type, cacheControl: "3600", upsert: false,
+    });
+    if (originalError) return designManagementError("Could not store the private original design image. Confirm the private Guest Menu originals bucket is configured.", 503);
+    uploadedOriginalPath = originalObjectPath;
+    const { error: displayError } = await publicImages.upload(displayPath, displayBytes, { contentType: display.type, cacheControl: "31536000", upsert: false });
+    if (displayError) {
+      await originals.remove([uploadedOriginalPath]);
+      uploadedOriginalPath = null;
+      return designManagementError("Could not store the public Guest Menu image.", 500);
+    }
+    uploadedDisplayPath = displayPath;
+    const displayUrl = publicImages.getPublicUrl(displayPath).data.publicUrl;
+    uploadedOriginalPath = null;
+    uploadedDisplayPath = null;
+    return Response.json({ originalPath, displayPath, displayUrl }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+  } catch {
+    const cleanup = [];
+    if (uploadedOriginalPath) cleanup.push(auth.service.storage.from(ORIGINAL_BUCKET).remove([uploadedOriginalPath]));
+    if (uploadedDisplayPath) cleanup.push(auth.service.storage.from(DISPLAY_BUCKET).remove([uploadedDisplayPath]));
+    await Promise.all(cleanup);
+    return designManagementError("Could not upload the Guest Menu design images.", 500);
+  }
+}
+
+export async function GET(request: Request) {
+  const auth = await authorizeSuperAdminApi(request);
+  if (isResponse(auth)) return auth;
+  const url = new URL(request.url);
+  const validation = await validateRestaurant(auth, url.searchParams.get("restaurantId"));
+  if (validation.error) return validation.error;
+  const objectPath = url.searchParams.get("path") || "";
+  const prefix = `${ORIGINAL_BUCKET}/${validation.restaurantId}/`;
+  const filename = objectPath.slice(prefix.length);
+  if (!objectPath.startsWith(prefix) || !UUID_PATTERN.test(filename.replace(/\.(png|jpg|webp)$/i, "")) || !/\.(png|jpg|webp)$/i.test(filename)) {
+    return designManagementError("The original image does not belong to the selected restaurant.", 404);
+  }
+  const { data, error } = await auth.service.storage.from(ORIGINAL_BUCKET).createSignedUrl(`${validation.restaurantId}/${filename}`, 300);
+  if (error || !data?.signedUrl) return designManagementError("Could not read the selected restaurant’s private original image.", 404);
+  return Response.json({ url: data.signedUrl }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+}
+
+export async function DELETE(request: Request) {
+  const auth = await authorizeSuperAdminApi(request);
+  if (isResponse(auth)) return auth;
+  let body: unknown;
+  try { body = await request.json(); } catch { return designManagementError("Invalid asset deletion request.", 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return designManagementError("Invalid asset deletion request.", 400);
+  const { restaurantId, originalPath, displayPath, cutoutPath } = body as Record<string, unknown>;
+  const validation = await validateRestaurant(auth, restaurantId);
+  if (validation.error) return validation.error;
+  const id = validation.restaurantId;
+  const originalPrefix = `${ORIGINAL_BUCKET}/${id}/`;
+  const originalName = typeof originalPath === "string" && originalPath.startsWith(originalPrefix) ? originalPath.slice(originalPrefix.length) : "";
+  const validOriginal = UUID_PATTERN.test(originalName.replace(/\.(png|jpg|webp)$/i, "")) && /\.(png|jpg|webp)$/i.test(originalName);
+  const requestedDisplayPath = typeof displayPath === "string" ? displayPath : cutoutPath;
+  const displayPrefix = `${id}/guest-design/`;
+  const displayName = typeof requestedDisplayPath === "string" && requestedDisplayPath.startsWith(displayPrefix) ? requestedDisplayPath.slice(displayPrefix.length) : "";
+  const validDisplay = UUID_PATTERN.test(displayName.replace(/\.(png|jpg|webp)$/i, "")) && /\.(png|jpg|webp)$/i.test(displayName);
+  if (!validOriginal && !validDisplay) return designManagementError("The asset does not belong to the selected restaurant.", 404);
+
+  const [{ data: published, error: publishedError }, { data: draft, error: draftError }] = await Promise.all([
+    auth.service.from("restaurant_guest_themes").select("design_config").eq("restaurant_id", id).maybeSingle(),
+    auth.service.from("restaurant_guest_design_drafts").select("design_config").eq("restaurant_id", id).maybeSingle(),
+  ]);
+  if (publishedError || draftError) return designManagementError("Could not verify whether the selected restaurant still uses this asset.", 503);
+  const displayUrl = validDisplay ? auth.service.storage.from(DISPLAY_BUCKET).getPublicUrl(requestedDisplayPath as string).data.publicUrl : null;
+  const isReferenced = [published?.design_config, draft?.design_config].some((config) => {
+    if (!config || typeof config !== "object" || !Array.isArray((config as { floatingFoods?: unknown }).floatingFoods)) return false;
+    return ((config as { floatingFoods: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }> }).floatingFoods).some((food) =>
+      validOriginal && food.originalPath === originalPath || Boolean(validDisplay && (food.displayPath === requestedDisplayPath || food.cutoutPath === requestedDisplayPath || displayUrl && food.url === displayUrl)));
+  });
+  if (isReferenced) return designManagementError("Remove this asset from the saved draft and published design before deleting it.", 409);
+
+  const removals = [];
+  if (validOriginal) removals.push(auth.service.storage.from(ORIGINAL_BUCKET).remove([`${id}/${originalName}`]));
+  if (validDisplay) removals.push(auth.service.storage.from(DISPLAY_BUCKET).remove([requestedDisplayPath as string]));
+  const results = await Promise.all(removals);
+  if (results.some((result) => result.error)) return designManagementError("Could not delete one or more design assets.", 500);
+  return Response.json({ deleted: true }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+}

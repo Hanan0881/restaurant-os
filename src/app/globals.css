@@ -959,12 +959,19 @@ body::-webkit-scrollbar,
   aspect-ratio: var(--guest-image-aspect-ratio, 4 / 3);
 }
 
+.guest-product-media > img {
+  width: 100%;
+  height: 100%;
+  object-fit: var(--guest-image-fit, cover);
+  object-position: var(--guest-image-position, center);
+}
+
 .guest-product-media-featured {
   aspect-ratio: 16 / 9;
 }
 
 .guest-category-button {
-  background: var(--theme-nested-surface);
+  background: var(--guest-nav-bg, var(--theme-nested-surface));
   color: var(--foreground);
 }
 
@@ -984,12 +991,115 @@ body::-webkit-scrollbar,
   color: var(--theme-primary);
 }
 
+.guest-category-nav[data-category-style="chips"] .guest-category-button {
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--theme-accent) 10%, var(--theme-nested-surface));
+}
+
+.guest-menu .guest-category-button {
+  color: var(--guest-body-color, var(--foreground));
+}
+
 .guest-product-studio-media {
   aspect-ratio: 1 / 1;
 }
 
 .guest-layout-content [data-guest-product-grid] {
   grid-template-columns: repeat(var(--guest-columns-mobile, 2), minmax(0, 1fr));
+  gap: var(--guest-product-gap, 0.75rem);
+}
+
+.guest-menu .guest-product-card,
+.guest-layout-content .guest-product-card {
+  border-radius: var(--guest-product-radius, var(--guest-card-radius, 1rem));
+  background: var(--guest-card-bg, var(--theme-card-surface));
+  color: var(--guest-product-color, var(--foreground));
+  box-shadow: var(--guest-product-shadow, var(--guest-design-shadow, none));
+}
+
+.guest-menu .guest-product-card h2,
+.guest-layout-content .guest-product-card h2 {
+  color: var(--guest-product-color, var(--foreground));
+  font-size: var(--guest-product-name-size, inherit);
+}
+
+.guest-menu .guest-product-card p,
+.guest-layout-content .guest-product-card p {
+  font-size: var(--guest-description-size, inherit);
+}
+
+.guest-menu .guest-product-card > div > div > span,
+.guest-layout-content .guest-product-card > div > div > span {
+  color: var(--guest-price-color, var(--theme-accent));
+  font-size: var(--guest-price-size, inherit);
+}
+
+.guest-menu .guest-product-card button.guest-action-button,
+.guest-layout-content .guest-product-card button.guest-action-button {
+  background: var(--guest-design-button, var(--theme-button));
+  color: var(--guest-design-button-text, var(--theme-button-text));
+}
+
+.guest-menu .guest-product-card img,
+.guest-layout-content .guest-product-card img {
+  object-fit: var(--guest-image-fit, cover);
+  object-position: var(--guest-image-position, center);
+}
+
+.guest-menu .guest-product-card,
+.guest-menu .guest-brand-hero,
+.guest-menu .guest-menu-search,
+.guest-menu .guest-cart-panel {
+  border-color: var(--guest-design-border, var(--theme-border));
+}
+
+.guest-menu .guest-brand-hero,
+.guest-menu .guest-menu-search,
+.guest-menu .guest-cart-panel {
+  border-radius: var(--guest-design-radius, var(--guest-card-radius, 1rem));
+}
+
+.guest-menu .guest-menu-search {
+  background: var(--guest-input-bg, var(--theme-input-surface));
+}
+
+.guest-menu h1,
+.guest-menu h2,
+.guest-menu h3,
+.guest-menu h4 {
+  color: var(--guest-heading-color, var(--foreground));
+  font-family: var(--guest-font-heading, var(--theme-font));
+  font-weight: var(--guest-font-weight, 700);
+}
+
+.guest-menu p {
+  line-height: var(--guest-line-height, inherit);
+  letter-spacing: var(--guest-letter-spacing, inherit);
+}
+
+.guest-menu [data-image-treatment="rounded"] .guest-product-media > img {
+  border-radius: 1.25rem;
+  padding: 0.25rem;
+}
+
+.guest-menu [data-image-treatment="floating"] .guest-product-media > img {
+  object-fit: contain;
+  padding: 0.35rem;
+  filter: drop-shadow(0 0.5rem 0.55rem rgb(0 0 0 / 18%));
+}
+
+.guest-menu .guest-brand-hero {
+  isolation: isolate;
+}
+
+.guest-menu[data-animation="off"] .guest-product-card,
+.guest-menu[data-animation="off"] .guest-product-card img {
+  animation: none !important;
+  transition: none !important;
+}
+
+.guest-menu[data-animation="off"] .guest-product-card:hover {
+  transform: none !important;
 }
 
 @media (min-width: 640px) {
@@ -1029,9 +1139,14 @@ body::-webkit-scrollbar,
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .guest-product-card:hover {
+  .guest-menu[data-animation="lift"] .guest-product-card:hover,
+  .guest-layout-content:not(.guest-menu) .guest-product-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 10px 24px color-mix(in srgb, var(--theme-primary) 16%, transparent);
+  }
+
+  .guest-menu[data-animation="fade"] .guest-product-card:hover {
+    opacity: 0.92;
   }
 }
 

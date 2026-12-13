@@ -8,8 +8,10 @@ import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 import { guestMenuLayoutComponents } from "@/components/guest-menu-layouts";
-import { getGuestMenuPresentation, isGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import GuestMenuFoodAssets from "@/components/guest-menu-food-assets";
+import { getGuestMenuAssetPlacement, getGuestMenuPresentation, isGuestMenuLayoutId, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
+import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type Item = {
   id: number;
@@ -58,21 +60,56 @@ type GuestOrderLine = {
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
-export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false, layout }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean; layout?: string }) {
-  const activeLayout = isGuestMenuLayoutId(layout) ? layout : "clean-cart";
+export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
+  const [activeLayout, setActiveLayout] = useState<GuestMenuLayoutId>("clean-cart");
+  const [guestDesign, setGuestDesign] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
+  const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const presentation = getGuestMenuPresentation(activeLayout);
+  const assetPlacement = getGuestMenuAssetPlacement(activeLayout);
+  const hasFloatingCutouts = guestDesign.floatingFoods.some((food) => food.displayMode !== "photo");
   const layoutStyle = {
     "--guest-columns-mobile": presentation.mobileColumns,
     "--guest-columns-tablet": presentation.tabletColumns,
     "--guest-columns-desktop": presentation.desktopColumns,
-    "--guest-image-aspect-ratio": presentation.imageAspectRatio,
+    "--guest-image-aspect-ratio": guestDesign.products.imageAspectRatio === "layout" ? presentation.imageAspectRatio : guestDesign.products.imageAspectRatio,
     "--guest-card-radius": presentation.cardRadius,
     "--guest-motion-duration": presentation.motion,
     "--guest-category-style": presentation.categoryStyle,
+    "--guest-page-bg": guestDesign.colors.page || guestTheme?.background || "var(--theme-page-background)",
+    "--muted": guestDesign.colors.muted || guestTheme?.muted || "#65635d",
+    "--guest-card-bg": guestDesign.colors.card || guestTheme?.surfaceRaised || "var(--theme-card-surface)",
+    "--guest-heading-color": guestDesign.colors.heading || guestTheme?.text || "var(--foreground)",
+    "--guest-body-color": guestDesign.colors.body || guestTheme?.text || "var(--foreground)",
+    "--guest-product-color": guestDesign.colors.product || guestTheme?.text || "var(--foreground)",
+    "--guest-price-color": guestDesign.colors.price || guestTheme?.accent || "var(--theme-accent)",
+    "--guest-design-border": guestDesign.colors.border || guestTheme?.border || "var(--theme-border)",
+    "--guest-design-button": guestDesign.colors.button || guestTheme?.button || "var(--theme-button)",
+    "--guest-design-button-text": guestDesign.colors.buttonText || guestTheme?.buttonText || "var(--theme-button-text)",
+    "--guest-design-header-bg": guestDesign.colors.header || guestTheme?.surface || "var(--theme-header-surface)",
+    "--guest-design-accent": guestDesign.colors.accent || guestTheme?.accent || "var(--theme-accent)",
+    "--guest-nav-bg": guestDesign.colors.navigation || guestTheme?.surfaceRaised || "var(--theme-nested-surface)",
+    "--guest-input-bg": guestDesign.colors.input || guestTheme?.surface || "var(--theme-input-surface)",
+    "--guest-image-position": guestDesign.products.imagePosition,
+    "--guest-image-fit": guestDesign.products.imageFit,
+    "--guest-font-heading": guestDesign.typography.headingFont === "system" ? "var(--theme-font)" : guestDesign.typography.headingFont,
+    "--guest-font-body": guestDesign.typography.bodyFont === "system" ? "var(--theme-font)" : guestDesign.typography.bodyFont,
+    "--guest-heading-size": `${guestDesign.typography.headingSize}px`,
+    "--guest-section-heading-size": `${guestDesign.typography.sectionHeadingSize}px`,
+    "--guest-product-name-size": `${guestDesign.typography.productNameSize}px`,
+    "--guest-description-size": `${guestDesign.typography.descriptionSize}px`,
+    "--guest-price-size": `${guestDesign.typography.priceSize}px`,
+    "--guest-font-weight": guestDesign.typography.weight,
+    "--guest-line-height": guestDesign.typography.lineHeight,
+    "--guest-letter-spacing": `${guestDesign.typography.letterSpacing}px`,
+    "--guest-design-radius": `${guestDesign.appearance.borderRadius}px`,
+    "--guest-design-gap": `${guestDesign.appearance.sectionGap}px`,
+    "--guest-product-radius": `${guestDesign.products.radius}px`,
+    "--guest-product-gap": `${guestDesign.products.spacing}px`,
+    "--guest-design-shadow": guestDesign.appearance.shadow === "raised" ? "0 12px 30px color-mix(in srgb, var(--guest-design-accent) 16%, transparent)" : guestDesign.appearance.shadow === "soft" ? "0 4px 16px color-mix(in srgb, var(--guest-design-accent) 10%, transparent)" : "none",
+    "--guest-product-shadow": guestDesign.products.shadow === "raised" ? "0 12px 30px color-mix(in srgb, var(--guest-design-accent) 16%, transparent)" : guestDesign.products.shadow === "soft" ? "0 4px 16px color-mix(in srgb, var(--guest-design-accent) 10%, transparent)" : "none",
   } as CSSProperties;
   const { restaurantName } = useRestaurantBranding();
   const [guestRestaurantName, setGuestRestaurantName] = useState("");
-  const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const guestThemeOriginalRef = useRef<{ themeId: string | undefined; colorScheme: string; variables: Record<string, string> } | null>(null);
   const [tableName, setTableName] = useState("");
   const tableLabel = tableName || "Visit";
@@ -131,9 +168,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   useEffect(() => {
     if (sessionToken || sessionError) return;
     const previewQuery = preview ? "&preview=1" : "";
-    const layoutQuery = isGuestMenuLayoutId(layout) ? `&layout=${encodeURIComponent(layout)}` : "";
-    window.location.replace(`/api/guest/start?token=${encodeURIComponent(token)}${previewQuery}${layoutQuery}`);
-  }, [layout, preview, sessionError, sessionToken, token]);
+    window.location.replace(`/api/guest/start?token=${encodeURIComponent(token)}${previewQuery}`);
+  }, [preview, sessionError, sessionToken, token]);
 
   useEffect(() => {
     if (!sessionToken || visitEnded) return;
@@ -168,6 +204,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       setGuestRestaurantName(typeof data.restaurant_name === "string" && data.restaurant_name.trim() ? data.restaurant_name.trim() : restaurantName);
       const publicTheme = data.guest_theme as { theme_id?: unknown; custom_theme?: unknown } | null;
       setGuestTheme(publicTheme ? resolveRestaurantTheme(publicTheme.theme_id, publicTheme.custom_theme) : null);
+      const nextDesign = normalizeGuestMenuDesignConfig(data.guest_design);
+      if (!nextDesign.brand.logoUrl && typeof data.restaurant_logo_url === "string") nextDesign.brand.logoUrl = data.restaurant_logo_url;
+      setGuestDesign(nextDesign);
+      setActiveLayout(isGuestMenuLayoutId(data.published_layout_id) ? data.published_layout_id : "clean-cart");
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
@@ -661,17 +701,20 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   return (
     <main
       data-guest-layout={activeLayout}
+      data-animation={guestDesign.appearance.animationEnabled && guestDesign.appearance.animationStyle !== "none" ? guestDesign.appearance.animationStyle : "off"}
       style={layoutStyle}
-      className={`guest-menu min-h-screen bg-[var(--theme-page-background)] px-2.5 text-[var(--foreground)] sm:px-6 ${
+      className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-2.5 text-[var(--guest-body-color)] sm:px-6 ${
         cart.length === 0 ? "pb-10" : cartExpanded ? "pb-72" : "pb-32"
       }`}
     >
       {cartFlyLayer}
       <div className="mx-auto max-w-5xl">
         {/* Sticky Header */}
-        <header className="sticky top-0 z-20 -mx-2.5 border-b border-[var(--theme-border)]/30 bg-[var(--theme-page-background)]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4">
+        <header data-header-layout={guestDesign.brand.headerLayout} className="sticky top-0 z-20 -mx-2.5 border-b border-[var(--guest-design-border)]/50 bg-[var(--guest-design-header-bg)]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4" style={{ fontFamily: "var(--guest-font-body)" }}>
           <div className="mx-auto flex max-w-5xl flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
+            <div className={`flex min-w-0 items-center gap-3 ${guestDesign.brand.logoAlignment === "center" ? "sm:justify-center" : ""}`}>
+              {guestDesign.brand.headerLayout !== "hero" && guestDesign.brand.logoUrl && <Image src={guestDesign.brand.logoUrl} alt={`${guestRestaurantName || restaurantName} logo`} width={180} height={64} unoptimized className="max-h-14 shrink-0 object-contain" style={{ width: `${guestDesign.brand.logoWidth}px`, height: "auto" }} />}
+              <div className="min-w-0">
               {preview && (
                 <Link
                   href="/tables"
@@ -683,8 +726,9 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               <p className="truncate text-[10px] font-semibold uppercase tracking-[.18em] text-[var(--muted)]/75 sm:text-xs">
                 {guestRestaurantName || restaurantName} · Guest menu{preview ? " preview" : ""}
               </p>
-              <h1 className="mt-0.5 text-xl font-black sm:text-2xl">Menu</h1>
-              <p className="text-xs text-[var(--muted)] sm:text-sm">{tableName ? `${tableName} · Dine in` : "Opening table…"}</p>
+              <h1 className="mt-0.5 font-black" style={{ fontSize: "var(--guest-heading-size)", color: "var(--guest-heading-color)", fontFamily: "var(--guest-font-heading)" }}>{guestDesign.brand.headerLayout === "brand" ? (guestRestaurantName || restaurantName) : "Menu"}</h1>
+              <p className="text-xs text-[var(--muted)] sm:text-sm">{guestDesign.brand.headerLayout === "brand" ? guestDesign.brand.tagline : tableName ? `${tableName} · Dine in` : "Opening table…"}</p>
+              </div>
             </div>
 
             <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
@@ -749,18 +793,28 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         ) : items.length === 0 ? (
           <div className="py-20 text-center text-[var(--muted)]">No menu items are available right now.</div>
         ) : (
-          <div className="guest-layout-content space-y-4 py-2">
-            {presentation.sectionOrder.map((section) => {
-              if (!presentation.visibleSections[section]) return null;
-              if (section === "search") return <label key={section} className="guest-menu-search flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-input-surface)] px-3">
+          <div className="guest-layout-content py-2" style={{ display: "flex", flexDirection: "column", gap: "var(--guest-design-gap)", fontFamily: "var(--guest-font-body)", textAlign: guestDesign.typography.alignment }}>
+            {guestDesign.sectionOrder.map((section) => {
+              const sectionDesign = guestDesign.sections[section];
+              if (!sectionDesign.enabled) return null;
+              if (section !== "hero" && !presentation.visibleSections[section]) return null;
+              if (section === "hero") return <section key={section} className="guest-brand-hero relative isolate overflow-hidden border p-5 sm:p-7" style={{ background: sectionDesign.background || guestDesign.colors.hero || "var(--guest-design-header-bg)", borderColor: "var(--guest-design-border)", borderRadius: "var(--guest-design-radius)", paddingBlock: `${Math.max(12, sectionDesign.spacing)}px`, textAlign: sectionDesign.alignment, minHeight: hasFloatingCutouts ? `${Math.min(420, Math.max(210, assetPlacement.desktop.size * 1.08))}px` : undefined }}>
+                {guestDesign.brand.logoUrl && <Image src={guestDesign.brand.logoUrl} alt={`${guestRestaurantName || restaurantName} logo`} width={180} height={64} unoptimized className={`relative z-[2] mb-3 max-h-16 object-contain ${guestDesign.brand.logoAlignment === "center" ? "mx-auto" : ""}`} style={{ width: `${guestDesign.brand.logoWidth}px`, height: "auto" }} />}
+                <p className="relative z-[2] text-xs font-semibold text-[var(--muted)]">{guestDesign.brand.tagline}</p>
+                <h2 className="relative z-[2] mt-2 font-black" style={{ fontSize: "var(--guest-heading-size)", color: "var(--guest-heading-color)", fontFamily: "var(--guest-font-heading)" }}>{guestDesign.brand.heroHeading}</h2>
+                <p className="relative z-[2] mt-2 max-w-xl text-sm" style={{ color: "var(--guest-body-color)" }}>{guestDesign.brand.heroDescription}</p>
+                <GuestMenuFoodAssets foods={guestDesign.floatingFoods} layoutId={activeLayout} radius={guestDesign.appearance.borderRadius} />
+              </section>;
+              if (section === "search") return <section key={section} style={{ background: sectionDesign.background || "transparent", padding: `${sectionDesign.spacing / 2}px`, textAlign: sectionDesign.alignment }}><h2 className="mb-2 font-bold" style={{ fontSize: "var(--guest-section-heading-size)" }}>{sectionDesign.title}</h2><p className="mb-3 text-xs text-[var(--muted)]">{sectionDesign.description}</p><label className="guest-menu-search flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--guest-design-border)] px-3">
                 <span className="sr-only">Search menu</span><span aria-hidden="true">⌕</span>
                 <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search dishes…" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-[var(--muted)]" />
-              </label>;
-              if (section === "categories") return <nav key={section} aria-label="Menu categories" data-category-style={presentation.categoryStyle} className="guest-category-nav flex gap-1.5 overflow-x-auto pb-1 sm:gap-2">
-                {categories.map((entry) => <button key={entry} type="button" aria-pressed={category === entry} onClick={() => setCategory(entry)} className={`guest-category-button ros-touch-target shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold sm:px-4 sm:py-2 ${category === entry ? "is-selected" : ""}`}>{entry === "All" ? "All Menu" : entry}</button>)}
-              </nav>;
+              </label></section>;
+              if (section === "categories") return <section key={section} style={{ background: sectionDesign.background || "transparent", padding: `${sectionDesign.spacing / 2}px`, textAlign: sectionDesign.alignment }}><h2 className="mb-2 font-bold" style={{ fontSize: "var(--guest-section-heading-size)" }}>{sectionDesign.title}</h2><p className="mb-3 text-xs text-[var(--muted)]">{sectionDesign.description}</p><nav aria-label="Menu categories" data-category-style={guestDesign.categories.style || presentation.categoryStyle} className="guest-category-nav flex gap-1.5 overflow-x-auto pb-1 sm:gap-2">
+                {categories.filter((entry) => !guestDesign.categories.hidden.includes(entry)).sort((a, b) => { const ai = guestDesign.categories.order.indexOf(a); const bi = guestDesign.categories.order.indexOf(b); return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi); }).map((entry) => <button key={entry} type="button" aria-pressed={category === entry} onClick={() => setCategory(entry)} className={`guest-category-button ros-touch-target shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold sm:px-4 sm:py-2 ${category === entry ? "is-selected" : ""}`}>{entry === "All" ? "All Menu" : entry}</button>)}
+              </nav></section>;
               const Layout = guestMenuLayoutComponents[activeLayout];
-              return <section key={section} id="guest-menu-items" className="scroll-mt-36 py-1">
+              return <section key={section} id="guest-menu-items" data-image-treatment={guestDesign.products.imageTreatment} className="scroll-mt-36 py-1" style={{ background: sectionDesign.background || guestDesign.colors.section || "transparent", padding: `${sectionDesign.spacing / 2}px`, textAlign: sectionDesign.alignment, borderRadius: "var(--guest-design-radius)" }}>
+                <h2 className="mb-1 font-bold" style={{ fontSize: "var(--guest-section-heading-size)", color: "var(--guest-heading-color)" }}>{sectionDesign.title}</h2><p className="mb-3 text-xs text-[var(--muted)]">{sectionDesign.description}</p>
                 {shownItems.length ? <Layout items={shownItems} restaurantName={guestRestaurantName || restaurantName} onOpen={(item) => openItemDetail(item as Item)} onQuickAdd={(item) => quickAdd(item as Item)} /> : <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-card-surface)] px-4 py-12 text-center text-sm text-[var(--muted)]">{normalizedSearch ? "No dishes match your search." : "No dishes in this category."}</div>}
               </section>;
             })}

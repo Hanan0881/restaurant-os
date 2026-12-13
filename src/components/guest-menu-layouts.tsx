@@ -19,6 +19,7 @@ export type GuestMenuItem = {
   is_available: boolean;
   deal_id?: number;
   deal_price?: number;
+  modifier_groups?: { id: number; name: string; selection_mode: "single" | "multiple"; required: boolean; options: { id: number; name: string; price_delta: number }[] }[];
 };
 
 type LayoutProps = {

@@ -236,24 +236,26 @@ SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claim.sub', current_setting('test.super_admin_user'), true);
 SELECT set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', current_setting('test.super_admin_user'), 'session_id', current_setting('test.super_admin_session'))::text, true);
 DO $$
-DECLARE v_a uuid := current_setting('test.tenant_a_id')::uuid; v_b uuid := current_setting('test.tenant_b_id')::uuid; v_seen bigint; v_changed bigint;
+DECLARE v_a uuid := current_setting('test.tenant_a_id')::uuid; v_b uuid := current_setting('test.tenant_b_id')::uuid; v_seen bigint; v_changed bigint; v_selected uuid; v_current uuid;
 BEGIN
   IF NOT public.current_staff_is_super_admin() THEN RAISE EXCEPTION 'The platform administrator did not resolve as Super Admin.'; END IF;
   IF public.current_restaurant_id() IS NOT NULL THEN RAISE EXCEPTION 'Super Admin must have no tenant context until explicitly selecting a workspace.'; END IF;
   IF (SELECT count(*) FROM public.restaurants) < 2 THEN RAISE EXCEPTION 'Super Admin cannot see both restaurant records.'; END IF;
 
-  IF public.platform_switch_workspace(v_a) IS DISTINCT FROM v_a OR public.current_restaurant_id() IS DISTINCT FROM v_a THEN
-    RAISE EXCEPTION 'Super Admin could not open tenant A through the audited workspace RPC.';
-  END IF;
+  v_selected := public.platform_switch_workspace(v_a);
+  IF v_selected IS DISTINCT FROM v_a THEN RAISE EXCEPTION 'Super Admin workspace RPC returned the wrong tenant A.'; END IF;
+  v_current := public.current_restaurant_id();
+  IF v_current IS DISTINCT FROM v_a THEN RAISE EXCEPTION 'Super Admin could not open tenant A through the audited workspace RPC.'; END IF;
   SELECT count(*) INTO v_seen FROM public.menu_items WHERE restaurant_id = v_a;
   IF v_seen = 0 THEN RAISE EXCEPTION 'Super Admin workspace A does not expose its menu.'; END IF;
   UPDATE public.menu_items SET name = name WHERE restaurant_id = v_b;
   GET DIAGNOSTICS v_changed = ROW_COUNT;
   IF v_changed <> 0 THEN RAISE EXCEPTION 'Super Admin workspace A modified tenant B menu data.'; END IF;
 
-  IF public.platform_switch_workspace(v_b) IS DISTINCT FROM v_b OR public.current_restaurant_id() IS DISTINCT FROM v_b THEN
-    RAISE EXCEPTION 'Super Admin could not switch to tenant B through the audited workspace RPC.';
-  END IF;
+  v_selected := public.platform_switch_workspace(v_b);
+  IF v_selected IS DISTINCT FROM v_b THEN RAISE EXCEPTION 'Super Admin workspace RPC returned the wrong tenant B.'; END IF;
+  v_current := public.current_restaurant_id();
+  IF v_current IS DISTINCT FROM v_b THEN RAISE EXCEPTION 'Super Admin could not switch to tenant B through the audited workspace RPC.'; END IF;
   SELECT count(*) INTO v_seen FROM public.menu_items WHERE restaurant_id = v_b;
   IF v_seen = 0 THEN RAISE EXCEPTION 'Super Admin workspace B does not expose its menu.'; END IF;
   UPDATE public.menu_items SET name = name WHERE restaurant_id = v_a;

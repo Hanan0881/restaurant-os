@@ -206,7 +206,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(roleHome[profile.role]);
     } else if (pathname === "/login") {
       router.replace(roleHome[profile.role]);
-    } else if (!(profile.is_super_admin && pathname === "/super-admin") && !canAccessPath(profile.role, pathname)) {
+    } else if (!(profile.is_super_admin && ["/super-admin", "/settings/website-theme-studio", "/settings/guest-menu-design-studio"].includes(pathname)) && !canAccessPath(profile.role, pathname)) {
       router.replace(roleHome[profile.role]);
     }
   }, [authReady, isGuestRoute, pathname, profile, router]);
@@ -259,7 +259,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!(profile.is_super_admin && pathname === "/super-admin") && !canAccessPath(profile.role, pathname)) {
+  if (!(profile.is_super_admin && ["/super-admin", "/settings/website-theme-studio", "/settings/guest-menu-design-studio"].includes(pathname)) && !canAccessPath(profile.role, pathname)) {
     return (
       <main className="flex min-h-screen items-center justify-center px-5 text-sm text-[#240c16]/80">
         <div className="ros-glass-card rounded-2xl px-6 py-4 font-medium">
@@ -270,7 +270,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AppRoleProvider role={profile.role}>
+    <AppRoleProvider role={profile.role} isSuperAdmin={profile.is_super_admin}>
       <LoginReveal active={profile.role === "admin"} />
       <WaiterActivityNotifications
         enabled={profile.role === "waiter" || profile.role === "admin" || profile.role === "kitchen"}
@@ -280,7 +280,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <KitchenActivityNotifications enabled={profile.role === "admin" || profile.role === "kitchen"} role={profile.role} pathname={pathname} />
       <div className="flex min-h-screen flex-col lg:flex-row">
         <AppSidebar role={profile.role} email={profile.email} displayName={profile.display_name} canManageAdmins={profile.can_manage_admins} isRestaurantOwner={profile.isRestaurantOwner} isSuperAdmin={profile.is_super_admin} />
-        <div key={pathname} className="app-route-content min-w-0 flex-1">{children}</div>
+        <div className="app-route-content min-w-0 flex-1">{children}</div>
       </div>
     </AppRoleProvider>
   );

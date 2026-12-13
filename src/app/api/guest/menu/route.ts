@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { resolveRestaurantTheme } from "@/lib/restaurant-themes";
+import { isGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { normalizeGuestMenuDesignConfig, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type GuestMenuItem = {
   id: number;
@@ -32,9 +34,9 @@ export async function GET(request: Request) {
     if (qrContextError || !qrSettings?.restaurant_id) throw new Error("Could not identify the restaurant for this table QR.");
     const restaurantId = qrSettings.restaurant_id;
     const [{ data: settings, error: settingsError }, { data: themeRow }] = await Promise.all([
-      supabase.from("restaurant_settings").select("latitude, longitude, restaurant_name")
+      supabase.from("restaurant_settings").select("latitude, longitude, restaurant_name, receipt_logo_url")
         .eq("restaurant_id", restaurantId).maybeSingle(),
-      supabase.from("restaurant_guest_themes").select("theme_id, custom_theme")
+      supabase.from("restaurant_guest_themes").select("theme_id, custom_theme, layout_id, design_config")
         .eq("restaurant_id", restaurantId).maybeSingle(),
     ]);
     // Keep the public menu available even if the settings read is temporarily
@@ -97,7 +99,9 @@ export async function GET(request: Request) {
     const guestTheme = themeRow
       ? resolveRestaurantTheme(themeRow.theme_id, themeRow.custom_theme)
       : null;
-    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", items: [...menuItems, ...deals], location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null }, { headers: { "Cache-Control": "no-store" } });
+    const publishedLayout = isGuestMenuLayoutId(themeRow?.layout_id) ? themeRow.layout_id : "clean-cart";
+    const guestDesign = toPublicGuestMenuDesignConfig(normalizeGuestMenuDesignConfig(themeRow?.design_config));
+    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", restaurant_logo_url: settings?.receipt_logo_url || "", items: [...menuItems, ...deals], location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null, published_layout_id: publishedLayout, guest_design: guestDesign }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }

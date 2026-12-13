@@ -25,7 +25,6 @@ const ThemeContext = createContext<ThemeContextValue>({
 export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const loadVersion = useRef(0);
-  const themeWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const [restaurantId, setRestaurantId] = useState("");
   const [tenantReady, setTenantReady] = useState(false);
   const [activeTheme, setActiveThemeState] = useState(defaultTheme);
@@ -53,35 +52,15 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
       localCustoms = [];
     }
 
-    const { data: sharedThemeRow, error: sharedThemeError } = await supabase.from("restaurant_guest_themes")
+    const { data: sharedThemeRow } = await supabase.from("restaurant_dashboard_themes")
       .select("theme_id, custom_theme")
       .eq("restaurant_id", id)
       .maybeSingle();
     if (version !== loadVersion.current) return;
 
-    let selectedTheme = sharedThemeRow
+    const selectedTheme = sharedThemeRow
       ? resolveRestaurantTheme(sharedThemeRow.theme_id, sharedThemeRow.custom_theme)
       : null;
-    if (!sharedThemeRow && !sharedThemeError) {
-      const initialTheme = localSelection || defaultTheme;
-      const { error: seedError } = await supabase.from("restaurant_guest_themes").insert({
-        restaurant_id: id,
-        theme_id: initialTheme.id,
-        custom_theme: initialTheme.custom ? initialTheme : null,
-      });
-      if (!seedError) {
-        selectedTheme = initialTheme;
-      } else {
-        // Another staff device may have initialized the shared row at the same time.
-        const { data: racedThemeRow } = await supabase.from("restaurant_guest_themes")
-          .select("theme_id, custom_theme")
-          .eq("restaurant_id", id)
-          .maybeSingle();
-        selectedTheme = racedThemeRow
-          ? resolveRestaurantTheme(racedThemeRow.theme_id, racedThemeRow.custom_theme)
-          : null;
-      }
-    }
     if (version !== loadVersion.current) return;
 
     const active = sharedThemeRow ? selectedTheme || defaultTheme : localSelection || defaultTheme;
@@ -132,21 +111,25 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [activeTheme]);
 
-  const persistSharedTheme = useCallback((restaurantId: string, selected: RestaurantTheme) => {
-    const write = themeWriteQueue.current.catch(() => {}).then(async () => {
-      try {
-        const { error } = await supabase.from("restaurant_guest_themes").upsert({
-          restaurant_id: restaurantId,
-          theme_id: selected.id,
-          custom_theme: selected.custom ? selected : null,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "restaurant_id" });
-        if (error) console.error("Restaurant theme could not be synchronized.");
-      } catch {
-        console.error("Restaurant theme could not be synchronized.");
-      }
-    });
-    themeWriteQueue.current = write;
+  const persistSharedTheme = useCallback(async (targetRestaurantId: string, selected: RestaurantTheme) => {
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error();
+      const response = await fetch("/api/super-admin/design-management", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "website-theme",
+          restaurantId: targetRestaurantId,
+          themeId: selected.id,
+          customTheme: selected.custom ? selected : null,
+        }),
+      });
+      if (!response.ok) throw new Error();
+    } catch {
+      console.error("Restaurant theme assignment could not be synchronized.");
+    }
   }, [supabase]);
 
   const setActiveTheme = useCallback((id: string) => {
@@ -155,7 +138,7 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     setActiveThemeState(selected);
     if (restaurantId) {
       localStorage.setItem(`restaurant-theme:${restaurantId}`, selected.id);
-      persistSharedTheme(restaurantId, selected);
+      void persistSharedTheme(restaurantId, selected);
     }
   }, [customThemes, persistSharedTheme, restaurantId]);
 
@@ -166,7 +149,7 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(`restaurant-themes:${restaurantId}`, JSON.stringify(next));
     localStorage.setItem(`restaurant-theme:${restaurantId}`, theme.id);
     setActiveThemeState(theme);
-    persistSharedTheme(restaurantId, theme);
+    void persistSharedTheme(restaurantId, theme);
   }, [customThemes, persistSharedTheme, restaurantId]);
 
   const value = useMemo(() => ({ activeTheme, themes: [...BUILT_IN_THEMES, ...customThemes], tenantReady, setActiveTheme, saveCustomTheme }), [activeTheme, customThemes, tenantReady, setActiveTheme, saveCustomTheme]);

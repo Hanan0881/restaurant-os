@@ -471,6 +471,27 @@ BEGIN
 END;
 $$;
 
+-- RLS and SQL table privileges are separate controls. Restore the app's
+-- intended authenticated table operations explicitly; the tenant boundary
+-- policy above and each table's permissive role policy remain mandatory.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.customers, public.inventory, public.inventory_transactions,
+  public.menu_items, public.order_items, public.orders,
+  public.recipe_items, public.restaurant_tables,
+  public.menu_deals, public.menu_deal_items
+TO authenticated;
+GRANT SELECT, UPDATE ON TABLE public.guest_requests, public.restaurant_settings TO authenticated;
+GRANT SELECT ON TABLE
+  public.menu_item_modifier_groups, public.menu_item_modifier_options,
+  public.staff_activity, public.staff_members
+TO authenticated;
+
+-- Table labels are unique within a restaurant, not across the platform.
+ALTER TABLE public.restaurant_tables
+  DROP CONSTRAINT IF EXISTS restaurant_tables_table_number_key;
+CREATE UNIQUE INDEX IF NOT EXISTS restaurant_tables_restaurant_table_number_key
+  ON public.restaurant_tables (restaurant_id, table_number);
+
 -- Stop before commit if any existing child record would cross a tenant after
 -- backfill. This is deliberately validation-only: it does not rewrite history.
 DO $$
@@ -565,6 +586,9 @@ $$;
 
 -- Keep the platform administrator's own profile readable so a paused legacy
 -- tenant can still be reactivated from the platform workspace.
+-- Table privileges are separate from RLS; grant the existing self/admin read
+-- path while the restrictive tenant policy below continues to filter rows.
+GRANT SELECT ON TABLE public.staff_members TO authenticated;
 DROP POLICY IF EXISTS tenant_boundary ON public.staff_members;
 CREATE POLICY tenant_boundary ON public.staff_members AS RESTRICTIVE FOR ALL TO authenticated
   USING (
@@ -576,6 +600,18 @@ CREATE POLICY tenant_boundary ON public.staff_members AS RESTRICTIVE FOR ALL TO 
 ALTER TABLE public.restaurants ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.restaurants FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.restaurants TO authenticated;
+-- The Super Admin API uses the server-only service role after verifying the
+-- caller's database-backed platform role. Give it only the table operations
+-- used by that API; browser roles remain governed by RLS above.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.restaurants TO service_role;
+GRANT SELECT, INSERT, DELETE ON TABLE public.staff_members TO service_role;
+GRANT INSERT, DELETE ON TABLE public.restaurant_settings TO service_role;
+-- The server-only guest-menu route uses the service role for read-only lookups.
+GRANT SELECT ON TABLE
+  public.restaurant_settings, public.menu_items, public.menu_deals,
+  public.menu_deal_items, public.menu_item_modifier_groups,
+  public.menu_item_modifier_options
+TO service_role;
 DO $$
 DECLARE v_policy record;
 BEGIN
@@ -682,6 +718,39 @@ BEGIN
     END IF;
     ALTER TABLE public.order_number_counters ADD CONSTRAINT order_number_counters_pkey
       PRIMARY KEY (restaurant_id, order_date, source);
+  END IF;
+END;
+$$;
+
+-- Order numbers are generated independently per restaurant, so enforce
+-- uniqueness within a tenant instead of globally. Stop if historical data
+-- already contains an ambiguous number inside the same restaurant.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.orders
+    GROUP BY restaurant_id, order_number
+    HAVING count(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'Duplicate order numbers exist within a restaurant; refusing to alter order constraints.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.orders'::regclass
+      AND conname = 'orders_order_number_key'
+  ) THEN
+    ALTER TABLE public.orders DROP CONSTRAINT orders_order_number_key;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.orders'::regclass
+      AND pg_catalog.pg_get_constraintdef(oid) = 'UNIQUE (restaurant_id, order_number)'
+  ) THEN
+    ALTER TABLE public.orders
+      ADD CONSTRAINT orders_restaurant_order_number_key UNIQUE (restaurant_id, order_number);
   END IF;
 END;
 $$;
@@ -812,23 +881,26 @@ BEGIN
       PERFORM 1 FROM public.menu_deals WHERE id = NEW.deal_id AND restaurant_id = v_expected;
       IF NOT FOUND THEN RAISE EXCEPTION 'Deal belongs to another restaurant.'; END IF;
     END IF;
-  ELSIF TG_TABLE_NAME = 'guest_requests' OR TG_TABLE_NAME = 'table_sessions' THEN
+  ELSIF TG_TABLE_NAME = 'guest_requests' THEN
     SELECT restaurant_id INTO v_related FROM public.restaurant_tables WHERE id = NEW.restaurant_table_id;
     IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Table belongs to another restaurant.'; END IF;
     v_expected := v_related;
-    IF TG_TABLE_NAME = 'guest_requests' AND NEW.table_session_id IS NOT NULL THEN
+    IF NEW.table_session_id IS NOT NULL THEN
       PERFORM 1 FROM public.table_sessions
       WHERE id = NEW.table_session_id AND restaurant_id = v_expected AND restaurant_table_id = NEW.restaurant_table_id;
       IF NOT FOUND THEN RAISE EXCEPTION 'Table visit belongs to another restaurant or table.'; END IF;
     END IF;
-    IF TG_TABLE_NAME = 'guest_requests' AND NEW.handled_by IS NOT NULL
-       AND NOT EXISTS (
+    IF NEW.handled_by IS NOT NULL AND NOT EXISTS (
          SELECT 1 FROM public.staff_members AS handler
          WHERE handler.user_id = NEW.handled_by
            AND (handler.restaurant_id = v_expected OR (handler.is_super_admin AND v_expected = public.current_restaurant_id()))
        ) THEN
       RAISE EXCEPTION 'Guest request handler belongs to another restaurant.';
     END IF;
+  ELSIF TG_TABLE_NAME = 'table_sessions' THEN
+    SELECT restaurant_id INTO v_related FROM public.restaurant_tables WHERE id = NEW.restaurant_table_id;
+    IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Table belongs to another restaurant.'; END IF;
+    v_expected := v_related;
   ELSIF TG_TABLE_NAME = 'menu_deal_items' THEN
     SELECT restaurant_id INTO v_related FROM public.menu_deals WHERE id = NEW.deal_id;
     IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Deal belongs to another restaurant.'; END IF;

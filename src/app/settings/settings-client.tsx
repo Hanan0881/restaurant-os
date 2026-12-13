@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faGlobe, faLocationDot, faLock, faReceipt, faUser } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
-import { useAppRole } from "@/components/app-role-context";
+import { useAppRole, useIsSuperAdmin } from "@/components/app-role-context";
 import PageHeading from "@/components/page-heading";
 import { roleLabels } from "@/lib/app-roles";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
-import RestaurantThemeStudio from "@/components/restaurant-theme-studio";
 import SettingsAccordion from "@/components/settings-accordion";
 
 export default function SettingsClient() {
   const supabase = useMemo(() => createClient(), []);
   const role = useAppRole();
+  const isSuperAdmin = useIsSuperAdmin();
   const { refreshBranding } = useRestaurantBranding();
   const [email, setEmail] = useState("Loading account…");
   const [password, setPassword] = useState("");
@@ -340,7 +341,16 @@ export default function SettingsClient() {
       <div className="mx-auto max-w-4xl">
         <PageHeading title="Settings" subtitle="Manage restaurant branding, order location, receipts, and your sign-in password." />
 
-        {role === "admin" && <RestaurantThemeStudio />}
+        {isSuperAdmin && <section aria-label="Design management studios" className="mb-5 grid gap-4 sm:grid-cols-2">
+          <Link href="/settings/website-theme-studio" className="ros-glass-card rounded-2xl border border-[var(--theme-border)] p-5 transition hover:border-[var(--theme-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-focus)]">
+            <h2 className="text-lg font-bold text-[var(--foreground)]">Website Theme Studio</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Manage each restaurant’s internal dashboard theme.</p>
+          </Link>
+          <Link href="/settings/guest-menu-design-studio" className="ros-glass-card rounded-2xl border border-[var(--theme-border)] p-5 transition hover:border-[var(--theme-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-focus)]">
+            <h2 className="text-lg font-bold text-[var(--foreground)]">Guest Menu Design Studio</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Review public QR menu theme and layout assignments.</p>
+          </Link>
+        </section>}
 
         {role === "admin" && <SettingsAccordion title="Website Branding" description="Set the restaurant name shown across the website and style the page headings." icon={<FontAwesomeIcon icon={faGlobe} />} watermark={<FontAwesomeIcon icon={faGlobe} className="h-full w-full" />}>
           {brandingError && <p role="alert" className="mt-5 rounded-xl border border-red-700/20 bg-red-100 p-3 text-sm text-red-900">{brandingError}</p>}

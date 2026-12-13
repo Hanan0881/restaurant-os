@@ -1,0 +1,673 @@
+﻿-- Phase 1: move the existing installation into an explicit tenant and enforce
+-- tenant ownership in Postgres. Existing records are assigned to one legacy
+-- restaurant; new restaurants start with isolated empty data.
+
+CREATE TABLE IF NOT EXISTS public.restaurants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL CHECK (length(trim(name)) > 0),
+  slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.staff_members
+  ADD COLUMN IF NOT EXISTS restaurant_id uuid REFERENCES public.restaurants(id),
+  ADD COLUMN IF NOT EXISTS is_super_admin boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.current_restaurant_id()
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT staff.restaurant_id
+  FROM public.staff_members AS staff
+  JOIN public.restaurants AS restaurant ON restaurant.id = staff.restaurant_id AND restaurant.is_active
+  WHERE staff.user_id = (SELECT auth.uid())
+  LIMIT 1
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_staff_is_super_admin()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE((
+    SELECT staff.is_super_admin
+    FROM public.staff_members AS staff
+    WHERE staff.user_id = (SELECT auth.uid())
+  ), false)
+$$;
+
+REVOKE ALL ON FUNCTION public.current_restaurant_id() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.current_staff_is_super_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.current_restaurant_id() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_staff_is_super_admin() TO authenticated;
+
+DO $$
+DECLARE
+  v_name text := 'Restaurant';
+BEGIN
+  IF to_regclass('public.restaurant_settings') IS NOT NULL THEN
+    EXECUTE 'SELECT COALESCE(NULLIF(trim(restaurant_name), ''''), ''Restaurant'') FROM public.restaurant_settings ORDER BY id LIMIT 1'
+      INTO v_name;
+  END IF;
+  INSERT INTO public.restaurants(name, slug)
+  VALUES (v_name, 'legacy-restaurant')
+  ON CONFLICT (slug) DO NOTHING;
+END;
+$$;
+
+UPDATE public.staff_members
+SET restaurant_id = (SELECT id FROM public.restaurants WHERE slug = 'legacy-restaurant')
+WHERE restaurant_id IS NULL;
+
+-- Explicit bootstrap: set this to the email of the account you verified with
+-- the read-only preflight query. Never infer the platform owner from row order.
+DO $$
+DECLARE
+  v_super_admin_email text := lower(trim('alhananyasir5@gmail.com'));
+  v_user_id uuid;
+  v_matches integer;
+BEGIN
+  IF v_super_admin_email = '' OR v_super_admin_email = 'replace_with_verified_admin_email' THEN
+    RAISE EXCEPTION 'Set the verified existing administrator email in this migration before applying it.';
+  END IF;
+
+  SELECT count(*) INTO v_matches
+  FROM public.staff_members
+  WHERE lower(trim(email)) = v_super_admin_email
+    AND role = 'admin'
+    AND can_manage_admins;
+
+  IF v_matches <> 1 THEN
+    RAISE EXCEPTION 'The selected Super Admin email must match exactly one existing First Administrator staff record with can_manage_admins enabled.';
+  END IF;
+
+  SELECT user_id INTO v_user_id
+  FROM public.staff_members
+  WHERE lower(trim(email)) = v_super_admin_email
+    AND role = 'admin'
+    AND can_manage_admins;
+  UPDATE public.staff_members SET is_super_admin = (user_id = v_user_id)
+  WHERE is_super_admin OR user_id = v_user_id;
+END;
+$$;
+
+DO $$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    'customers', 'inventory', 'inventory_transactions', 'menu_items',
+    'order_items', 'orders', 'recipe_items', 'restaurant_tables',
+    'restaurant_settings', 'guest_requests', 'staff_activity',
+    'table_sessions', 'menu_deals', 'menu_deal_items',
+    'menu_item_modifier_groups', 'menu_item_modifier_options',
+    'order_number_counters', 'staff_members'
+  ];
+BEGIN
+  FOREACH v_table IN ARRAY v_tables LOOP
+    IF to_regclass('public.' || v_table) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS restaurant_id uuid REFERENCES public.restaurants(id)', v_table);
+    END IF;
+  END LOOP;
+END;
+$$;
+
+-- Backfill records through their parent records first to keep relationships
+-- in the same tenant. Any remaining root records belong to the legacy tenant.
+UPDATE public.orders o
+SET restaurant_id = t.restaurant_id
+FROM public.restaurant_tables t
+WHERE o.restaurant_table_id = t.id AND o.restaurant_id IS NULL;
+UPDATE public.orders SET restaurant_id = public.current_restaurant_id()
+WHERE restaurant_id IS NULL AND public.current_restaurant_id() IS NOT NULL;
+UPDATE public.orders SET restaurant_id = (SELECT id FROM public.restaurants WHERE slug = 'legacy-restaurant')
+WHERE restaurant_id IS NULL;
+
+UPDATE public.order_items oi SET restaurant_id = o.restaurant_id
+FROM public.orders o WHERE oi.order_id = o.id AND oi.restaurant_id IS NULL;
+UPDATE public.recipe_items ri
+SET restaurant_id = COALESCE(
+  (SELECT m.restaurant_id FROM public.menu_items m WHERE m.id = ri.menu_item_id),
+  (SELECT i.restaurant_id FROM public.inventory i WHERE i.id = ri.inventory_item_id)
+)
+WHERE ri.restaurant_id IS NULL;
+UPDATE public.inventory_transactions it SET restaurant_id = inv.restaurant_id
+FROM public.inventory inv WHERE it.inventory_item_id = inv.id AND it.restaurant_id IS NULL;
+UPDATE public.inventory_transactions it SET restaurant_id = o.restaurant_id
+FROM public.orders o WHERE it.order_id = o.id AND it.restaurant_id IS NULL;
+UPDATE public.guest_requests gr SET restaurant_id = t.restaurant_id
+FROM public.restaurant_tables t WHERE gr.restaurant_table_id = t.id AND gr.restaurant_id IS NULL;
+UPDATE public.table_sessions ts SET restaurant_id = t.restaurant_id
+FROM public.restaurant_tables t WHERE ts.restaurant_table_id = t.id AND ts.restaurant_id IS NULL;
+UPDATE public.menu_deal_items di SET restaurant_id = d.restaurant_id
+FROM public.menu_deals d WHERE di.deal_id = d.id AND di.restaurant_id IS NULL;
+UPDATE public.menu_item_modifier_groups g SET restaurant_id = m.restaurant_id
+FROM public.menu_items m WHERE g.menu_item_id = m.id AND g.restaurant_id IS NULL;
+UPDATE public.menu_item_modifier_options o SET restaurant_id = g.restaurant_id
+FROM public.menu_item_modifier_groups g WHERE o.group_id = g.id AND o.restaurant_id IS NULL;
+
+DO $$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    'customers', 'inventory', 'inventory_transactions', 'menu_items',
+    'order_items', 'orders', 'recipe_items', 'restaurant_tables',
+    'restaurant_settings', 'guest_requests', 'staff_activity',
+    'table_sessions', 'menu_deals', 'menu_deal_items',
+    'menu_item_modifier_groups', 'menu_item_modifier_options',
+    'order_number_counters', 'staff_members'
+  ];
+  v_legacy_id uuid := (SELECT id FROM public.restaurants WHERE slug = 'legacy-restaurant');
+BEGIN
+  FOREACH v_table IN ARRAY v_tables LOOP
+    IF to_regclass('public.' || v_table) IS NOT NULL THEN
+      EXECUTE format('UPDATE public.%I SET restaurant_id = $1 WHERE restaurant_id IS NULL', v_table) USING v_legacy_id;
+      EXECUTE format('ALTER TABLE public.%I ALTER COLUMN restaurant_id SET NOT NULL', v_table);
+      EXECUTE format('ALTER TABLE public.%I ALTER COLUMN restaurant_id SET DEFAULT public.current_restaurant_id()', v_table);
+      EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON public.%I (restaurant_id)', v_table || '_restaurant_id_idx', v_table);
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', v_table);
+      EXECUTE format('DROP POLICY IF EXISTS tenant_boundary ON public.%I', v_table);
+      EXECUTE format(
+        'CREATE POLICY tenant_boundary ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING (restaurant_id = (SELECT public.current_restaurant_id())) WITH CHECK (restaurant_id = (SELECT public.current_restaurant_id()))',
+        v_table
+      );
+    END IF;
+  END LOOP;
+END;
+$$;
+
+-- Keep the platform administrator's own profile readable so a paused legacy
+-- tenant can still be reactivated from the platform workspace.
+DROP POLICY IF EXISTS tenant_boundary ON public.staff_members;
+CREATE POLICY tenant_boundary ON public.staff_members AS RESTRICTIVE FOR ALL TO authenticated
+  USING (
+    restaurant_id = (SELECT public.current_restaurant_id())
+    OR (user_id = (SELECT auth.uid()) AND (SELECT public.current_staff_is_super_admin()))
+  )
+  WITH CHECK (restaurant_id = (SELECT public.current_restaurant_id()));
+
+ALTER TABLE public.restaurants ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.restaurants FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.restaurants TO authenticated;
+DROP POLICY IF EXISTS restaurants_super_admin_manage ON public.restaurants;
+CREATE POLICY restaurants_super_admin_manage ON public.restaurants
+  FOR ALL TO authenticated
+  USING ((SELECT public.current_staff_is_super_admin()))
+  WITH CHECK ((SELECT public.current_staff_is_super_admin()));
+
+DROP POLICY IF EXISTS "Administrators can upload menu item photos" ON storage.objects;
+DROP POLICY IF EXISTS "Authenticated users can upload menu item photos" ON storage.objects;
+DROP POLICY IF EXISTS "Restaurant staff upload product images" ON storage.objects;
+DROP POLICY IF EXISTS "Restaurant uploads stay in tenant folder" ON storage.objects;
+CREATE POLICY "Restaurant staff upload product images"
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'product-images'
+    AND (SELECT public.current_staff_role()) = 'admin'
+    AND (SELECT public.current_restaurant_id()) IS NOT NULL
+  );
+CREATE POLICY "Restaurant uploads stay in tenant folder"
+  ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'product-images'
+    AND (storage.foldername(name))[1] = (SELECT public.current_restaurant_id())::text
+  );
+
+-- Restaurant settings have one row per tenant rather than one global id=1 row.
+ALTER TABLE public.restaurant_settings DROP CONSTRAINT IF EXISTS restaurant_settings_id_check;
+ALTER TABLE public.restaurant_settings ALTER COLUMN id TYPE integer;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'restaurant_settings' AND column_name = 'id'
+      AND is_identity = 'YES'
+  ) THEN
+    ALTER TABLE public.restaurant_settings ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY;
+  END IF;
+END;
+$$;
+SELECT setval(pg_get_serial_sequence('public.restaurant_settings', 'id'),
+  GREATEST(COALESCE((SELECT max(id) FROM public.restaurant_settings), 1), 1), true);
+CREATE UNIQUE INDEX IF NOT EXISTS restaurant_settings_restaurant_id_key
+  ON public.restaurant_settings (restaurant_id);
+
+INSERT INTO public.restaurant_settings (restaurant_id)
+SELECT r.id FROM public.restaurants r
+WHERE NOT EXISTS (SELECT 1 FROM public.restaurant_settings s WHERE s.restaurant_id = r.id)
+ON CONFLICT (restaurant_id) DO NOTHING;
+
+ALTER TABLE public.order_number_counters DROP CONSTRAINT IF EXISTS order_number_counters_pkey;
+ALTER TABLE public.order_number_counters ADD CONSTRAINT order_number_counters_pkey
+  PRIMARY KEY (restaurant_id, order_date, source);
+
+CREATE OR REPLACE FUNCTION public.assign_short_order_number()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_source text; v_order_date date; v_counter bigint; v_tenant uuid;
+BEGIN
+  v_source := CASE WHEN NEW.order_number LIKE 'POS-%' THEN 'POS' ELSE 'ORD' END;
+  v_order_date := (now() AT TIME ZONE 'Asia/Karachi')::date;
+  SELECT restaurant_id INTO v_tenant FROM public.restaurant_tables WHERE id = NEW.restaurant_table_id;
+  v_tenant := COALESCE(
+    v_tenant,
+    (SELECT s.restaurant_id FROM public.staff_members s
+     WHERE s.user_id = COALESCE(NEW.created_by, (SELECT auth.uid())) LIMIT 1),
+    public.current_restaurant_id()
+  );
+  IF v_tenant IS NULL THEN RAISE EXCEPTION 'A restaurant is required before creating an order.'; END IF;
+  NEW.restaurant_id := v_tenant;
+  PERFORM pg_advisory_xact_lock(hashtext(v_order_date::text || ':' || v_source));
+  SELECT COALESCE(max(last_number), 0) + 1 INTO v_counter
+  FROM public.order_number_counters
+  WHERE restaurant_id = v_tenant
+    AND order_date = v_order_date
+    AND source = v_source;
+  INSERT INTO public.order_number_counters(restaurant_id, order_date, source, last_number)
+  VALUES(v_tenant, v_order_date, v_source, v_counter)
+  ON CONFLICT (restaurant_id, order_date, source) DO UPDATE SET last_number = excluded.last_number;
+  NEW.order_number := v_source || '-' || to_char(v_order_date, 'YYMMDD') || '-' || lpad(v_counter::text, 3, '0');
+  RETURN NEW;
+END;
+$$;
+
+-- Deal totals are used inside SECURITY DEFINER order routines. Keep direct
+-- authenticated callers from probing a deal ID owned by a different tenant.
+CREATE OR REPLACE FUNCTION public.menu_deal_total(p_deal_id bigint, p_quantity integer)
+RETURNS numeric
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_total numeric; v_deal_restaurant uuid;
+BEGIN
+  IF p_quantity IS NULL OR p_quantity < 1 OR p_quantity > 20 THEN
+    RAISE EXCEPTION 'Deal quantity must be from 1 to 20.';
+  END IF;
+  SELECT restaurant_id INTO v_deal_restaurant
+  FROM public.menu_deals WHERE id = p_deal_id AND is_available;
+  IF v_deal_restaurant IS NULL THEN RAISE EXCEPTION 'This deal is unavailable.'; END IF;
+  IF auth.role() = 'authenticated'
+     AND v_deal_restaurant IS DISTINCT FROM public.current_restaurant_id() THEN
+    RAISE EXCEPTION 'This deal is not available in this restaurant.';
+  END IF;
+  SELECT sum(round(menu_item.price * (100 - deal.discount_percentage) / 100, 2) * deal_item.quantity) * p_quantity
+    INTO v_total
+  FROM public.menu_deals AS deal
+  JOIN public.menu_deal_items AS deal_item ON deal_item.deal_id = deal.id
+  JOIN public.menu_items AS menu_item ON menu_item.id = deal_item.menu_item_id AND menu_item.is_available
+  WHERE deal.id = p_deal_id AND deal.restaurant_id = v_deal_restaurant AND deal.is_available
+    AND (SELECT count(*) FROM public.menu_deal_items AS all_items WHERE all_items.deal_id = deal.id)
+      = (SELECT count(*) FROM public.menu_deal_items AS available_items JOIN public.menu_items AS available_menu ON available_menu.id = available_items.menu_item_id AND available_menu.is_available WHERE available_items.deal_id = deal.id);
+  IF v_total IS NULL THEN RAISE EXCEPTION 'This deal is unavailable or contains unavailable menu items.'; END IF;
+  RETURN v_total;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.menu_deal_total(bigint, integer) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.tenant_fill_and_validate()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_expected uuid; v_related uuid;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF (SELECT auth.uid()) IS NOT NULL
+       AND OLD.restaurant_id IS DISTINCT FROM public.current_restaurant_id() THEN
+      RAISE EXCEPTION 'Cross-restaurant data access is not allowed.';
+    END IF;
+    RETURN OLD;
+  END IF;
+  v_expected := NEW.restaurant_id;
+  IF TG_TABLE_NAME = 'orders' THEN
+    IF NEW.restaurant_table_id IS NOT NULL THEN
+      SELECT restaurant_id INTO v_related FROM public.restaurant_tables WHERE id = NEW.restaurant_table_id;
+      IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Order table belongs to another restaurant.'; END IF;
+      v_expected := v_related;
+    END IF;
+    IF NEW.table_session_id IS NOT NULL THEN
+      SELECT restaurant_id INTO v_related FROM public.table_sessions
+      WHERE id = NEW.table_session_id AND restaurant_table_id = NEW.restaurant_table_id;
+      IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Table visit belongs to another restaurant or table.'; END IF;
+      v_expected := v_related;
+    END IF;
+    IF NEW.customer_id IS NOT NULL THEN
+      PERFORM 1 FROM public.customers WHERE id = NEW.customer_id AND restaurant_id = v_expected;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Customer belongs to another restaurant.'; END IF;
+    END IF;
+    IF NEW.created_by IS NOT NULL THEN
+      PERFORM 1 FROM public.staff_members WHERE user_id = NEW.created_by AND restaurant_id = v_expected;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Order creator belongs to another restaurant.'; END IF;
+    END IF;
+  ELSIF TG_TABLE_NAME = 'order_items' THEN
+    SELECT restaurant_id INTO v_related FROM public.orders WHERE id = NEW.order_id;
+    IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Order item belongs to another restaurant.'; END IF;
+    v_expected := v_related;
+    IF NEW.menu_item_id IS NOT NULL THEN
+      PERFORM 1 FROM public.menu_items WHERE id = NEW.menu_item_id AND restaurant_id = v_expected;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Menu item belongs to another restaurant.'; END IF;
+      IF EXISTS (
+        SELECT 1
+        FROM unnest(COALESCE(NEW.modifier_option_ids, '{}'::bigint[])) selected(option_id)
+        LEFT JOIN public.menu_item_modifier_options option_row ON option_row.id = selected.option_id
+        LEFT JOIN public.menu_item_modifier_groups grp ON grp.id = option_row.group_id
+        WHERE option_row.id IS NULL OR grp.restaurant_id <> v_expected OR grp.menu_item_id <> NEW.menu_item_id
+      ) THEN RAISE EXCEPTION 'Modifier choice belongs to another restaurant or menu item.'; END IF;
+    END IF;
+    IF NEW.deal_id IS NOT NULL THEN
+      PERFORM 1 FROM public.menu_deals WHERE id = NEW.deal_id AND restaurant_id = v_expected;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Deal belongs to another restaurant.'; END IF;
+    END IF;
+  ELSIF TG_TABLE_NAME = 'guest_requests' OR TG_TABLE_NAME = 'table_sessions' THEN
+    SELECT restaurant_id INTO v_related FROM public.restaurant_tables WHERE id = NEW.restaurant_table_id;
+    IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Table belongs to another restaurant.'; END IF;
+    v_expected := v_related;
+    IF TG_TABLE_NAME = 'guest_requests' AND NEW.table_session_id IS NOT NULL THEN
+      PERFORM 1 FROM public.table_sessions
+      WHERE id = NEW.table_session_id AND restaurant_id = v_expected AND restaurant_table_id = NEW.restaurant_table_id;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Table visit belongs to another restaurant or table.'; END IF;
+    END IF;
+  ELSIF TG_TABLE_NAME = 'menu_deal_items' THEN
+    SELECT restaurant_id INTO v_related FROM public.menu_deals WHERE id = NEW.deal_id;
+    IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Deal belongs to another restaurant.'; END IF;
+    v_expected := v_related;
+    PERFORM 1 FROM public.menu_items WHERE id = NEW.menu_item_id AND restaurant_id = v_expected;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Deal item belongs to another restaurant.'; END IF;
+  ELSIF TG_TABLE_NAME = 'menu_item_modifier_groups' THEN
+    SELECT restaurant_id INTO v_related FROM public.menu_items WHERE id = NEW.menu_item_id;
+    IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Menu item belongs to another restaurant.'; END IF;
+    v_expected := v_related;
+  ELSIF TG_TABLE_NAME = 'menu_item_modifier_options' THEN
+    SELECT restaurant_id INTO v_related FROM public.menu_item_modifier_groups WHERE id = NEW.group_id;
+    IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Modifier group belongs to another restaurant.'; END IF;
+    v_expected := v_related;
+  ELSIF TG_TABLE_NAME = 'inventory_transactions' THEN
+    IF NEW.inventory_item_id IS NOT NULL THEN
+      SELECT restaurant_id INTO v_related FROM public.inventory WHERE id = NEW.inventory_item_id;
+      IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Inventory item belongs to another restaurant.'; END IF;
+      v_expected := v_related;
+    END IF;
+    IF NEW.order_id IS NOT NULL THEN
+      SELECT restaurant_id INTO v_related FROM public.orders WHERE id = NEW.order_id;
+      IF v_related IS NULL OR (v_expected IS NOT NULL AND v_expected <> v_related) THEN RAISE EXCEPTION 'Order belongs to another restaurant.'; END IF;
+      v_expected := v_related;
+    END IF;
+  ELSIF TG_TABLE_NAME = 'staff_activity' THEN
+    IF NEW.actor_user_id IS NOT NULL THEN
+      SELECT restaurant_id INTO v_related FROM public.staff_members WHERE user_id = NEW.actor_user_id;
+      v_expected := COALESCE(v_expected, v_related);
+    END IF;
+    IF v_expected IS NULL AND NEW.entity_type = 'order' THEN
+      SELECT restaurant_id INTO v_expected FROM public.orders WHERE id = NULLIF(NEW.entity_id, '')::bigint;
+    ELSIF v_expected IS NULL AND NEW.entity_type = 'inventory' THEN
+      SELECT restaurant_id INTO v_expected FROM public.inventory WHERE id = NULLIF(NEW.entity_id, '')::bigint;
+    END IF;
+  ELSIF TG_TABLE_NAME = 'recipe_items' THEN
+    IF NEW.menu_item_id IS NOT NULL THEN SELECT restaurant_id INTO v_related FROM public.menu_items WHERE id = NEW.menu_item_id; END IF;
+    IF NEW.inventory_item_id IS NOT NULL THEN
+      SELECT restaurant_id INTO v_expected FROM public.inventory WHERE id = NEW.inventory_item_id;
+      IF v_related IS NOT NULL AND v_expected <> v_related THEN RAISE EXCEPTION 'Recipe references items from different restaurants.'; END IF;
+      v_related := v_expected;
+    END IF;
+    IF v_related IS NULL OR (NEW.restaurant_id IS NOT NULL AND NEW.restaurant_id <> v_related) THEN RAISE EXCEPTION 'Recipe item belongs to another restaurant.'; END IF;
+    v_expected := v_related;
+  END IF;
+
+  v_expected := COALESCE(v_expected, public.current_restaurant_id());
+  IF v_expected IS NULL THEN RAISE EXCEPTION 'A restaurant tenant is required for this record.'; END IF;
+  IF NEW.restaurant_id IS NOT NULL AND NEW.restaurant_id <> v_expected THEN RAISE EXCEPTION 'Cross-restaurant data access is not allowed.'; END IF;
+  IF (SELECT auth.uid()) IS NOT NULL
+     AND v_expected IS DISTINCT FROM public.current_restaurant_id() THEN
+    RAISE EXCEPTION 'Cross-restaurant data access is not allowed.';
+  END IF;
+  NEW.restaurant_id := v_expected;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.tenant_fill_and_validate() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE v_table text;
+BEGIN
+  FOREACH v_table IN ARRAY ARRAY[
+    'customers', 'inventory', 'inventory_transactions', 'menu_items',
+    'order_items', 'orders', 'recipe_items', 'restaurant_tables',
+    'restaurant_settings', 'guest_requests', 'staff_activity',
+    'table_sessions', 'menu_deals', 'menu_deal_items',
+    'menu_item_modifier_groups', 'menu_item_modifier_options',
+    'order_number_counters', 'staff_members'
+  ] LOOP
+    IF to_regclass('public.' || v_table) IS NOT NULL THEN
+      EXECUTE format('DROP TRIGGER IF EXISTS tenant_fill_and_validate ON public.%I', v_table);
+      EXECUTE format('CREATE TRIGGER tenant_fill_and_validate BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.tenant_fill_and_validate()', v_table);
+    END IF;
+  END LOOP;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.restaurant_settings_for_qr(p_qr_token uuid)
+RETURNS TABLE(latitude double precision, longitude double precision, order_radius_m integer, restaurant_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT s.latitude, s.longitude, s.order_radius_m, t.restaurant_id
+  FROM public.restaurant_tables t
+  JOIN public.restaurant_settings s ON s.restaurant_id = t.restaurant_id
+  JOIN public.restaurants r ON r.id = t.restaurant_id AND r.is_active
+  WHERE t.qr_token = p_qr_token
+  LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION public.restaurant_settings_for_qr(uuid) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.restaurant_settings_for_qr(uuid) TO service_role;
+
+-- Modifier lookup is a SECURITY DEFINER routine, so scope authenticated calls
+-- explicitly instead of relying on the caller's table RLS policies.
+CREATE OR REPLACE FUNCTION public.resolve_menu_item_modifiers(p_menu_item_id bigint, p_option_ids bigint[])
+RETURNS TABLE(additional_price numeric, option_summary text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_ids bigint[] := COALESCE(p_option_ids, '{}'::bigint[]); v_group record;
+BEGIN
+  IF auth.role() = 'authenticated' THEN
+    PERFORM 1 FROM public.menu_items
+    WHERE id = p_menu_item_id AND restaurant_id = public.current_restaurant_id();
+    IF NOT FOUND THEN RAISE EXCEPTION 'Menu item is unavailable in this restaurant.'; END IF;
+  ELSIF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'This modifier lookup is only available to restaurant staff and the restaurant server.';
+  END IF;
+
+  IF cardinality(v_ids) <> (SELECT count(DISTINCT option_id) FROM unnest(v_ids) AS selected(option_id)) THEN
+    RAISE EXCEPTION 'A menu choice was selected more than once.';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM unnest(v_ids) AS chosen(id)
+    LEFT JOIN public.menu_item_modifier_options option_row ON option_row.id = chosen.id
+    LEFT JOIN public.menu_item_modifier_groups grp ON grp.id = option_row.group_id
+    WHERE option_row.id IS NULL OR grp.menu_item_id <> p_menu_item_id
+       OR (auth.role() = 'authenticated' AND grp.restaurant_id <> public.current_restaurant_id())
+  ) THEN RAISE EXCEPTION 'A selected choice does not belong to this menu item.'; END IF;
+  FOR v_group IN SELECT id, name, selection_mode, required
+    FROM public.menu_item_modifier_groups WHERE menu_item_id = p_menu_item_id
+      AND (auth.role() = 'service_role' OR restaurant_id = public.current_restaurant_id())
+  LOOP
+    IF v_group.required AND NOT EXISTS (
+      SELECT 1 FROM public.menu_item_modifier_options o WHERE o.group_id = v_group.id AND o.id = ANY(v_ids)
+    ) THEN RAISE EXCEPTION 'Choose an option for %.', v_group.name; END IF;
+    IF v_group.selection_mode = 'single' AND (
+      SELECT count(*) FROM public.menu_item_modifier_options o WHERE o.group_id = v_group.id AND o.id = ANY(v_ids)
+    ) > 1 THEN RAISE EXCEPTION 'Choose only one option for %.', v_group.name; END IF;
+  END LOOP;
+  RETURN QUERY SELECT COALESCE(sum(o.price_delta), 0), string_agg(o.name, ', ' ORDER BY g.sort_order, o.sort_order)
+    FROM public.menu_item_modifier_options o
+    JOIN public.menu_item_modifier_groups g ON g.id = o.group_id
+    WHERE o.id = ANY(v_ids) AND g.menu_item_id = p_menu_item_id
+      AND (auth.role() = 'service_role' OR g.restaurant_id = public.current_restaurant_id());
+END;
+$$;
+REVOKE ALL ON FUNCTION public.resolve_menu_item_modifiers(bigint, bigint[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_menu_item_modifiers(bigint, bigint[]) TO authenticated, service_role;
+
+-- Ensure the QR menu RPC only returns the menu owned by the scanned table.
+CREATE OR REPLACE FUNCTION public.guest_menu_for_qr(p_qr_token uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_table public.restaurant_tables; v_items jsonb;
+BEGIN
+  SELECT * INTO v_table FROM public.restaurant_tables WHERE qr_token = p_qr_token;
+  IF NOT FOUND THEN RAISE EXCEPTION 'This table QR code is not valid.'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.restaurants WHERE id = v_table.restaurant_id AND is_active) THEN
+    RAISE EXCEPTION 'This restaurant is currently unavailable.';
+  END IF;
+  SELECT COALESCE(jsonb_agg(to_jsonb(m) - 'restaurant_id' ORDER BY m.category, m.name), '[]'::jsonb)
+  INTO v_items FROM public.menu_items m
+  WHERE m.restaurant_id = v_table.restaurant_id AND m.is_available;
+  RETURN jsonb_build_object('table', jsonb_build_object('id', v_table.id, 'name', v_table.table_number), 'items', v_items);
+END;
+$$;
+
+-- Keep the existing guest order/merge behavior, but resolve settings and menu
+-- items from the restaurant that owns the scanned table.
+DO $$
+DECLARE v_definition text; v_signature text;
+BEGIN
+  FOREACH v_signature IN ARRAY ARRAY[
+    'public.place_guest_qr_order_for_session(uuid,uuid,jsonb,double precision,double precision)',
+    'public.place_guest_qr_order(uuid,jsonb,double precision,double precision)'
+  ] LOOP
+  IF to_regprocedure(v_signature) IS NULL THEN CONTINUE; END IF;
+  v_definition := pg_get_functiondef(to_regprocedure(v_signature));
+  v_definition := replace(v_definition,
+    'SELECT * INTO v_settings FROM public.restaurant_settings WHERE id = 1;',
+    'SELECT * INTO v_table FROM public.restaurant_tables WHERE qr_token = p_qr_token FOR UPDATE; IF NOT FOUND THEN RAISE EXCEPTION ''This table QR code is not valid.''; END IF; IF NOT EXISTS (SELECT 1 FROM public.restaurants WHERE id = v_table.restaurant_id AND is_active) THEN RAISE EXCEPTION ''This restaurant is currently unavailable.''; END IF; SELECT * INTO v_settings FROM public.restaurant_settings WHERE restaurant_id = v_table.restaurant_id;');
+  v_definition := replace(v_definition,
+    'WHERE id = (v_entry->>''menu_item_id'')::bigint AND is_available;',
+    'WHERE id = (v_entry->>''menu_item_id'')::bigint AND restaurant_id = v_table.restaurant_id AND is_available;');
+  v_definition := replace(v_definition,
+    'WHERE deal.id = v_deal_id AND deal.is_available LOOP',
+    'WHERE deal.id = v_deal_id AND deal.restaurant_id = v_table.restaurant_id AND deal.is_available LOOP');
+  v_definition := replace(v_definition,
+    'IF NULLIF(v_entry->>''deal_id'', '''') IS NOT NULL THEN',
+    'IF NULLIF(v_entry->>''deal_id'', '''') IS NOT NULL THEN IF NOT EXISTS (SELECT 1 FROM public.menu_deals d WHERE d.id = (v_entry->>''deal_id'')::bigint AND d.restaurant_id = v_table.restaurant_id AND d.is_available) THEN RAISE EXCEPTION ''This deal is unavailable.''; END IF;');
+  IF position('restaurant_settings WHERE id = 1' IN v_definition) > 0
+     OR position('::bigint AND is_available;' IN v_definition) > 0
+     OR position('WHERE deal.id = v_deal_id AND deal.is_available LOOP' IN v_definition) > 0 THEN
+    RAISE EXCEPTION 'Could not safely tenant-scope the installed guest ordering routine. Review the active guest order function before retrying this migration.';
+  END IF;
+  EXECUTE v_definition;
+  END LOOP;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.assign_staff_role(
+  p_email text,
+  p_role text,
+  p_display_name text DEFAULT NULL,
+  p_can_manage_admins boolean DEFAULT false
+)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_user_id uuid; v_email text; v_name text; v_old_role text; v_old_manage boolean;
+BEGIN
+  IF public.current_staff_role() IS DISTINCT FROM 'admin' OR public.current_restaurant_id() IS NULL THEN
+    RAISE EXCEPTION 'Only a restaurant administrator can assign staff roles.';
+  END IF;
+  IF p_role NOT IN ('admin', 'owner', 'kitchen', 'waiter', 'cashier') THEN
+    RAISE EXCEPTION 'Choose Restaurant Owner, Kitchen Staff, Waiter, or Cashier.';
+  END IF;
+  SELECT u.id, u.email,
+    COALESCE(NULLIF(trim(p_display_name), ''), NULLIF(u.raw_user_meta_data ->> 'full_name', ''), split_part(u.email, '@', 1))
+  INTO v_user_id, v_email, v_name
+  FROM auth.users u WHERE lower(u.email) = lower(trim(p_email)) LIMIT 1;
+  IF v_user_id IS NULL THEN RAISE EXCEPTION 'No Supabase login exists for that email.'; END IF;
+  SELECT role, can_manage_admins INTO v_old_role, v_old_manage FROM public.staff_members WHERE user_id = v_user_id;
+  IF FOUND AND (SELECT restaurant_id FROM public.staff_members WHERE user_id = v_user_id) IS DISTINCT FROM public.current_restaurant_id() THEN
+    RAISE EXCEPTION 'This login is already assigned to another restaurant.';
+  END IF;
+  IF (p_role IN ('admin', 'owner') OR v_old_role IN ('admin', 'owner'))
+     AND NOT public.current_staff_can_manage_admins() THEN
+    RAISE EXCEPTION 'Only the First Administrator can manage Administrator and Restaurant Owner access.';
+  END IF;
+  IF p_role = 'admin' AND v_old_role IS DISTINCT FROM 'admin' THEN RAISE EXCEPTION 'Additional Administrator logins are disabled.'; END IF;
+  IF v_old_role = 'admin' AND COALESCE(v_old_manage, false) AND p_role <> 'admin' THEN RAISE EXCEPTION 'The First Administrator role cannot be changed.'; END IF;
+  IF v_user_id = (SELECT auth.uid()) AND p_role NOT IN ('admin', 'owner')
+     AND (SELECT count(*) FROM public.staff_members WHERE restaurant_id = public.current_restaurant_id() AND role = 'admin') <= 1 THEN
+    RAISE EXCEPTION 'The restaurant must keep its First Administrator.';
+  END IF;
+  INSERT INTO public.staff_members(user_id, email, display_name, role, assigned_by, can_manage_admins, restaurant_id)
+  VALUES(v_user_id, v_email, v_name, p_role, (SELECT auth.uid()),
+    CASE WHEN p_role = 'admin' AND v_old_role = 'admin' THEN COALESCE(v_old_manage, p_can_manage_admins) ELSE false END,
+    public.current_restaurant_id())
+  ON CONFLICT (user_id) DO UPDATE SET email = excluded.email, display_name = excluded.display_name,
+    role = excluded.role, can_manage_admins = excluded.can_manage_admins,
+    assigned_by = (SELECT auth.uid()), assigned_at = now();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.remove_staff_role(p_user_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_role text; v_can_manage boolean;
+BEGIN
+  IF public.current_staff_role() IS DISTINCT FROM 'admin' OR public.current_restaurant_id() IS NULL THEN
+    RAISE EXCEPTION 'Only a restaurant administrator can remove staff access.';
+  END IF;
+  IF p_user_id = (SELECT auth.uid()) THEN RAISE EXCEPTION 'You cannot remove your own login.'; END IF;
+  SELECT role, can_manage_admins INTO v_role, v_can_manage
+  FROM public.staff_members WHERE user_id = p_user_id AND restaurant_id = public.current_restaurant_id();
+  IF NOT FOUND THEN RAISE EXCEPTION 'Staff member was not found in this restaurant.'; END IF;
+  IF (v_role IN ('admin', 'owner') OR v_can_manage) AND NOT public.current_staff_can_manage_admins() THEN
+    RAISE EXCEPTION 'Only the First Administrator can remove Administrator or Owner access.';
+  END IF;
+  IF v_role = 'admin' AND v_can_manage THEN RAISE EXCEPTION 'The First Administrator cannot be removed.'; END IF;
+  DELETE FROM public.staff_members WHERE user_id = p_user_id AND restaurant_id = public.current_restaurant_id();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.assign_staff_role(text, text, text, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.remove_staff_role(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.assign_staff_role(text, text, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.remove_staff_role(uuid) TO authenticated;
+
+DROP FUNCTION IF EXISTS public.restaurant_branding_for_app();
+CREATE FUNCTION public.restaurant_branding_for_app()
+RETURNS TABLE (restaurant_name text, receipt_logo_url text, heading_background_image_url text, heading_background_opacity integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE(NULLIF(s.restaurant_name, ''), 'Restaurant OS'), s.receipt_logo_url,
+         s.heading_background_image_url, s.heading_background_opacity
+  FROM public.restaurant_settings s
+  WHERE s.restaurant_id = public.current_restaurant_id()
+  LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION public.restaurant_branding_for_app() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.restaurant_branding_for_app() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.receipt_settings_for_app()
+RETURNS TABLE (restaurant_name text, receipt_logo_url text, receipt_address text, receipt_phone text, receipt_footer text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF public.current_staff_role() NOT IN ('admin', 'cashier') THEN RAISE EXCEPTION 'Receipt settings are available to administrators and cashiers only.'; END IF;
+  RETURN QUERY SELECT s.restaurant_name, s.receipt_logo_url, s.receipt_address, s.receipt_phone, s.receipt_footer
+  FROM public.restaurant_settings s WHERE s.restaurant_id = public.current_restaurant_id();
+END;
+$$;
+REVOKE ALL ON FUNCTION public.receipt_settings_for_app() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.receipt_settings_for_app() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.kitchen_orders_for_app()
+RETURNS TABLE (id bigint, order_number text, order_type text, status text,
+  restaurant_table_id bigint, created_at timestamptz, updated_at timestamptz, notes text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF public.current_staff_role() IS DISTINCT FROM 'kitchen' THEN RAISE EXCEPTION 'This view is only available to kitchen staff.'; END IF;
+  RETURN QUERY SELECT o.id, o.order_number, o.order_type, o.status, o.restaurant_table_id, o.created_at, o.updated_at, o.notes
+  FROM public.orders o WHERE o.restaurant_id = public.current_restaurant_id()
+  ORDER BY o.created_at DESC;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.kitchen_order_items_for_app()
+RETURNS TABLE (order_id bigint, menu_item_id bigint, item_name text, quantity integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF public.current_staff_role() IS DISTINCT FROM 'kitchen' THEN RAISE EXCEPTION 'This view is only available to kitchen staff.'; END IF;
+  RETURN QUERY SELECT item.order_id, item.menu_item_id, item.item_name, item.quantity
+  FROM public.order_items item
+  JOIN public.orders o ON o.id = item.order_id AND o.restaurant_id = public.current_restaurant_id()
+  WHERE item.restaurant_id = public.current_restaurant_id()
+  ORDER BY item.order_id, item.id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kitchen_orders_for_app() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.kitchen_order_items_for_app() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.kitchen_orders_for_app() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.kitchen_order_items_for_app() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';

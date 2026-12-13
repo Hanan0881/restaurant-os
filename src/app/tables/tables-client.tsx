@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase-browser";
@@ -326,7 +326,7 @@ export default function TablesPage() {
   const requestLabel = (kind: string) => ({ waiter: "Call waiter", water: "Water", napkins: "Napkins", bill: "Bill" }[kind] || kind);
 
   return <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8"><div className="mx-auto max-w-7xl">
-    <PageHeading title="Floor & Tables" subtitle={isWaiter ? "Manage table occupancy and respond to guest requests." : "Live table map, QR menus, and guest requests."} action={isAdmin ? <button onClick={() => setShowAdd((v) => !v)} className="rounded-xl bg-[#748044] px-4 py-3 text-sm font-bold">+ Add Table</button> : undefined} />
+    <PageHeading title="Floor & Tables" subtitle={isWaiter ? "Manage table occupancy and respond to guest requests." : "Live table map, QR menus, and guest requests."} action={isAdmin ? <button onClick={() => startTransition(() => setShowAdd((v) => !v))} aria-expanded={showAdd} className="rounded-xl bg-[#748044] px-4 py-3 text-sm font-bold">+ Add Table</button> : undefined} />
     {error && <p role="alert" className="my-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="my-4 rounded-xl border border-emerald-400/30 bg-emerald-100 p-3 text-sm text-emerald-900">{notice}</p>}
     {showAdd && isAdmin && <form onSubmit={addTable} className="mb-5 grid gap-3 rounded-2xl border border-[#596333]/30 bg-[#FCFAF2] p-4 sm:grid-cols-[1fr_160px_auto_auto] sm:items-end"><label className="text-sm text-[#6E6B58]">Table name<input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Table 10" className="mt-2 w-full rounded-xl border border-white/10 bg-[#F7F3E8] p-3 text-white" /></label><label className="text-sm text-[#6E6B58]">Seats<input type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#F7F3E8] p-3 text-white" /></label><button disabled={saving} className="rounded-xl bg-[#748044] p-3 font-bold">{saving ? "Saving…" : "Save table"}</button><button type="button" onClick={() => setShowAdd(false)} className="rounded-xl bg-white/10 p-3">Cancel</button></form>}
