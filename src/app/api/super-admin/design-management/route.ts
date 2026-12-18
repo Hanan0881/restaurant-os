@@ -10,6 +10,7 @@ function normalizeRestaurantDesign(value: unknown, restaurantId: string, layoutI
   const assets = [
     design.brand,
     design.brand.headerBackground,
+    design.pageBackground,
     ...design.floatingFoods,
     ...Object.values(design.productOverrides),
     ...design.banners,

@@ -33,7 +33,9 @@
   margin: 0;
   padding: 0;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: var(--bg-canvas);
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
   color: var(--text-main);
   min-height: 100%;
 }
@@ -57,17 +59,28 @@
 
 /* Website / WebView Responsive Shell */
 .tortilla-menu .web-backdrop {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   display: flex;
   justify-content: center;
-  background: var(--bg-canvas);
+  background: transparent;
+}
+
+.tortilla-menu .tortilla-page-background {
+  position: fixed;
+  z-index: 0;
+}
+
+.tortilla-menu .tortilla-preview-background {
+  position: absolute;
 }
 
 .tortilla-menu .app-shell {
   width: 100%;
   max-width: 540px;
   min-height: 100vh;
-  background-color: var(--bg-canvas);
+  background-color: transparent;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -76,7 +89,7 @@
 
 @media (min-width: 640px) {
   .tortilla-menu .web-backdrop {
-    background: linear-gradient(180deg, #f6ece0 0%, #faf5ed 100%);
+    background: transparent;
     padding: 0 16px;
   }
 

@@ -1,12 +1,14 @@
 "use client";
 
-export default function GlassBackdrop() {
+import { RESTAURANT_OS_BACKGROUND_IMAGE } from "@/lib/restaurant-background";
+
+export function RestaurantBackground({ imageUrl = RESTAURANT_OS_BACKGROUND_IMAGE, className = "" }: { imageUrl?: string; className?: string }) {
   return (
-    <div className="ros-bg-stage" aria-hidden="true">
+    <div className={`ros-bg-stage ${className}`} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className="ros-bg-photo"
-        src="https://images.unsplash.com/photo-1577065362004-d1cf34a6063f?auto=format&fit=crop&w=1600&q=80"
+        src={imageUrl}
         alt=""
         onError={(event) => {
           event.currentTarget.style.display = "none";
@@ -17,4 +19,8 @@ export default function GlassBackdrop() {
       <div className="ros-bg-orb ros-bg-orb-bottom" />
     </div>
   );
+}
+
+export default function GlassBackdrop() {
+  return <RestaurantBackground className="ros-global-background" />;
 }

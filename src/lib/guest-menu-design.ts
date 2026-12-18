@@ -14,8 +14,14 @@ export type GuestMenuHeaderBackground = {
   overlayColor: string;
   overlayOpacity: number;
 };
+export type GuestMenuPageBackground = {
+  imageUrl: string;
+  originalPath?: string;
+  displayPath?: string;
+};
 export type GuestMenuDesignSurface = {
   version: 1;
+  pageBackground: GuestMenuPageBackground;
   brand: { displayName: string; tagline: string; heroHeading: string; heroDescription: string; logoUrl: string; logoVisible: boolean; originalPath?: string; displayPath?: string; logoWidth: number; logoAlignment: "left" | "center"; headerLayout: "compact" | "hero" | "brand"; headerBackground: GuestMenuHeaderBackground };
   typography: { headingFont: string; bodyFont: string; headingSize: number; sectionHeadingSize: number; productNameSize: number; descriptionSize: number; priceSize: number; weight: number; lineHeight: number; letterSpacing: number; alignment: "left" | "center" };
   colors: { page: string; header: string; hero: string; section: string; card: string; input: string; heading: string; body: string; muted: string; product: string; price: string; button: string; buttonText: string; border: string; navigation: string; accent: string };
@@ -41,6 +47,7 @@ export type GuestMenuDesignConfig = GuestMenuDesignSurface & {
 
 export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
   version: 1,
+  pageBackground: { imageUrl: "" },
   brand: { displayName: "", tagline: "Real California Burritos & Tacos", heroHeading: "FRESH. CALIFORNIAN. FEARLESS.", heroDescription: "Burritos, tacos and bowls made your way.", logoUrl: "", logoVisible: true, logoWidth: 118, logoAlignment: "left", headerLayout: "brand", headerBackground: { imageUrl: "", size: "cover", position: "center", alignment: "center", overlayMode: "none", overlayColor: "#000000", overlayOpacity: 0 } },
   typography: { headingFont: "system", bodyFont: "system", headingSize: 30, sectionHeadingSize: 22, productNameSize: 16, descriptionSize: 13, priceSize: 16, weight: 700, lineHeight: 1.45, letterSpacing: 0, alignment: "left" },
   colors: { page: "", header: "", hero: "", section: "", card: "", input: "", heading: "", body: "", muted: "", product: "", price: "", button: "", buttonText: "", border: "", navigation: "", accent: "" },
@@ -94,6 +101,7 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
   const record = (candidate: unknown) => candidate && typeof candidate === "object" && !Array.isArray(candidate) ? candidate as Record<string, unknown> : {};
   const brand = record(input.brand);
   const rawHeaderBackground = record(brand.headerBackground);
+  const rawPageBackground = record(input.pageBackground);
   const typography = record(input.typography);
   const colors = record(input.colors);
   const sections = record(input.sections);
@@ -178,6 +186,11 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
   });
   const normalized: GuestMenuDesignSurface = {
     version: 1,
+    pageBackground: {
+      imageUrl: safeAssetUrl(rawPageBackground.imageUrl),
+      ...(typeof rawPageBackground.originalPath === "string" && /^guest-design-originals\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(rawPageBackground.originalPath) ? { originalPath: rawPageBackground.originalPath } : {}),
+      ...(typeof rawPageBackground.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(rawPageBackground.displayPath) ? { displayPath: rawPageBackground.displayPath } : {}),
+    },
     brand: {
       displayName: safeText(brand.displayName, "", 80), tagline: safeText(brand.tagline, DEFAULT_GUEST_MENU_DESIGN.brand.tagline, 80), heroHeading: safeText(brand.heroHeading, DEFAULT_GUEST_MENU_DESIGN.brand.heroHeading, 120),
       heroDescription: safeText(brand.heroDescription, DEFAULT_GUEST_MENU_DESIGN.brand.heroDescription, 240), logoUrl: safeAssetUrl(brand.logoUrl), logoVisible: typeof brand.logoVisible === "boolean" ? brand.logoVisible : true,
@@ -257,6 +270,7 @@ export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
       displayPath: undefined,
       headerBackground: { ...surface.brand.headerBackground, originalPath: undefined, displayPath: undefined },
     },
+    pageBackground: { imageUrl: surface.pageBackground.imageUrl },
     categories: { ...surface.categories, mappings: surface.categories.mappings.map(({ id, name, icon, imageUrl, sourceCategories, enabled }) => ({ id, name, icon, imageUrl, sourceCategories, enabled })) },
     banners: surface.banners.map(({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor }) => ({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor })),
     productOverrides: Object.fromEntries(Object.entries(surface.productOverrides).map(([id, item]) => [id, {

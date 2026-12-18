@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import type { GuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { RESTAURANT_OS_BACKGROUND_IMAGE } from "@/lib/restaurant-background";
+import { RestaurantBackground } from "@/components/glass-backdrop";
 import type { RestaurantTheme } from "@/lib/restaurant-themes";
 
 export type TortillaMenuItem = {
@@ -30,7 +32,7 @@ const money = (value: number) => `Rs ${Number(value || 0).toLocaleString("en-PK"
 
 export default function TortillaGuestMenu({
   items, design, theme, restaurantName, restaurantLogoUrl = "", tableName, search, onSearchChange, headerActions,
-  onOpenItem, onQuickAdd, onSelectCategory,
+  onOpenItem, onQuickAdd, onSelectCategory, previewMode = false,
 }: {
   items: TortillaMenuItem[];
   design: GuestMenuDesignConfig;
@@ -44,6 +46,7 @@ export default function TortillaGuestMenu({
   onOpenItem: (item: TortillaMenuItem) => void;
   onQuickAdd: (item: TortillaMenuItem) => void;
   onSelectCategory?: (category: string) => void;
+  previewMode?: boolean;
 }) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [quickFilter, setQuickFilter] = useState("all");
@@ -150,7 +153,8 @@ export default function TortillaGuestMenu({
     document.getElementById("menuSection")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   };
 
-  return <div className="tortilla-menu" style={style} data-motion={reducedMotion || !design.appearance.animationEnabled || design.appearance.animationStyle === "none" ? "off" : design.appearance.animationStyle}>
+  return <div className={`tortilla-menu${previewMode ? " tortilla-preview-menu" : ""}`} style={style} data-motion={reducedMotion || !design.appearance.animationEnabled || design.appearance.animationStyle === "none" ? "off" : design.appearance.animationStyle}>
+    <RestaurantBackground imageUrl={design.pageBackground.imageUrl || RESTAURANT_OS_BACKGROUND_IMAGE} className={previewMode ? "tortilla-page-background tortilla-preview-background" : "tortilla-page-background"} />
     <div className="web-backdrop">
     <div className="app-shell" id="appShell">
       <header className="top-header" style={{ backgroundColor: design.colors.header || theme?.surface || undefined }}>
