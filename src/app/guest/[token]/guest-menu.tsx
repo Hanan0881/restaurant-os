@@ -1,17 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
-import { guestMenuLayoutComponents } from "@/components/guest-menu-layouts";
-import GuestMenuFoodAssets from "@/components/guest-menu-food-assets";
-import { getGuestMenuAssetPlacement, getGuestMenuPresentation, isGuestMenuLayoutId, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import TortillaGuestMenu from "@/components/tortilla-guest-menu";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
-import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, resolveGuestMenuLayoutDesign, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type Item = {
   id: number;
@@ -61,53 +59,8 @@ type GuestOrderLine = {
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
 export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
-  const [activeLayout, setActiveLayout] = useState<GuestMenuLayoutId>("clean-cart");
   const [guestDesign, setGuestDesign] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
   const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
-  const presentation = getGuestMenuPresentation(activeLayout);
-  const assetPlacement = getGuestMenuAssetPlacement(activeLayout);
-  const hasFloatingCutouts = guestDesign.floatingFoods.some((food) => food.displayMode !== "photo");
-  const layoutStyle = {
-    "--guest-columns-mobile": presentation.mobileColumns,
-    "--guest-columns-tablet": presentation.tabletColumns,
-    "--guest-columns-desktop": presentation.desktopColumns,
-    "--guest-image-aspect-ratio": guestDesign.products.imageAspectRatio === "layout" ? presentation.imageAspectRatio : guestDesign.products.imageAspectRatio,
-    "--guest-card-radius": presentation.cardRadius,
-    "--guest-motion-duration": presentation.motion,
-    "--guest-category-style": presentation.categoryStyle,
-    "--guest-page-bg": guestDesign.colors.page || guestTheme?.background || "var(--theme-page-background)",
-    "--muted": guestDesign.colors.muted || guestTheme?.muted || "#65635d",
-    "--guest-card-bg": guestDesign.colors.card || guestTheme?.surfaceRaised || "var(--theme-card-surface)",
-    "--guest-heading-color": guestDesign.colors.heading || guestTheme?.text || "var(--foreground)",
-    "--guest-body-color": guestDesign.colors.body || guestTheme?.text || "var(--foreground)",
-    "--guest-product-color": guestDesign.colors.product || guestTheme?.text || "var(--foreground)",
-    "--guest-price-color": guestDesign.colors.price || guestTheme?.accent || "var(--theme-accent)",
-    "--guest-design-border": guestDesign.colors.border || guestTheme?.border || "var(--theme-border)",
-    "--guest-design-button": guestDesign.colors.button || guestTheme?.button || "var(--theme-button)",
-    "--guest-design-button-text": guestDesign.colors.buttonText || guestTheme?.buttonText || "var(--theme-button-text)",
-    "--guest-design-header-bg": guestDesign.colors.header || guestTheme?.surface || "var(--theme-header-surface)",
-    "--guest-design-accent": guestDesign.colors.accent || guestTheme?.accent || "var(--theme-accent)",
-    "--guest-nav-bg": guestDesign.colors.navigation || guestTheme?.surfaceRaised || "var(--theme-nested-surface)",
-    "--guest-input-bg": guestDesign.colors.input || guestTheme?.surface || "var(--theme-input-surface)",
-    "--guest-image-position": guestDesign.products.imagePosition,
-    "--guest-image-fit": guestDesign.products.imageFit,
-    "--guest-font-heading": guestDesign.typography.headingFont === "system" ? "var(--theme-font)" : guestDesign.typography.headingFont,
-    "--guest-font-body": guestDesign.typography.bodyFont === "system" ? "var(--theme-font)" : guestDesign.typography.bodyFont,
-    "--guest-heading-size": `${guestDesign.typography.headingSize}px`,
-    "--guest-section-heading-size": `${guestDesign.typography.sectionHeadingSize}px`,
-    "--guest-product-name-size": `${guestDesign.typography.productNameSize}px`,
-    "--guest-description-size": `${guestDesign.typography.descriptionSize}px`,
-    "--guest-price-size": `${guestDesign.typography.priceSize}px`,
-    "--guest-font-weight": guestDesign.typography.weight,
-    "--guest-line-height": guestDesign.typography.lineHeight,
-    "--guest-letter-spacing": `${guestDesign.typography.letterSpacing}px`,
-    "--guest-design-radius": `${guestDesign.appearance.borderRadius}px`,
-    "--guest-design-gap": `${guestDesign.appearance.sectionGap}px`,
-    "--guest-product-radius": `${guestDesign.products.radius}px`,
-    "--guest-product-gap": `${guestDesign.products.spacing}px`,
-    "--guest-design-shadow": guestDesign.appearance.shadow === "raised" ? "0 12px 30px color-mix(in srgb, var(--guest-design-accent) 16%, transparent)" : guestDesign.appearance.shadow === "soft" ? "0 4px 16px color-mix(in srgb, var(--guest-design-accent) 10%, transparent)" : "none",
-    "--guest-product-shadow": guestDesign.products.shadow === "raised" ? "0 12px 30px color-mix(in srgb, var(--guest-design-accent) 16%, transparent)" : guestDesign.products.shadow === "soft" ? "0 4px 16px color-mix(in srgb, var(--guest-design-accent) 10%, transparent)" : "none",
-  } as CSSProperties;
   const { restaurantName } = useRestaurantBranding();
   const [guestRestaurantName, setGuestRestaurantName] = useState("");
   const guestThemeOriginalRef = useRef<{ themeId: string | undefined; colorScheme: string; variables: Record<string, string> } | null>(null);
@@ -119,7 +72,6 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const guestCartDetailsRef = useRef<HTMLDetailsElement>(null);
   const selectedImageRef = useRef<HTMLImageElement>(null);
   const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
-  const [category, setCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(sessionError);
@@ -206,9 +158,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       setGuestTheme(publicTheme ? resolveRestaurantTheme(publicTheme.theme_id, publicTheme.custom_theme) : null);
       const nextDesign = normalizeGuestMenuDesignConfig(data.guest_design);
       if (!nextDesign.brand.logoUrl && typeof data.restaurant_logo_url === "string") nextDesign.brand.logoUrl = data.restaurant_logo_url;
-      const nextLayout = isGuestMenuLayoutId(data.published_layout_id) ? data.published_layout_id : "clean-cart";
-      setGuestDesign(resolveGuestMenuLayoutDesign(nextDesign, nextLayout));
-      setActiveLayout(nextLayout);
+      setGuestDesign(nextDesign);
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
@@ -448,17 +398,6 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     return () => window.clearInterval(interval);
   }, [secondsLeft]);
 
-  const categories = useMemo(() => {
-    const menuCategories = Array.from(new Set(items.filter((item) => !item.deal_id).map((item) => item.category || "Other")))
-      .filter((name) => name !== "Deals");
-    return ["All", "Deals", ...menuCategories];
-  }, [items]);
-  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
-  const shownItems = items.filter((item) => {
-    const categoryMatches = category === "All" || (category === "Deals" ? Boolean(item.deal_id) : !item.deal_id && (item.category || "Other") === category);
-    const searchMatches = !normalizedSearch || [item.name, item.description || "", item.category || ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch));
-    return categoryMatches && searchMatches;
-  });
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
   const selectedModifierIds = selected ? Object.values(selectedModifiers).flat() : [];
@@ -701,128 +640,38 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   return (
     <main
-      data-guest-layout={activeLayout}
-      data-animation={guestDesign.appearance.animationEnabled && guestDesign.appearance.animationStyle !== "none" ? guestDesign.appearance.animationStyle : "off"}
-      style={layoutStyle}
-              className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-2.5 text-[var(--guest-body-color)] sm:px-6 ${
-        cart.length === 0 ? "pb-28" : cartExpanded ? "pb-72" : "pb-32"
-      }`}
+      className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-0 text-[var(--guest-body-color)] ${cart.length === 0 ? "pb-8" : cartExpanded ? "pb-72" : "pb-32"}`}
     >
       {cartFlyLayer}
-      <div className="mx-auto max-w-5xl">
-        {/* Sticky Header */}
-        <header data-header-layout={guestDesign.brand.headerLayout} className="sticky top-0 z-20 -mx-2.5 border-b border-[var(--guest-design-border)]/50 bg-[var(--guest-design-header-bg)]/95 px-3 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4" style={{ fontFamily: "var(--guest-font-body)" }}>
-          <div className="mx-auto flex max-w-5xl flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className={`flex min-w-0 items-center gap-3 ${guestDesign.brand.logoAlignment === "center" ? "sm:justify-center" : ""}`}>
-              {guestDesign.brand.headerLayout !== "hero" && guestDesign.brand.logoUrl && <Image src={guestDesign.brand.logoUrl} alt={`${guestRestaurantName || restaurantName} logo`} width={180} height={64} unoptimized className="max-h-14 shrink-0 object-contain" style={{ width: `${guestDesign.brand.logoWidth}px`, height: "auto" }} />}
-              <div className="min-w-0">
-              {preview && (
-                <Link
-                  href="/tables"
-                  className="mb-1.5 inline-flex rounded-xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--foreground)]"
-                >
-                  ← Back to Tables
-                </Link>
-              )}
-              <p className="truncate text-[10px] font-semibold uppercase tracking-[.18em] text-[var(--muted)]/75 sm:text-xs">
-                {guestRestaurantName || restaurantName} · Guest menu{preview ? " preview" : ""}
-              </p>
-              <h1 className="mt-0.5 font-black" style={{ fontSize: "var(--guest-heading-size)", color: "var(--guest-heading-color)", fontFamily: "var(--guest-font-heading)" }}>{guestDesign.brand.headerLayout === "brand" ? (guestRestaurantName || restaurantName) : "Menu"}</h1>
-              <p className="text-xs text-[var(--muted)] sm:text-sm">{guestDesign.brand.headerLayout === "brand" ? guestDesign.brand.tagline : tableName ? `${tableName} · Dine in` : "Opening table…"}</p>
-              </div>
-            </div>
-
-            <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
-              <button ref={cartTargetRef} type="button" aria-label={`Open cart, ${count} items`} onClick={() => {
-                const panel = guestCartDetailsRef.current;
-                if (!panel) return;
-                panel.open = !panel.open;
-                setCartExpanded(panel.open);
-                if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" }));
-              }} className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-[var(--theme-button)]/45 bg-[var(--theme-card-surface)] px-3 py-2.5 text-sm font-black text-[var(--theme-primary)] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <span aria-hidden="true">🛒</span><span className="tabular-nums">{count}</span>
-              </button>
-              {order && (
-                <button
-                  onClick={() => setMyOrderOpen(true)}
-                  className="ros-touch-target flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--theme-button)] px-2.5 py-2.5 text-xs font-extrabold text-[var(--theme-button-text)] shadow-md sm:flex-none sm:px-4 sm:py-3 sm:text-sm"
-                >
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />
-                  <span className="whitespace-nowrap">My Order</span>
-                  <span className="shrink-0 whitespace-nowrap rounded-lg bg-black/20 px-1.5 py-0.5 text-[10px] font-bold">
-                    {order.status === "Pending" ? "In review" : order.status}
-                  </span>
-                  {secondsLeft !== null && secondsLeft > 0 && (
-                    <span className="shrink-0 whitespace-nowrap rounded-lg bg-black/25 px-1.5 py-0.5 font-mono text-[11px]">
-                      {formatTimer(secondsLeft)}
-                    </span>
-                  )}
-                </button>
-              )}
-              <button
-                onClick={() => setHelpOpen(true)}
-                className="shrink-0 whitespace-nowrap rounded-2xl border border-[var(--theme-button)]/60 bg-[var(--theme-card-surface)] px-3 py-2.5 text-xs font-bold sm:px-4 sm:py-3 sm:text-sm"
-              >
-                Need help?
-              </button>
-            </div>
-          </div>
-
-        </header>
-
-        {error && locationPermissionBlocked && locationRequired ? (
-          <div role="alert" className="my-3 rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-bold">Turn on location to place this QR order</p>
-            <p className="mt-2"><strong>iPhone:</strong> Settings → Privacy &amp; Security → Location Services → On. In Safari, set this website’s Location to Ask or Allow.</p>
-            <p className="mt-1"><strong>Android:</strong> Phone Settings → Location → On. In Chrome, Site settings → Location → Allow.</p>
-            <p className="mt-2 text-xs">A website can’t turn device location on for you. After changing the setting, return here and retry.</p>
-            <button type="button" disabled={submitting} onClick={reloadAfterEnablingLocation} className="ros-touch-target mt-3 rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">I enabled location · Reload menu</button>
-          </div>
-        ) : error && (
-          <p role="alert" className="my-3 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="my-3 rounded-xl border border-green-400/30 bg-green-500/10 p-3 text-sm text-green-800">
-            {notice}
-          </p>
-        )}
-
-        {loading ? (
-          <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div>
-        ) : items.length === 0 ? (
-          <div className="py-20 text-center text-[var(--muted)]">No menu items are available right now.</div>
-        ) : (
-          <div className="guest-layout-content py-2" style={{ display: "flex", flexDirection: "column", gap: "var(--guest-design-gap)", fontFamily: "var(--guest-font-body)", textAlign: guestDesign.typography.alignment }}>
-            {guestDesign.sectionOrder.map((section) => {
-              const sectionDesign = guestDesign.sections[section];
-              if (!sectionDesign.enabled) return null;
-              if (section !== "hero" && !presentation.visibleSections[section]) return null;
-              if (section === "hero") return <section key={section} className="guest-brand-hero relative isolate overflow-hidden border p-5 sm:p-7" style={{ background: sectionDesign.background || guestDesign.colors.hero || "var(--guest-design-header-bg)", borderColor: "var(--guest-design-border)", borderRadius: "var(--guest-design-radius)", paddingBlock: `${Math.max(12, sectionDesign.spacing)}px`, textAlign: sectionDesign.alignment, minHeight: hasFloatingCutouts ? `${Math.min(420, Math.max(210, assetPlacement.desktop.size * 1.08))}px` : undefined }}>
-                {guestDesign.brand.logoUrl && <Image src={guestDesign.brand.logoUrl} alt={`${guestRestaurantName || restaurantName} logo`} width={180} height={64} unoptimized className={`relative z-[2] mb-3 max-h-16 object-contain ${guestDesign.brand.logoAlignment === "center" ? "mx-auto" : ""}`} style={{ width: `${guestDesign.brand.logoWidth}px`, height: "auto" }} />}
-                <p className="relative z-[2] text-xs font-semibold text-[var(--muted)]">{guestDesign.brand.tagline}</p>
-                <h2 className="relative z-[2] mt-2 font-black" style={{ fontSize: "var(--guest-heading-size)", color: "var(--guest-heading-color)", fontFamily: "var(--guest-font-heading)" }}>{guestDesign.brand.heroHeading}</h2>
-                <p className="relative z-[2] mt-2 max-w-xl text-sm" style={{ color: "var(--guest-body-color)" }}>{guestDesign.brand.heroDescription}</p>
-                <GuestMenuFoodAssets foods={guestDesign.floatingFoods} layoutId={activeLayout} radius={guestDesign.appearance.borderRadius} />
-              </section>;
-              if (section === "search") return <section key={section} style={{ background: sectionDesign.background || "transparent", padding: `${sectionDesign.spacing / 2}px`, textAlign: sectionDesign.alignment }}><h2 className="mb-2 font-bold" style={{ fontSize: "var(--guest-section-heading-size)" }}>{sectionDesign.title}</h2><p className="mb-3 text-xs text-[var(--muted)]">{sectionDesign.description}</p><label className="guest-menu-search flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--guest-design-border)] px-3">
-                <span className="sr-only">Search menu</span><span aria-hidden="true">⌕</span>
-                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search dishes…" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-[var(--muted)]" />
-              </label></section>;
-              if (section === "categories") return <section key={section} style={{ background: sectionDesign.background || "transparent", padding: `${sectionDesign.spacing / 2}px`, textAlign: sectionDesign.alignment }}><h2 className="mb-2 font-bold" style={{ fontSize: "var(--guest-section-heading-size)" }}>{sectionDesign.title}</h2><p className="mb-3 text-xs text-[var(--muted)]">{sectionDesign.description}</p><nav aria-label="Menu categories" data-category-style={guestDesign.categories.style || presentation.categoryStyle} className="guest-category-nav flex gap-1.5 overflow-x-auto pb-1 sm:gap-2">
-                {categories.filter((entry) => !guestDesign.categories.hidden.includes(entry)).sort((a, b) => { const ai = guestDesign.categories.order.indexOf(a); const bi = guestDesign.categories.order.indexOf(b); return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi); }).map((entry) => <button key={entry} type="button" aria-pressed={category === entry} onClick={() => setCategory(entry)} className={`guest-category-button ros-touch-target shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold sm:px-4 sm:py-2 ${category === entry ? "is-selected" : ""}`}>{entry === "All" ? "All Menu" : entry}</button>)}
-              </nav></section>;
-              const Layout = guestMenuLayoutComponents[activeLayout];
-              return <section key={section} id="guest-menu-items" data-image-treatment={guestDesign.products.imageTreatment} className="scroll-mt-36 py-1" style={{ background: sectionDesign.background || guestDesign.colors.section || "transparent", padding: `${sectionDesign.spacing / 2}px`, textAlign: sectionDesign.alignment, borderRadius: "var(--guest-design-radius)" }}>
-                <h2 className="mb-1 font-bold" style={{ fontSize: "var(--guest-section-heading-size)", color: "var(--guest-heading-color)" }}>{sectionDesign.title}</h2><p className="mb-3 text-xs text-[var(--muted)]">{sectionDesign.description}</p>
-                {shownItems.length ? <Layout items={shownItems} restaurantName={guestRestaurantName || restaurantName} onOpen={(item) => openItemDetail(item as Item)} onQuickAdd={(item) => quickAdd(item as Item)} /> : <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-card-surface)] px-4 py-12 text-center text-sm text-[var(--muted)]">{normalizedSearch ? "No dishes match your search." : "No dishes in this category."}</div>}
-              </section>;
-            })}
-          </div>
-        )}
-      </div>
-
+      {error && locationPermissionBlocked && locationRequired ? (
+        <div role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-bold">Turn on location to place this QR order</p>
+          <p className="mt-2"><strong>iPhone:</strong> Settings → Privacy &amp; Security → Location Services → On. In Safari, set this website’s Location to Ask or Allow.</p>
+          <p className="mt-1"><strong>Android:</strong> Phone Settings → Location → On. In Chrome, Site settings → Location → Allow.</p>
+          <p className="mt-2 text-xs">A website can’t turn device location on for you. After changing the setting, return here and retry.</p>
+          <button type="button" disabled={submitting} onClick={reloadAfterEnablingLocation} className="ros-touch-target mt-3 rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">I enabled location · Reload menu</button>
+        </div>
+      ) : error ? <p role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p> : null}
+      {notice && <p role="status" className="mx-auto my-3 max-w-xl rounded-xl border border-green-400/30 bg-green-500/10 p-3 text-sm text-green-800">{notice}</p>}
+      {loading ? <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div> : (
+        <TortillaGuestMenu
+          items={items.filter((item) => !guestDesign.hiddenProductIds.includes(String(item.id)))}
+          design={guestDesign}
+          theme={guestTheme}
+          restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}
+          tableName={tableName}
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          onOpenItem={(item) => openItemDetail(item as Item)}
+          onQuickAdd={(item) => quickAdd(item as Item)}
+          headerActions={ <>
+            {preview && <Link href="/tables" className="btn-secondary">← Tables</Link>}
+            <button type="button" className="help-circle-btn" onClick={() => setHelpOpen(true)} aria-label="Table help"><span aria-hidden="true">♧</span><span>Help</span></button>
+            <button ref={cartTargetRef} type="button" className="tortilla-header-cart" aria-label={`Open cart, ${count} items`} onClick={() => { const panel = guestCartDetailsRef.current; if (!panel) return; panel.open = !panel.open; setCartExpanded(panel.open); if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" })); }}>🛒 <span className="tabular-nums">{count}</span></button>
+            {order && <button type="button" className="tortilla-order-status" onClick={() => setMyOrderOpen(true)}><span className="pulse-dot" />My Order · {order.status === "Pending" ? "In review" : order.status}{secondsLeft !== null && secondsLeft > 0 ? ` · ${formatTimer(secondsLeft)}` : ""}</button>}
+          </>}
+        />
+      )}
       {/* Bottom Cart Bar */}
       {cart.length > 0 &&
         createPortal(
@@ -900,7 +749,6 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               aria-labelledby="guest-item-detail-title"
               onClick={(e) => e.stopPropagation()}
               className="viewport-modal-panel guest-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-4 shadow-2xl sm:p-5"
-              data-detail-layout={activeLayout}
               style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             >
               <div className="relative mb-4 h-44 overflow-hidden rounded-2xl">
@@ -1011,13 +859,6 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           </div>,
           document.body
         )}
-
-      {cart.length === 0 && <nav className={`guest-layout-bottom-nav guest-bottom-${activeLayout} fixed inset-x-4 bottom-3 z-40 mx-auto flex max-w-sm items-center justify-around rounded-full border p-2 shadow-xl sm:hidden`} aria-label="Guest menu navigation">
-        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Home"><span aria-hidden="true">{activeLayout === "chef-journey" ? "⌂" : "⌂"}</span><small>Home</small></button>
-        <button type="button" onClick={() => document.getElementById("guest-menu-items")?.scrollIntoView({ behavior: "smooth", block: "start" })} aria-label="Browse menu"><span aria-hidden="true">{activeLayout === "culinary-magazine" ? "▤" : "☷"}</span><small>Menu</small></button>
-        <button type="button" onClick={() => { setNotice("Choose a dish to start your order."); window.setTimeout(() => setNotice(""), 2500); }} aria-label="Cart"><span aria-hidden="true">🛒</span><small>Cart</small></button>
-        <button type="button" onClick={() => setHelpOpen(true)} aria-label="Need help"><span aria-hidden="true">{activeLayout === "editorial-food" ? "♡" : "☺"}</span><small>Help</small></button>
-      </nav>}
 
       {/* My Order Live Timer Modal */}
       {myOrderOpen &&

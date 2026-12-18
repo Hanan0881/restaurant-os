@@ -1,16 +1,17 @@
 import { CSS_FONT_NAMES, isSupportedThemeColor, resolveRestaurantTheme, type RestaurantTheme } from "@/lib/restaurant-themes";
-import { GUEST_MENU_LAYOUTS, getGuestMenuAssetPlacement, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { GUEST_MENU_LAYOUTS, getGuestMenuAssetPlacement, TORTILLA_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 
 export const GUEST_MENU_SECTIONS = ["hero", "categories", "search", "products"] as const;
 export type GuestMenuSectionId = (typeof GUEST_MENU_SECTIONS)[number];
 export type GuestMenuDesignSurface = {
   version: 1;
-  brand: { tagline: string; heroHeading: string; heroDescription: string; logoUrl: string; logoWidth: number; logoAlignment: "left" | "center"; headerLayout: "compact" | "hero" | "brand" };
+  brand: { displayName: string; tagline: string; heroHeading: string; heroDescription: string; logoUrl: string; logoVisible: boolean; originalPath?: string; displayPath?: string; logoWidth: number; logoAlignment: "left" | "center"; headerLayout: "compact" | "hero" | "brand" };
   typography: { headingFont: string; bodyFont: string; headingSize: number; sectionHeadingSize: number; productNameSize: number; descriptionSize: number; priceSize: number; weight: number; lineHeight: number; letterSpacing: number; alignment: "left" | "center" };
   colors: { page: string; header: string; hero: string; section: string; card: string; input: string; heading: string; body: string; muted: string; product: string; price: string; button: string; buttonText: string; border: string; navigation: string; accent: string };
   sections: Record<GuestMenuSectionId, { enabled: boolean; title: string; description: string; background: string; spacing: number; alignment: "left" | "center" }>;
   sectionOrder: GuestMenuSectionId[];
-  categories: { style: "pills" | "tabs" | "chips"; hidden: string[]; order: string[] };
+  categories: { style: "pills" | "tabs" | "chips"; hidden: string[]; order: string[]; mappings: Array<{ id: string; name: string; icon: string; imageUrl: string; originalPath?: string; displayPath?: string; sourceCategories: string[]; enabled: boolean }> };
+  banners: Array<{ id: string; enabled: boolean; heading: string; description: string; buttonText: string; action: "category" | "menu" | "none"; category: string; imageUrl: string; originalPath?: string; displayPath?: string; imagePosition: string; background: string; textColor: string }>;
   /** Restaurant-scoped presentation overrides keyed by the real menu item id. Prices and order data remain server-owned. */
   productOverrides: Record<string, { name?: string; description?: string; category?: string; imageUrl?: string; originalPath?: string; displayPath?: string }>;
   productOrder: string[];
@@ -29,7 +30,7 @@ export type GuestMenuDesignConfig = GuestMenuDesignSurface & {
 
 export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
   version: 1,
-  brand: { tagline: "Freshly prepared for you", heroHeading: "Made fresh. Served with care.", heroDescription: "Explore the menu and find your new favourite.", logoUrl: "", logoWidth: 64, logoAlignment: "left", headerLayout: "compact" },
+  brand: { displayName: "", tagline: "Real California Burritos & Tacos", heroHeading: "FRESH. CALIFORNIAN. FEARLESS.", heroDescription: "Burritos, tacos and bowls made your way.", logoUrl: "", logoVisible: true, logoWidth: 118, logoAlignment: "left", headerLayout: "brand" },
   typography: { headingFont: "system", bodyFont: "system", headingSize: 30, sectionHeadingSize: 22, productNameSize: 16, descriptionSize: 13, priceSize: 16, weight: 700, lineHeight: 1.45, letterSpacing: 0, alignment: "left" },
   colors: { page: "", header: "", hero: "", section: "", card: "", input: "", heading: "", body: "", muted: "", product: "", price: "", button: "", buttonText: "", border: "", navigation: "", accent: "" },
   sections: {
@@ -39,7 +40,12 @@ export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
     products: { enabled: true, title: "Our menu", description: "Prepared fresh for your table", background: "", spacing: 24, alignment: "left" },
   },
   sectionOrder: ["hero", "categories", "search", "products"],
-  categories: { style: "pills", hidden: [], order: [] },
+  categories: { style: "pills", hidden: [], order: [], mappings: [] },
+  banners: [
+    { id: "tortilla-banner-1", enabled: true, heading: "FRESH. CALIFORNIAN. FEARLESS.", description: "Burritos, tacos and bowls made your way.", buttonText: "Order Now", action: "category", category: "Burritos", imageUrl: "/guest-menu/tortilla/assets/hero-burrito.jpg", imagePosition: "center", background: "#bd4b22", textColor: "#ffffff" },
+    { id: "tortilla-banner-2", enabled: true, heading: "SMOKY. TENDER. LOADED.", description: "Bowls and street tacos hot off the grill.", buttonText: "Explore Bowls", action: "category", category: "Bowls", imageUrl: "/guest-menu/tortilla/assets/bowl.jpg", imagePosition: "center", background: "#7d3922", textColor: "#ffffff" },
+    { id: "tortilla-banner-3", enabled: true, heading: "SCAN. CUSTOMIZE. ENJOY.", description: "Freshly prepared for your table.", buttonText: "See Menu", action: "menu", category: "", imageUrl: "/guest-menu/tortilla/assets/tacos.jpg", imagePosition: "center", background: "#5b1914", textColor: "#ffffff" },
+  ],
   productOverrides: {},
   productOrder: [],
   hiddenProductIds: [],
@@ -68,6 +74,7 @@ const safeText = (value: unknown, fallback: string, limit = 120) => typeof value
 const safeAssetUrl = (value: unknown) => typeof value === "string" && (value.startsWith("/") && !value.startsWith("//") || /^https?:\/\//i.test(value)) ? value.slice(0, 1000) : "";
 const safeNumber = (value: unknown, fallback: number, min: number, max: number) => typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 const safeColor = (value: unknown, fallback: string) => typeof value === "string" && isSupportedThemeColor(value) ? value.trim() : fallback;
+const safeBackground = (value: unknown, fallback: string) => typeof value === "string" && (isSupportedThemeColor(value) || /^linear-gradient\([#a-z0-9.%\s,()-]+\)$/i.test(value.trim())) ? value.trim() : fallback;
 const safeChoice = <T extends string>(value: unknown, choices: readonly T[], fallback: T): T => typeof value === "string" && choices.includes(value as T) ? value as T : fallback;
 
 export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignConfig {
@@ -99,6 +106,16 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
   const allowedColors = Object.fromEntries(Object.keys(DEFAULT_GUEST_MENU_DESIGN.colors).map((key) => [key, safeColor(colors[key], "")])) as GuestMenuDesignConfig["colors"];
   const hidden = Array.isArray(categories.hidden) ? categories.hidden.filter((item): item is string => typeof item === "string").slice(0, 80).map((item) => item.slice(0, 80)) : [];
   const categoryOrder = Array.isArray(categories.order) ? categories.order.filter((item): item is string => typeof item === "string").slice(0, 80).map((item) => item.slice(0, 80)) : [];
+  const mappings = (Array.isArray(categories.mappings) ? categories.mappings : []).slice(0, 40).flatMap((candidate, index) => {
+    const mapping = record(candidate);
+    const name = safeText(mapping.name, "", 60);
+    const id = safeText(mapping.id, `category-${index + 1}`, 64).replace(/[^a-zA-Z0-9_-]/g, "-");
+    if (!id || !name) return [];
+    const sourceCategories = Array.isArray(mapping.sourceCategories)
+      ? [...new Set(mapping.sourceCategories.filter((item): item is string => typeof item === "string").map((item) => safeText(item, "", 80)).filter(Boolean))].slice(0, 30)
+      : [];
+    return [{ id, name, icon: safeText(mapping.icon, "🌮", 8), imageUrl: safeAssetUrl(mapping.imageUrl), ...(typeof mapping.originalPath === "string" && /^guest-design-originals\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(mapping.originalPath) ? { originalPath: mapping.originalPath } : {}), ...(typeof mapping.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(mapping.displayPath) ? { displayPath: mapping.displayPath } : {}), sourceCategories, enabled: mapping.enabled !== false }];
+  });
   const productOverrides = Object.fromEntries(Object.entries(rawProductOverrides).slice(0, 120).flatMap(([id, candidate]) => {
     if (!/^\d{1,12}$/.test(id) || !candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
     const override = candidate as Record<string, unknown>;
@@ -130,11 +147,30 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
       shadow: typeof item.shadow === "boolean" ? item.shadow : true, zIndex: safeNumber(item.zIndex, 1, 0, 10),
     }];
   }) : [];
+  const banners = (Array.isArray(input.banners) ? input.banners : DEFAULT_GUEST_MENU_DESIGN.banners).slice(0, 8).flatMap((candidate, index) => {
+    const banner = record(candidate);
+    const id = safeText(banner.id, `tortilla-banner-${index + 1}`, 64).replace(/[^a-zA-Z0-9_-]/g, "-");
+    if (!id) return [];
+    return [{
+      id, enabled: banner.enabled !== false,
+      heading: safeText(banner.heading, "Freshly prepared", 100),
+      description: safeText(banner.description, "Made fresh for your table.", 180),
+      buttonText: safeText(banner.buttonText, "See Menu", 32),
+      action: safeChoice(banner.action, ["category", "menu", "none"] as const, "menu"),
+      category: safeText(banner.category, "", 80), imageUrl: safeAssetUrl(banner.imageUrl),
+      ...(typeof banner.originalPath === "string" && /^guest-design-originals\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(banner.originalPath) ? { originalPath: banner.originalPath } : {}),
+      ...(typeof banner.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(banner.displayPath) ? { displayPath: banner.displayPath } : {}),
+      imagePosition: safeChoice(banner.imagePosition, ["center", "top", "bottom", "left", "right"] as const, "center"),
+      background: safeBackground(banner.background, "#bd4b22"), textColor: safeColor(banner.textColor, "#ffffff"),
+    }];
+  });
   const normalized: GuestMenuDesignSurface = {
     version: 1,
     brand: {
-      tagline: safeText(brand.tagline, DEFAULT_GUEST_MENU_DESIGN.brand.tagline, 80), heroHeading: safeText(brand.heroHeading, DEFAULT_GUEST_MENU_DESIGN.brand.heroHeading, 120),
-      heroDescription: safeText(brand.heroDescription, DEFAULT_GUEST_MENU_DESIGN.brand.heroDescription, 240), logoUrl: safeAssetUrl(brand.logoUrl),
+      displayName: safeText(brand.displayName, "", 80), tagline: safeText(brand.tagline, DEFAULT_GUEST_MENU_DESIGN.brand.tagline, 80), heroHeading: safeText(brand.heroHeading, DEFAULT_GUEST_MENU_DESIGN.brand.heroHeading, 120),
+      heroDescription: safeText(brand.heroDescription, DEFAULT_GUEST_MENU_DESIGN.brand.heroDescription, 240), logoUrl: safeAssetUrl(brand.logoUrl), logoVisible: typeof brand.logoVisible === "boolean" ? brand.logoVisible : true,
+      ...(typeof brand.originalPath === "string" && /^guest-design-originals\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(brand.originalPath) ? { originalPath: brand.originalPath } : {}),
+      ...(typeof brand.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(brand.displayPath) ? { displayPath: brand.displayPath } : {}),
       logoWidth: safeNumber(brand.logoWidth, 64, 24, 180), logoAlignment: safeChoice(brand.logoAlignment, ["left", "center"] as const, "left"),
       headerLayout: safeChoice(brand.headerLayout, ["compact", "hero", "brand"] as const, "compact"),
     },
@@ -149,7 +185,8 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
     colors: allowedColors,
     sections: normalizedSections,
     sectionOrder: normalizedOrder.length ? normalizedOrder : [...GUEST_MENU_SECTIONS],
-    categories: { style: safeChoice(categories.style, ["pills", "tabs", "chips"] as const, "pills"), hidden, order: categoryOrder },
+    categories: { style: safeChoice(categories.style, ["pills", "tabs", "chips"] as const, "pills"), hidden, order: categoryOrder, mappings },
+    banners,
     productOverrides,
     productOrder,
     hiddenProductIds,
@@ -191,6 +228,9 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
 export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
   const publicSurface = (surface: GuestMenuDesignSurface) => ({
     ...surface,
+    brand: { ...surface.brand, originalPath: undefined, displayPath: undefined },
+    categories: { ...surface.categories, mappings: surface.categories.mappings.map(({ id, name, icon, imageUrl, sourceCategories, enabled }) => ({ id, name, icon, imageUrl, sourceCategories, enabled })) },
+    banners: surface.banners.map(({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor }) => ({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor })),
     productOverrides: Object.fromEntries(Object.entries(surface.productOverrides).map(([id, item]) => [id, {
       ...(item.name !== undefined ? { name: item.name } : {}),
       ...(item.description !== undefined ? { description: item.description } : {}),
@@ -205,9 +245,41 @@ export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
   });
   return {
     ...publicSurface(config),
-    layoutOverrides: Object.fromEntries(Object.entries(config.layoutOverrides).map(([id, surface]) => [id, publicSurface(surface)])),
+    layoutOverrides: {},
     layoutThemes: config.layoutThemes,
   };
+}
+
+/** Convert a saved single-layout surface into the single Tortilla design in memory. */
+export function normalizeSingleGuestMenuDesignConfig(value: unknown, storedLayoutId?: string | null): GuestMenuDesignConfig {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const overrides = source.layoutOverrides && typeof source.layoutOverrides === "object" && !Array.isArray(source.layoutOverrides)
+    ? source.layoutOverrides as Record<string, unknown>
+    : {};
+  const themes = source.layoutThemes && typeof source.layoutThemes === "object" && !Array.isArray(source.layoutThemes)
+    ? source.layoutThemes as Record<string, unknown>
+    : {};
+  const selected = storedLayoutId ? overrides[storedLayoutId] : undefined;
+  const selectedTheme = (storedLayoutId && themes[storedLayoutId]) || themes[TORTILLA_GUEST_MENU_LAYOUT_ID];
+  const merged = selected && typeof selected === "object" && !Array.isArray(selected)
+    ? { ...source, ...(selected as Record<string, unknown>) }
+    : { ...source };
+  merged.layoutOverrides = {};
+  merged.layoutThemes = selectedTheme ? { [TORTILLA_GUEST_MENU_LAYOUT_ID]: selectedTheme } : {};
+  return normalizeGuestMenuDesignConfig(merged);
+}
+
+/** Keep a legacy per-layout theme effective until the restaurant publishes the single design. */
+export function getLegacyGuestMenuTheme(value: unknown, storedLayoutId: string | null | undefined, fallback: RestaurantTheme): RestaurantTheme {
+  if (!storedLayoutId || !value || typeof value !== "object" || Array.isArray(value)) return fallback;
+  const source = value as Record<string, unknown>;
+  const themes = source.layoutThemes && typeof source.layoutThemes === "object" && !Array.isArray(source.layoutThemes)
+    ? source.layoutThemes as Record<string, unknown>
+    : {};
+  const assignment = themes[storedLayoutId];
+  if (!assignment || typeof assignment !== "object" || Array.isArray(assignment)) return fallback;
+  const candidate = assignment as Record<string, unknown>;
+  return typeof candidate.themeId === "string" ? resolveRestaurantTheme(candidate.themeId, candidate.customTheme) || fallback : fallback;
 }
 
 export function resolveGuestMenuLayoutDesign(config: GuestMenuDesignConfig, layoutId: GuestMenuLayoutId): GuestMenuDesignConfig {
@@ -219,15 +291,16 @@ export function setGuestMenuLayoutDesign(config: GuestMenuDesignConfig, layoutId
   const { layoutOverrides: nestedOverrides, layoutThemes: nestedThemes, ...safeSurface } = surface as GuestMenuDesignSurface & Partial<Pick<GuestMenuDesignConfig, "layoutOverrides" | "layoutThemes">>;
   void nestedOverrides;
   void nestedThemes;
-  return { ...config, layoutOverrides: { ...config.layoutOverrides, [layoutId]: safeSurface } };
+  void layoutId;
+  return { ...config, ...safeSurface, layoutOverrides: {}, layoutThemes: config.layoutThemes };
 }
 
 export function setGuestMenuLayoutTheme(config: GuestMenuDesignConfig, layoutId: GuestMenuLayoutId, theme: RestaurantTheme): GuestMenuDesignConfig {
+  void layoutId;
   return {
     ...config,
     layoutThemes: {
-      ...config.layoutThemes,
-      [layoutId]: { themeId: theme.id, ...(theme.custom ? { customTheme: theme } : {}) },
+      [TORTILLA_GUEST_MENU_LAYOUT_ID]: { themeId: theme.id, ...(theme.custom ? { customTheme: theme } : {}) },
     },
   };
 }

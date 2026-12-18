@@ -1,28 +1,51 @@
+/** The single public QR Guest Menu design. Old layout IDs are no longer selectable or renderable. */
+export const TORTILLA_GUEST_MENU_LAYOUT_ID = "tortilla-qr-menu" as const;
+
 export const GUEST_MENU_LAYOUTS = [
-  { id: "clean-cart", name: "Clean Cart Experience", referenceImage: "/guest-menu/references/clean-cart.jpg", assetPlacement: { desktop: { x: 82, y: 58, size: 220 }, mobile: { x: 82, y: 72, size: 112 }, photoColumns: 2, photoAspectRatio: "4 / 3", photoAlignment: "left" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "4 / 3", cardRadius: "1rem", motion: "160ms", categoryStyle: "pills", sectionOrder: ["search", "categories", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "editorial-food", name: "Editorial Food Experience", referenceImage: "/guest-menu/references/editorial-food.jpg", assetPlacement: { desktop: { x: 82, y: 55, size: 300 }, mobile: { x: 82, y: 72, size: 132 }, photoColumns: 1, photoAspectRatio: "16 / 7", photoAlignment: "right" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "4 / 3", cardRadius: "1.5rem", motion: "220ms", categoryStyle: "tabs", sectionOrder: ["categories", "search", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "dark-premium", name: "Dark Premium Experience", referenceImage: "/guest-menu/references/dark-premium.jpg", assetPlacement: { desktop: { x: 80, y: 58, size: 250 }, mobile: { x: 82, y: 72, size: 116 }, photoColumns: 2, photoAspectRatio: "4 / 3", photoAlignment: "center" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "4 / 3", cardRadius: "1rem", motion: "180ms", categoryStyle: "pills", sectionOrder: ["categories", "search", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "branded-home", name: "Branded Restaurant Homepage", referenceImage: "/guest-menu/references/branded-home.jpg", assetPlacement: { desktop: { x: 82, y: 54, size: 320 }, mobile: { x: 82, y: 72, size: 130 }, photoColumns: 1, photoAspectRatio: "16 / 9", photoAlignment: "right" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "16 / 9", cardRadius: "1.5rem", motion: "200ms", categoryStyle: "tabs", sectionOrder: ["categories", "search", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "product-studio", name: "Advanced Product Experience", referenceImage: "/guest-menu/references/product-studio.jpg", assetPlacement: { desktop: { x: 82, y: 58, size: 225 }, mobile: { x: 82, y: 72, size: 110 }, photoColumns: 1, photoAspectRatio: "1 / 1", photoAlignment: "left" }, presentation: { mobileColumns: 1, tabletColumns: 1, desktopColumns: 1, imageAspectRatio: "1 / 1", cardRadius: "1rem", motion: "160ms", categoryStyle: "pills", sectionOrder: ["search", "categories", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "compact-explorer", name: "Compact Food Explorer", referenceImage: "/guest-menu/references/compact-explorer.jpg", assetPlacement: { desktop: { x: 84, y: 58, size: 190 }, mobile: { x: 82, y: 72, size: 104 }, photoColumns: 3, photoAspectRatio: "4 / 3", photoAlignment: "center" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "4 / 3", cardRadius: "0.75rem", motion: "120ms", categoryStyle: "tabs", sectionOrder: ["search", "categories", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "signature-atelier", name: "Signature Atelier", referenceImage: "/guest-menu/references/signature-atelier.jpg", assetPlacement: { desktop: { x: 82, y: 60, size: 340 }, mobile: { x: 82, y: 72, size: 136 }, photoColumns: 1, photoAspectRatio: "16 / 9", photoAlignment: "right" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "16 / 9", cardRadius: "1.75rem", motion: "240ms", categoryStyle: "pills", sectionOrder: ["categories", "search", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "culinary-magazine", name: "Culinary Magazine", referenceImage: "/guest-menu/references/culinary-magazine.png", assetPlacement: { desktop: { x: 82, y: 55, size: 320 }, mobile: { x: 82, y: 72, size: 132 }, photoColumns: 1, photoAspectRatio: "3 / 2", photoAlignment: "center" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "4 / 3", cardRadius: "0.5rem", motion: "180ms", categoryStyle: "tabs", sectionOrder: ["categories", "search", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "motion-glass", name: "Motion Glass", referenceImage: "/guest-menu/references/motion-glass.jpg", assetPlacement: { desktop: { x: 82, y: 56, size: 275 }, mobile: { x: 82, y: 72, size: 120 }, photoColumns: 2, photoAspectRatio: "4 / 3", photoAlignment: "right" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "4 / 3", cardRadius: "1.25rem", motion: "180ms", categoryStyle: "pills", sectionOrder: ["search", "categories", "products"], visibleSections: { search: true, categories: true, products: true } } },
-  { id: "chef-journey", name: "Chef's Signature Journey", referenceImage: "/guest-menu/references/chef-journey.jpg", assetPlacement: { desktop: { x: 82, y: 56, size: 300 }, mobile: { x: 82, y: 72, size: 128 }, photoColumns: 2, photoAspectRatio: "16 / 9", photoAlignment: "left" }, presentation: { mobileColumns: 2, tabletColumns: 3, desktopColumns: 4, imageAspectRatio: "16 / 9", cardRadius: "1.5rem", motion: "200ms", categoryStyle: "tabs", sectionOrder: ["categories", "search", "products"], visibleSections: { search: true, categories: true, products: true } } },
+  {
+    id: TORTILLA_GUEST_MENU_LAYOUT_ID,
+    name: "Tortilla QR Menu",
+    presentation: {
+      mobileColumns: 2,
+      tabletColumns: 2,
+      desktopColumns: 2,
+      imageAspectRatio: "4 / 3",
+      cardRadius: "1.15rem",
+      motion: "180ms",
+      categoryStyle: "pills",
+      sectionOrder: ["hero", "categories", "search", "products"],
+      visibleSections: { hero: true, categories: true, search: true, products: true },
+    },
+    assetPlacement: {
+      desktop: { x: 82, y: 58, size: 220 },
+      mobile: { x: 82, y: 72, size: 112 },
+      photoColumns: 2,
+      photoAspectRatio: "4 / 3",
+      photoAlignment: "left",
+    },
+  },
 ] as const;
 
-export type GuestMenuLayoutId = (typeof GUEST_MENU_LAYOUTS)[number]["id"];
+export type GuestMenuLayoutId = typeof TORTILLA_GUEST_MENU_LAYOUT_ID;
 export type GuestMenuPresentation = (typeof GUEST_MENU_LAYOUTS)[number]["presentation"];
 export type GuestMenuAssetPlacement = (typeof GUEST_MENU_LAYOUTS)[number]["assetPlacement"];
 
-export function getGuestMenuPresentation(id: GuestMenuLayoutId): GuestMenuPresentation {
-  return GUEST_MENU_LAYOUTS.find((layout) => layout.id === id)!.presentation;
+export function getGuestMenuPresentation(_id: GuestMenuLayoutId): GuestMenuPresentation {
+  void _id;
+  return GUEST_MENU_LAYOUTS[0].presentation;
 }
 
-export function getGuestMenuAssetPlacement(id: GuestMenuLayoutId): GuestMenuAssetPlacement {
-  return GUEST_MENU_LAYOUTS.find((layout) => layout.id === id)!.assetPlacement;
+export function getGuestMenuAssetPlacement(_id: GuestMenuLayoutId): GuestMenuAssetPlacement {
+  void _id;
+  return GUEST_MENU_LAYOUTS[0].assetPlacement;
 }
 
 export function isGuestMenuLayoutId(value: string | null | undefined): value is GuestMenuLayoutId {
-  return GUEST_MENU_LAYOUTS.some((layout) => layout.id === value);
+  return value === TORTILLA_GUEST_MENU_LAYOUT_ID;
+}
+
+/** Persisted legacy assignments are normalized to the only supported design at read time. */
+export function normalizeGuestMenuLayoutId(_value: string | null | undefined): GuestMenuLayoutId {
+  void _value;
+  return TORTILLA_GUEST_MENU_LAYOUT_ID;
 }

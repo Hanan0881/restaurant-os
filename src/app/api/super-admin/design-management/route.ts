@@ -1,17 +1,23 @@
-import { GUEST_MENU_LAYOUTS, isGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { GUEST_MENU_LAYOUTS, isGuestMenuLayoutId, normalizeGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 import { isCustomRestaurantTheme as isCustomTheme, resolveRestaurantTheme } from "@/lib/restaurant-themes";
-import { isRestaurantOriginalPath, isValidGuestMenuDesignConfig, normalizeGuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { getLegacyGuestMenuTheme, isRestaurantOriginalPath, isValidGuestMenuDesignConfig, normalizeGuestMenuDesignConfig, normalizeSingleGuestMenuDesignConfig } from "@/lib/guest-menu-design";
 import { authorizeSuperAdminApi, designManagementError, isResponse } from "@/lib/super-admin-design-server";
 
 const RESTAURANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function normalizeRestaurantDesign(value: unknown, restaurantId: string) {
-  const design = normalizeGuestMenuDesignConfig(value);
-  const assetLists = [design.floatingFoods, ...Object.values(design.layoutOverrides).map((override) => override?.floatingFoods || [])];
-  const invalidAsset = assetLists.flat().some((food) =>
-    food.originalPath !== undefined && !isRestaurantOriginalPath(food.originalPath, restaurantId)
-    || food.displayPath !== undefined && !new RegExp(`^${restaurantId}/guest-design/[0-9a-f-]{36}\\.(png|jpg|webp)$`, "i").test(food.displayPath)
-    || food.cutoutPath !== undefined && !new RegExp(`^${restaurantId}/guest-design/[0-9a-f-]{36}\\.(png|jpg|webp)$`, "i").test(food.cutoutPath));
+function normalizeRestaurantDesign(value: unknown, restaurantId: string, layoutId?: string | null) {
+  const design = normalizeSingleGuestMenuDesignConfig(value, layoutId);
+  const assets = [
+    design.brand,
+    ...design.floatingFoods,
+    ...Object.values(design.productOverrides),
+    ...design.banners,
+    ...design.categories.mappings,
+  ];
+  const displayPathPattern = new RegExp(`^${restaurantId}/guest-design/[0-9a-f-]{36}\\.(png|jpg|webp)$`, "i");
+  const invalidAsset = assets.some((asset) =>
+    asset.originalPath !== undefined && !isRestaurantOriginalPath(asset.originalPath, restaurantId)
+    || asset.displayPath !== undefined && !displayPathPattern.test(asset.displayPath));
   return invalidAsset ? null : design;
 }
 
@@ -45,8 +51,9 @@ export async function GET(request: Request) {
     if (dashboardError || guestError || draftError) return designManagementError("Could not load the selected restaurant’s design assignments.", 500);
 
     const dashboardTheme = dashboard ? resolveRestaurantTheme(dashboard.theme_id, dashboard.custom_theme) : null;
-    const guestTheme = guest ? resolveRestaurantTheme(guest.theme_id, guest.custom_theme) : null;
-    const publishedLayoutId = isGuestMenuLayoutId(guest?.layout_id) ? guest.layout_id : "clean-cart";
+    const assignedGuestTheme = guest ? resolveRestaurantTheme(guest.theme_id, guest.custom_theme) : null;
+    const guestTheme = guest ? getLegacyGuestMenuTheme(guest.design_config, guest.layout_id, assignedGuestTheme || resolveRestaurantTheme("minimal-ivory")!) : null;
+    const publishedLayoutId = normalizeGuestMenuLayoutId(guest?.layout_id);
     const layout = GUEST_MENU_LAYOUTS.find((item) => item.id === publishedLayoutId);
     let guestMenuPreview: { restaurantName: string; restaurantLogoUrl: string; items: unknown[] } | undefined;
     if (includePreview) {
@@ -101,9 +108,9 @@ export async function GET(request: Request) {
         dashboardTheme: dashboardTheme ? { id: dashboardTheme.id, name: dashboardTheme.name, theme: dashboardTheme } : null,
         guestTheme: guestTheme ? { id: guestTheme.id, name: guestTheme.name, theme: guestTheme } : null,
         guestLayout: { id: publishedLayoutId, name: layout!.name },
-        guestDesign: normalizeGuestMenuDesignConfig(guest?.design_config),
+        guestDesign: normalizeSingleGuestMenuDesignConfig(guest?.design_config, guest?.layout_id),
       },
-      ...(includeDraft ? { draftGuestLayout: draft ? { ...draft, design_config: normalizeGuestMenuDesignConfig(draft.design_config) } : null } : {}),
+      ...(includeDraft ? { draftGuestLayout: draft ? { ...draft, layout_id: normalizeGuestMenuLayoutId(draft.layout_id), design_config: normalizeSingleGuestMenuDesignConfig(draft.design_config, draft.layout_id) } : null } : {}),
       ...(guestMenuPreview ? { guestMenuPreview } : {}),
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
@@ -187,7 +194,7 @@ export async function POST(request: Request) {
         if (body.designConfig === undefined || !isValidGuestMenuDesignConfig(body.designConfig)) {
           return designManagementError("The Guest Menu design configuration is invalid or too large.", 400);
         }
-        const designConfig = normalizeRestaurantDesign(body.designConfig, restaurantId);
+        const designConfig = normalizeRestaurantDesign(body.designConfig, restaurantId, body.layoutId);
         if (!designConfig) return designManagementError("Design asset paths must belong to the selected restaurant.", 400);
         const { error } = await auth.service.from("restaurant_guest_design_drafts").upsert({
           restaurant_id: restaurantId,
@@ -219,7 +226,7 @@ export async function POST(request: Request) {
       if (hasDesignConfig && !isValidGuestMenuDesignConfig(body.designConfig)) {
         return designManagementError("The Guest Menu design configuration is invalid or too large.", 400);
       }
-      const normalizedDesign = hasDesignConfig ? normalizeRestaurantDesign(body.designConfig, restaurantId) : null;
+      const normalizedDesign = hasDesignConfig ? normalizeRestaurantDesign(body.designConfig, restaurantId, hasLayout ? String(body.layoutId) : null) : null;
       if (hasDesignConfig && !normalizedDesign) return designManagementError("Design asset paths must belong to the selected restaurant.", 400);
       const theme = hasTheme ? cleanTheme(body.themeId, body.customTheme) : null;
       if (hasTheme && !theme) return designManagementError("Choose a valid built-in or custom Guest Menu theme.", 400);
@@ -232,7 +239,7 @@ export async function POST(request: Request) {
       const { error } = await auth.service.from("restaurant_guest_themes").upsert({
         restaurant_id: restaurantId,
         ...nextTheme,
-        layout_id: hasLayout ? body.layoutId : current?.layout_id || "clean-cart",
+        layout_id: hasLayout ? body.layoutId : normalizeGuestMenuLayoutId(current?.layout_id),
         design_config: hasDesignConfig ? normalizedDesign : normalizeGuestMenuDesignConfig(current?.design_config),
         updated_at: new Date().toISOString(),
       }, { onConflict: "restaurant_id" });

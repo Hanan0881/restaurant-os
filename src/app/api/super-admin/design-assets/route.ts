@@ -123,8 +123,11 @@ export async function DELETE(request: Request) {
   const isReferenced = [published?.design_config, draft?.design_config].some((config) => {
     if (!config || typeof config !== "object") return false;
     const design = config as {
+      brand?: { originalPath?: unknown; displayPath?: unknown; logoUrl?: unknown };
       floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>;
       productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }>;
+      banners?: Array<{ originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }>;
+      categories?: { mappings?: Array<{ originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> };
       layoutOverrides?: Record<string, { floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>; productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> }>;
     };
     const foods = [
@@ -132,6 +135,9 @@ export async function DELETE(request: Request) {
       ...Object.values(design.layoutOverrides || {}).flatMap((override) => Array.isArray(override?.floatingFoods) ? override.floatingFoods : []),
     ];
     const productImages = [
+      ...(design.brand ? [{ ...design.brand, imageUrl: undefined }] : []),
+      ...(Array.isArray(design.banners) ? design.banners : []),
+      ...(Array.isArray(design.categories?.mappings) ? design.categories.mappings : []),
       ...Object.values(design.productOverrides || {}),
       ...Object.values(design.layoutOverrides || {}).flatMap((override) => Object.values(override?.productOverrides || {})),
     ];

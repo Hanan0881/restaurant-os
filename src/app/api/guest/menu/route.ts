@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_THEME_ID, resolveRestaurantTheme } from "@/lib/restaurant-themes";
-import { isGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
-import { getGuestMenuLayoutTheme, normalizeGuestMenuDesignConfig, resolveGuestMenuLayoutDesign, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { normalizeGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { getLegacyGuestMenuTheme, normalizeSingleGuestMenuDesignConfig, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type GuestMenuItem = {
   id: number;
@@ -99,18 +99,19 @@ export async function GET(request: Request) {
     const assignedGuestTheme = themeRow
       ? resolveRestaurantTheme(themeRow.theme_id, themeRow.custom_theme)
       : null;
-    const publishedLayout = isGuestMenuLayoutId(themeRow?.layout_id) ? themeRow.layout_id : "clean-cart";
-    const normalizedDesign = normalizeGuestMenuDesignConfig(themeRow?.design_config);
-    const guestTheme = normalizedDesign.layoutThemes[publishedLayout]
-      ? getGuestMenuLayoutTheme(normalizedDesign, publishedLayout, assignedGuestTheme || resolveRestaurantTheme(DEFAULT_THEME_ID)!)
+    const publishedLayout = normalizeGuestMenuLayoutId(themeRow?.layout_id);
+    const fallbackTheme = assignedGuestTheme || resolveRestaurantTheme(DEFAULT_THEME_ID)!;
+    const normalizedDesign = normalizeSingleGuestMenuDesignConfig(themeRow?.design_config, themeRow?.layout_id);
+    const guestTheme = themeRow?.layout_id
+      ? getLegacyGuestMenuTheme(themeRow.design_config, themeRow.layout_id, fallbackTheme)
       : assignedGuestTheme;
     const guestDesign = toPublicGuestMenuDesignConfig(normalizedDesign);
-    const publishedSurface = resolveGuestMenuLayoutDesign(normalizedDesign, publishedLayout);
+    const publishedSurface = normalizedDesign;
     const menuItemsWithPresentation = [...menuItems, ...deals].map((item) => {
       const override = publishedSurface.productOverrides[String(item.id)];
       if (!override) return item;
       const { imageUrl, name, description, category } = override;
-      return { ...item, ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(category !== undefined ? { category } : {}), ...(imageUrl ? { image_url: imageUrl } : {}) };
+      return { ...item, ...(category !== undefined ? { guest_menu_source_category: "category" in item ? item.category : "Deals", category } : {}), ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(imageUrl ? { image_url: imageUrl } : {}) };
     });
     const order = new Map(publishedSurface.productOrder.map((id, index) => [id, index]));
     const hidden = new Set(publishedSurface.hiddenProductIds);

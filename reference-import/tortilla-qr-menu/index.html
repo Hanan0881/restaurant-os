@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TORTILLA — QR Digital Menu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="web-backdrop">
+    <!-- Main Website / WebView Shell -->
+    <div class="app-shell" id="appShell">
+
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="brand-lockup" onclick="window.scrollTo({top:0, behavior:'smooth'})" role="button" tabindex="0" aria-label="Scroll to top">
+          <div class="brand-wordmark">TORTILLA</div>
+          <div class="brand-swoosh" aria-hidden="true">
+            <svg viewBox="0 0 180 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 3C55 9 125 9 176 3" stroke="#5B1914" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M24 8C65 11 115 11 156 8" stroke="#BD4B22" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="brand-tagline">Real California Burritos &amp; Tacos</div>
+        </div>
+
+        <div class="header-actions">
+          <button class="help-circle-btn" id="helpBtn" type="button" aria-label="Table Help">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span>Help</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Search Bar (75% Left) & Table Number Heading (25% Right) -->
+      <div class="location-search-wrap">
+        <div class="search-table-row">
+          <div class="search-box-inline">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="20" y1="20" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="menuSearchInput" placeholder="Search burritos, tacos..." autocomplete="off" />
+            <button type="button" class="clear-search-btn" id="clearSearchBtn" aria-label="Clear search" hidden>&times;</button>
+          </div>
+
+          <div class="table-heading-box" aria-label="Table Number">
+            <h2 class="table-number-heading" id="tableDisplayText">Table Number 1</h2>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Scrollable Website Content -->
+      <main class="app-content" id="appContent">
+        <!-- Hero Banner Carousel -->
+        <div class="hero-carousel" id="heroCarousel">
+          <div class="hero-slides" id="heroSlides">
+            <!-- Slide 1 -->
+            <article class="hero-card">
+              <div class="hero-copy">
+                <h1 class="hero-title">FRESH.<br/>CALIFORNIAN.<br/>FEARLESS.</h1>
+                <p class="hero-subtitle">Burritos, Tacos &amp; Bowls<br/>Made Your Way.</p>
+                <button class="hero-cta-btn" type="button" onclick="quickHeroOrder('burritos')">
+                  Order Now
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="hero-visual">
+                <img src="assets/hero-burrito.jpg" alt="Fresh California Burrito" />
+              </div>
+            </article>
+
+            <!-- Slide 2 -->
+            <article class="hero-card hero-card-alt">
+              <div class="hero-copy">
+                <h2 class="hero-title">SMOKY.<br/>TENDER.<br/>LOADED.</h2>
+                <p class="hero-subtitle">Korean BBQ Bowls &amp;<br/>Street Tacos Hot Off Grill.</p>
+                <button class="hero-cta-btn" type="button" onclick="quickHeroOrder('bowls')">
+                  Explore Bowls
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="hero-visual">
+                <img src="assets/bowl.jpg" alt="Korean BBQ Bowl" class="hero-img-round" />
+              </div>
+            </article>
+
+            <!-- Slide 3 -->
+            <article class="hero-card hero-card-maroon">
+              <div class="hero-copy">
+                <h2 class="hero-title">SCAN.<br/>CUSTOMIZE.<br/>ENJOY.</h2>
+                <p class="hero-subtitle">Use code <strong>FRESH10</strong> for<br/>10% off your table order.</p>
+                <button class="hero-cta-btn" type="button" onclick="applyPromoFromHero('FRESH10')">
+                  Claim 10% Off
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="hero-visual">
+                <img src="assets/tacos.jpg" alt="Spicy Street Tacos" class="hero-img-round" />
+              </div>
+            </article>
+          </div>
+
+          <div class="hero-dots" id="heroDots" role="tablist" aria-label="Promotions">
+            <button class="hero-dot active" data-slide="0" aria-label="Slide 1"></button>
+            <button class="hero-dot" data-slide="1" aria-label="Slide 2"></button>
+            <button class="hero-dot" data-slide="2" aria-label="Slide 3"></button>
+          </div>
+        </div>
+
+        <!-- Category Icon Strip (Burritos, Tacos, Bowls, Quesadillas, Sides, Drinks) -->
+        <div class="category-strip" id="categoryStrip" role="tablist" aria-label="Menu categories">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Menu Section (Scrolls vertically downwards) -->
+        <section id="menuSection" class="menu-section">
+          <div class="section-header">
+            <h2 class="section-title" id="menuSectionTitle">Menu</h2>
+            <button class="view-all-btn" id="showAllMenuBtn" type="button" onclick="selectCategory('all')" hidden>
+              Show All
+            </button>
+          </div>
+
+          <div class="dietary-pills" id="dietaryFilters">
+            <button class="filter-chip active" data-filter="all" type="button">All</button>
+            <button class="filter-chip" data-filter="hot" type="button">🔥 Spicy</button>
+            <button class="filter-chip" data-filter="vegan" type="button">🌱 Plant-Based</button>
+            <button class="filter-chip" data-filter="popular" type="button">⭐ Popular</button>
+          </div>
+
+          <div class="menu-list" id="menuList">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+      </main>
+
+      <!-- Floating Active Order Pill (shown after placing an order) -->
+      <button class="live-order-pill" id="liveOrderPill" hidden type="button" onclick="openOrderStatusModal()">
+        <span class="pulse-dot"></span>
+        <span id="liveOrderPillText">Order #TR-104 • Preparing</span>
+        <span class="pill-arrow">&rsaquo;</span>
+      </button>
+
+      <!-- Floating Basket Bar (shown automatically when items are in cart) -->
+      <div class="floating-cart-wrap" id="floatingCartWrap" hidden>
+        <button class="floating-cart-bar" type="button" onclick="openCartDrawer()">
+          <span class="floating-cart-count" id="floatingCartCount">0</span>
+          <span class="floating-cart-label">View Your Order</span>
+          <span class="floating-cart-total" id="floatingCartTotal">£0.00</span>
+        </button>
+      </div>
+
+      <!-- ITEM CUSTOMIZATION MODAL (Kept Exact & Complete) -->
+      <div class="modal-backdrop" id="itemModalBackdrop" hidden>
+        <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="modalItemTitle">
+          <div class="sheet-handle"></div>
+          <button class="sheet-close-btn" type="button" onclick="closeItemModal()" aria-label="Close">&times;</button>
+
+          <div class="modal-item-hero">
+            <img id="modalItemImg" src="" alt="" />
+            <div class="modal-item-badges" id="modalItemBadges"></div>
+          </div>
+
+          <div class="modal-item-body">
+            <div class="modal-item-head">
+              <h3 id="modalItemTitle"></h3>
+              <span class="modal-item-price" id="modalItemBasePrice"></span>
+            </div>
+            <p class="modal-item-desc" id="modalItemDesc"></p>
+
+            <div class="custom-group">
+              <div class="custom-group-title">Choose Filling / Protein <span>Required</span></div>
+              <div class="option-pills" id="proteinOptions"></div>
+            </div>
+
+            <div class="custom-group">
+              <div class="custom-group-title">Spice Level</div>
+              <div class="option-pills" id="spiceOptions"></div>
+            </div>
+
+            <div class="custom-group">
+              <div class="custom-group-title">Add Extras</div>
+              <div class="extras-list" id="extrasOptions"></div>
+            </div>
+
+            <div class="custom-group">
+              <div class="custom-group-title">Kitchen Note</div>
+              <input type="text" class="kitchen-note-input" id="kitchenNoteInput" placeholder="e.g. No cilantro, extra lime..." maxlength="90" />
+            </div>
+          </div>
+
+          <div class="modal-item-footer">
+            <div class="qty-stepper">
+              <button type="button" id="modalQtyMinus" aria-label="Decrease quantity">&minus;</button>
+              <span id="modalQtyValue">1</span>
+              <button type="button" id="modalQtyPlus" aria-label="Increase quantity">+</button>
+            </div>
+            <button class="add-to-cart-cta" type="button" id="modalAddToCartBtn">
+              Add to Order &bull; <span id="modalTotalPrice">£0.00</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CART & CHECKOUT DRAWER -->
+      <div class="modal-backdrop" id="cartBackdrop" hidden>
+        <div class="bottom-sheet cart-sheet" role="dialog" aria-modal="true" aria-labelledby="cartSheetTitle">
+          <div class="sheet-handle"></div>
+          <div class="sheet-top-bar">
+            <h3 id="cartSheetTitle">Your Table Order</h3>
+            <button class="sheet-close-btn inline" type="button" onclick="closeCartDrawer()" aria-label="Close Cart">&times;</button>
+          </div>
+
+          <div class="cart-scroll-body" id="cartScrollBody">
+            <!-- Rendered by JS -->
+          </div>
+
+          <div class="cart-footer" id="cartFooter">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- HELP / TABLE SERVICE MODAL -->
+      <div class="modal-backdrop" id="helpBackdrop" hidden>
+        <div class="bottom-sheet compact-sheet" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+          <div class="sheet-handle"></div>
+          <div class="sheet-top-bar">
+            <div>
+              <h3 id="helpModalTitle">Table Help</h3>
+              <div class="help-table-sub" id="helpTableSub">Sending request for Table 1</div>
+            </div>
+            <button class="sheet-close-btn inline" type="button" onclick="closeHelpModal()" aria-label="Close">&times;</button>
+          </div>
+
+          <div class="help-options-grid" id="helpOptionsGrid">
+            <!-- Rendered by JS -->
+          </div>
+
+          <div class="help-recent-box" id="helpRecentBox" hidden>
+            <div class="help-recent-title">Recent Requests</div>
+            <div id="helpRecentList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ORDER CONFIRMATION & LIVE STATUS MODAL -->
+      <div class="modal-backdrop" id="orderStatusBackdrop" hidden>
+        <div class="bottom-sheet compact-sheet" role="dialog" aria-modal="true">
+          <div class="sheet-handle"></div>
+          <div class="sheet-top-bar">
+            <h3 id="orderStatusTitle">Order Confirmed!</h3>
+            <button class="sheet-close-btn inline" type="button" onclick="closeOrderStatusModal()" aria-label="Close">&times;</button>
+          </div>
+          <div id="orderStatusContent"></div>
+        </div>
+      </div>
+
+      <!-- Toast Feedback -->
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
