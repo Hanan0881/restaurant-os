@@ -44,7 +44,7 @@ export default function TortillaGuestMenu({
   onSearchChange: (value: string) => void;
   headerActions: ReactNode;
   onOpenItem: (item: TortillaMenuItem) => void;
-  onQuickAdd: (item: TortillaMenuItem) => void;
+  onQuickAdd: (item: TortillaMenuItem, source: HTMLElement) => void;
   onSelectCategory?: (category: string) => void;
   previewMode?: boolean;
 }) {
@@ -202,7 +202,7 @@ export default function TortillaGuestMenu({
             {items.some((item) => item.modifier_groups?.length || item.price_medium != null || item.price_large != null || item.price_xl != null) && <button type="button" className={`filter-chip ${quickFilter === "customizable" ? "active" : ""}`} aria-pressed={quickFilter === "customizable"} onClick={() => setQuickFilter(quickFilter === "customizable" ? "all" : "customizable")}>Customizable</button>}
           </div>
           <div className="menu-list">
-            {groupedItems.map((group) => <div key={group.name || "all-products"} className="menu-category-block">{group.name && <h3 className="menu-category-heading">{group.name}</h3>}<div className="menu-boxes-grid">{group.items.map((item) => <ProductCard key={item.id} item={item} onOpen={() => onOpenItem(item)} onAdd={() => onQuickAdd(item)} />)}</div></div>)}
+            {groupedItems.map((group) => <div key={group.name || "all-products"} className="menu-category-block">{group.name && <h3 className="menu-category-heading">{group.name}</h3>}<div className="menu-boxes-grid">{group.items.map((item) => <ProductCard key={item.id} item={item} onOpen={() => onOpenItem(item)} onAdd={(source) => onQuickAdd(item, source)} />)}</div></div>)}
             {!shownItems.length && <div className="empty-cart-box"><div className="emoji">🌮</div><p>{search.trim() ? "No dishes match your search." : "No dishes in this category yet."}</p></div>}
           </div>
         </section>}
@@ -212,12 +212,12 @@ export default function TortillaGuestMenu({
   </div>;
 }
 
-function ProductCard({ item, onOpen, onAdd }: { item: TortillaMenuItem; onOpen: () => void; onAdd: () => void }) {
+function ProductCard({ item, onOpen, onAdd }: { item: TortillaMenuItem; onOpen: () => void; onAdd: (source: HTMLElement) => void }) {
   const price = item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage);
   return <article className={`food-card ${!item.is_available ? "is-unavailable" : ""}`} role="button" tabIndex={0} aria-label={`View ${item.name} details`} onClick={onOpen} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(); } }}>
     {item.discount_percentage > 0 && <span className="hot-badge">{Math.round(item.discount_percentage)}% OFF</span>}
     <div className="food-card-img-wrap">{item.image_url ? <Image src={item.image_url} alt={item.name} fill unoptimized sizes="(max-width: 540px) 30vw, 150px" loading="lazy" /> : <span className="food-image-fallback" aria-hidden="true">🌮</span>}</div>
     <h3 className="food-card-title">{item.name}</h3><p className="food-card-description">{item.description}</p>
-    <div className="food-card-bottom"><span className="food-card-price">{money(price)}</span><button type="button" className="add-circle-btn" disabled={!item.is_available} aria-label={`Add ${item.name}`} onClick={(event) => { event.stopPropagation(); onAdd(); }}>{item.is_available ? "+" : "×"}</button></div>
+    <div className="food-card-bottom"><span className="food-card-price">{money(price)}</span><button type="button" className="add-circle-btn" disabled={!item.is_available} aria-label={`Add ${item.name}`} onClick={(event) => { event.stopPropagation(); onAdd(event.currentTarget); }}>{item.is_available ? "+" : "×"}</button></div>
   </article>;
 }

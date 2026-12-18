@@ -419,10 +419,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       .filter((s) => s.originalPrice > 0)
       .map((s) => ({ ...s, price: item.deal_price ?? priceAfterDiscount(s.originalPrice, item.discount_percentage) }));
 
-  function quickAdd(item: Item) {
+  function quickAdd(item: Item, source: HTMLElement) {
     if (!item.is_available) return;
     if (item.deal_id) {
-      add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
+      add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage), 1, [], "", source);
       return;
     }
     const itemSizes = sizes(item);
@@ -435,7 +435,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       setError(`${item.name} does not have a valid online price. Please ask restaurant staff for help.`);
       return;
     }
-    add(item, onlySize.name === "Small" ? "" : onlySize.name, onlySize.price);
+    add(item, onlySize.name === "Small" ? "" : onlySize.name, onlySize.price, 1, [], "", source);
   }
 
   function openItemDetail(item: Item) {
@@ -446,8 +446,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     setSize(itemSizes.length === 1 ? "" : itemSizes[0]?.name || "");
   }
 
-  function add(item: Item, chosenSize: string, price: number, qty = 1, modifierIds: number[] = [], modifierSummary = "") {
-    flyToCart(selectedImageRef.current, item.image_url, item.name);
+  function add(item: Item, chosenSize: string, price: number, qty = 1, modifierIds: number[] = [], modifierSummary = "", sourceElement?: HTMLElement) {
+    flyToCart(sourceElement || selectedImageRef.current, item.image_url, item.name);
     setCart((old) => {
       const key = [...modifierIds].sort((a,b) => a-b).join(",");
       const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === key);
@@ -675,11 +675,11 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           search={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenItem={(item) => openItemDetail(item as Item)}
-          onQuickAdd={(item) => quickAdd(item as Item)}
+          onQuickAdd={(item, source) => quickAdd(item as Item, source)}
           headerActions={ <>
             {preview && <Link href="/tables" className="btn-secondary">← Tables</Link>}
             <button type="button" className="help-circle-btn" onClick={() => setHelpOpen(true)} aria-label="Table help"><span aria-hidden="true">♧</span><span>Help</span></button>
-            <button ref={cartTargetRef} type="button" className="tortilla-header-cart" aria-label={`Open cart, ${count} items`} onClick={() => { const panel = guestCartDetailsRef.current; if (!panel) return; panel.open = !panel.open; setCartExpanded(panel.open); if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" })); }}>🛒 <span className="tabular-nums">{count}</span></button>
+            <button ref={cartTargetRef} type="button" className="tortilla-header-cart" aria-label={`Open cart, ${count} items`} onClick={() => { const panel = guestCartDetailsRef.current; if (!panel) return; panel.open = !panel.open; setCartExpanded(panel.open); if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" })); }}>🛒 <span key={count} aria-live="polite" className="tabular-nums">{count}</span></button>
             {order && <button type="button" className="tortilla-order-status" onClick={() => setMyOrderOpen(true)}><span className="pulse-dot" />My Order · {order.status === "Pending" ? "In review" : order.status}{secondsLeft !== null && secondsLeft > 0 ? ` · ${formatTimer(secondsLeft)}` : ""}</button>}
           </>}
         />
