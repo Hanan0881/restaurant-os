@@ -148,7 +148,7 @@ export default function GuestMenuDesignStudio() {
   };
   const uploadImage = async (file: File, label: string) => {
     if (!restaurantId) throw new Error("Select a restaurant first.");
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) throw new Error("Choose a PNG, JPG, or WebP image under 8 MB.");
+    if (file.size < 1 || file.size > 8 * 1024 * 1024) throw new Error("Choose an image under 8 MB.");
     setUploading(label); setUploadError("");
     try {
       const form = new FormData(); form.set("restaurantId", restaurantId); form.set("original", file); form.set("display", file);

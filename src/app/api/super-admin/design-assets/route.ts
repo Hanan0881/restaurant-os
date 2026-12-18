@@ -7,11 +7,11 @@ const mimeExtensions: Record<string, string> = { "image/png": "png", "image/jpeg
 const ORIGINAL_BUCKET = "guest-design-originals";
 const DISPLAY_BUCKET = "product-images";
 
-function isImageSignature(bytes: Uint8Array, mime: string) {
-  if (mime === "image/png") return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-  if (mime === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  if (mime === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
-  return false;
+function detectImageMime(bytes: Uint8Array): keyof typeof mimeExtensions | null {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
 }
 
 async function validateRestaurant(auth: Exclude<Awaited<ReturnType<typeof authorizeSuperAdminApi>>, Response>, restaurantId: unknown) {
@@ -41,24 +41,25 @@ export async function POST(request: Request) {
     if (validation.error) return validation.error;
     if (!(original instanceof File) || !(display instanceof File) || !["photo", "cutout"].includes(String(displayMode))) return designManagementError("Upload the original image and choose its public photo or cutout presentation.", 400);
     if (original.size < 1 || original.size > MAX_FILE_BYTES || display.size < 1 || display.size > MAX_FILE_BYTES) return designManagementError("Each image must be smaller than 8 MB.", 413);
-    if (!mimeExtensions[original.type] || !mimeExtensions[display.type] || displayMode === "cutout" && !["image/png", "image/webp"].includes(display.type)) return designManagementError("Use PNG, JPEG, or WebP for the source photo and a transparent PNG or WebP for a cutout.", 415);
-
     const [originalBytes, displayBytes] = await Promise.all([original.arrayBuffer(), display.arrayBuffer()]);
-    if (!isImageSignature(new Uint8Array(originalBytes), original.type) || !isImageSignature(new Uint8Array(displayBytes), display.type)) return designManagementError("The uploaded file contents do not match the selected image types.", 415);
+    const originalMime = detectImageMime(new Uint8Array(originalBytes));
+    const displayMime = detectImageMime(new Uint8Array(displayBytes));
+    if (!originalMime || !displayMime) return designManagementError("This file is not a supported PNG, JPEG, or WebP image. Choose an image saved in one of those formats.", 415);
+    if (displayMode === "cutout" && !["image/png", "image/webp"].includes(displayMime)) return designManagementError("Cutouts must be transparent PNG or WebP images.", 415);
 
     // Independent random names and separate buckets prevent deriving the private
     // original object path from the public cutout URL.
-    const originalPath = `${ORIGINAL_BUCKET}/${validation.restaurantId}/${crypto.randomUUID()}.${mimeExtensions[original.type]}`;
-    const displayPath = `${validation.restaurantId}/guest-design/${crypto.randomUUID()}.${mimeExtensions[display.type]}`;
+    const originalPath = `${ORIGINAL_BUCKET}/${validation.restaurantId}/${crypto.randomUUID()}.${mimeExtensions[originalMime]}`;
+    const displayPath = `${validation.restaurantId}/guest-design/${crypto.randomUUID()}.${mimeExtensions[displayMime]}`;
     const originals = auth.service.storage.from(ORIGINAL_BUCKET);
     const publicImages = auth.service.storage.from(DISPLAY_BUCKET);
     const originalObjectPath = `${validation.restaurantId}/${originalPath.split("/").at(-1)}`;
     const { error: originalError } = await originals.upload(originalObjectPath, originalBytes, {
-      contentType: original.type, cacheControl: "3600", upsert: false,
+      contentType: originalMime, cacheControl: "3600", upsert: false,
     });
     if (originalError) return designManagementError("Could not store the private original design image. Confirm the private Guest Menu originals bucket is configured.", 503);
     uploadedOriginalPath = originalObjectPath;
-    const { error: displayError } = await publicImages.upload(displayPath, displayBytes, { contentType: display.type, cacheControl: "31536000", upsert: false });
+    const { error: displayError } = await publicImages.upload(displayPath, displayBytes, { contentType: displayMime, cacheControl: "31536000", upsert: false });
     if (displayError) {
       await originals.remove([uploadedOriginalPath]);
       uploadedOriginalPath = null;
