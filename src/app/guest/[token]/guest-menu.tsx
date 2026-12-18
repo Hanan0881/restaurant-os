@@ -866,21 +866,21 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         createPortal(
           <div
             onClick={() => { setMyOrderOpen(false); setCancelConfirm(false); }}
-            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4"
+            className="viewport-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-black/70"
           >
             <section
               role="dialog"
               aria-modal="true"
               aria-labelledby="my-order-title"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-6 shadow-2xl"
+              className="viewport-modal-panel my-auto w-full min-w-0 max-w-md overflow-y-auto rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-4 shadow-2xl sm:p-6"
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-xs font-bold uppercase tracking-widest text-[var(--muted)] [overflow-wrap:anywhere]">
                     Order #{order.order_number} · {tableLabel}
                   </p>
-                  <h2 id="my-order-title" className="mt-1 text-2xl font-black text-[var(--foreground)]">
+                  <h2 id="my-order-title" className="mt-1 break-words text-[clamp(1.25rem,6vw,1.5rem)] font-black leading-tight text-[var(--foreground)] [overflow-wrap:anywhere]">
                     {order.status === "Pending"
                       ? "Waiting for Review"
                       : order.status === "Preparing"
@@ -893,7 +893,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 <button
                   onClick={() => { setMyOrderOpen(false); setCancelConfirm(false); }}
                   aria-label="Close"
-                  className="rounded-full bg-[var(--theme-page-background)] px-3 py-1 font-bold text-[var(--foreground)]"
+                  className="ros-touch-target shrink-0 rounded-full bg-[var(--theme-page-background)] px-3 py-1 font-bold text-[var(--foreground)]"
                 >
                   ×
                 </button>
@@ -904,13 +904,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 {order.status === "Completed" ? (
                   <>
                     <p className="text-xs font-bold uppercase tracking-widest text-[var(--theme-primary)]">Status</p>
-                    <p className="mt-1 text-2xl font-black text-[var(--foreground)]">Order completed</p>
+                  <p className="mt-1 break-words text-xl font-black text-[var(--foreground)] sm:text-2xl">Order completed</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">Thank you. Your order is complete.</p>
                   </>
                 ) : order.status === "Ready" || order.status === "Served" ? (
                   <>
                     <p className="text-xs font-bold uppercase tracking-widest text-[var(--theme-primary)]">Status</p>
-                    <p className="mt-1 text-2xl font-black text-[var(--foreground)]">Your order is ready!</p>
+                  <p className="mt-1 break-words text-xl font-black text-[var(--foreground)] sm:text-2xl">Your order is ready!</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">Our staff is bringing it to your table.</p>
                   </>
                 ) : secondsLeft !== null && secondsLeft > 0 ? (
@@ -918,7 +918,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
                       Estimated Time Remaining
                     </p>
-                    <p className="mt-2 font-mono text-4xl font-black tracking-tight text-[var(--theme-button)]">
+                    <p className="mt-2 font-mono text-3xl font-black tracking-tight text-[var(--theme-button)] sm:text-4xl">
                       {formatTimer(secondsLeft)}
                     </p>
                     <p className="mt-1 text-xs text-[var(--muted)]">Set by kitchen staff</p>
@@ -931,7 +931,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 ) : (
                   <>
                     <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">Waiting for Kitchen</p>
-                    <p className="mt-1 text-lg font-extrabold text-[var(--foreground)]">
+                  <p className="mt-1 break-words text-base font-extrabold text-[var(--foreground)] sm:text-lg">
                       Your order is waiting for restaurant staff review…
                     </p>
                     <p className="mt-1 text-xs text-[var(--muted)]">
@@ -970,21 +970,27 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 {orderItemsExpanded ? "Hide order items" : "View order items"}
               </button>
               {orderItemsExpanded && (
-                <div className="mt-2 rounded-2xl border border-[var(--theme-button)]/20 bg-[var(--theme-page-background)] p-3" aria-label="Items in your order">
+                  <div className="mt-2 min-w-0 rounded-2xl border border-[var(--theme-button)]/20 bg-[var(--theme-page-background)] p-3" aria-label="Items in your order">
                   <p className="mb-2 text-sm font-black text-[var(--foreground)]">Items in your order</p>
                   {order.items?.length ? (
-                    <ul className="space-y-2">
+                    <>
+                      <ul className="space-y-2">
                       {order.items.map((item, index) => (
-                        <li key={`${item.name}-${item.size}-${item.modifier_summary}-${index}`} className="flex justify-between gap-3 text-sm">
-                          <span>
-                            <span className="font-bold">{item.quantity} × {item.name}</span>
+                      <li key={`${item.name}-${item.size}-${item.modifier_summary}-${index}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-sm sm:gap-3">
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            <span className="font-bold"><span className="whitespace-nowrap">{item.quantity} ×</span> {item.name}</span>
                             {item.size && <span className="block text-xs text-[var(--muted)]">{item.size}</span>}
                             {item.modifier_summary && <span className="block text-xs text-[var(--muted)]">{item.modifier_summary}</span>}
                           </span>
-                          <span className="shrink-0 font-semibold">{money(item.unit_price * item.quantity)}</span>
+                          <span className="shrink-0 whitespace-nowrap text-right text-xs font-semibold sm:text-sm">{money(item.unit_price * item.quantity)}</span>
                         </li>
                       ))}
-                    </ul>
+                      </ul>
+                      <div className="mt-3 flex min-w-0 items-start justify-between gap-2 border-t border-[var(--theme-border)]/20 pt-3 text-sm font-black sm:text-base">
+                        <span>Total</span>
+                        <span className="shrink-0 whitespace-nowrap text-right">{money(order.items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0))}</span>
+                      </div>
+                    </>
                   ) : (
                     <p className="text-xs text-[var(--muted)]">Item details are unavailable for this earlier order on this device.</p>
                   )}
