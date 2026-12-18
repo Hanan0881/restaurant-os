@@ -270,12 +270,22 @@
 .tortilla-menu .search-box-inline input {
   border: none;
   outline: none;
-  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--tortilla-input-color, var(--bg-chip));
+  border-radius: 10px;
   width: 100%;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--text-main);
+}
+
+.tortilla-menu .search-box-inline input::-webkit-search-decoration,
+.tortilla-menu .search-box-inline input::-webkit-search-cancel-button,
+.tortilla-menu .search-box-inline input::-webkit-search-results-button,
+.tortilla-menu .search-box-inline input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
 }
 
 .tortilla-menu .search-box-inline input::placeholder {

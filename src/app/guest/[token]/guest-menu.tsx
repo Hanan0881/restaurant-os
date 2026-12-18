@@ -79,6 +79,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [visitEnded, setVisitEnded] = useState(false);
   const [locationPermissionBlocked, setLocationPermissionBlocked] = useState(false);
   const [notice, setNotice] = useState("");
+  const [cartAnnouncement, setCartAnnouncement] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locationRequired, setLocationRequired] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
@@ -456,8 +457,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         : [...old, { item, size: chosenSize, price, quantity: qty, modifier_option_ids: modifierIds, modifier_summary: modifierSummary }];
     });
     setSelected(null);
-    setNotice(`${item.name} (${qty}) added to your order.`);
-    window.setTimeout(() => setNotice(""), 2200);
+    setCartAnnouncement(`${item.name} (${qty}) added to your order.`);
+    window.setTimeout(() => setCartAnnouncement(""), 2200);
   }
 
   function changeQuantity(itemId: number, itemSize: string, change: number, modifierIds: number[] = []) {
@@ -654,6 +655,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-0 text-[var(--guest-body-color)] ${cart.length === 0 ? "pb-8" : cartExpanded ? "pb-72" : "pb-32"}`}
     >
       {cartFlyLayer}
+      <p className="sr-only" role="status" aria-live="polite">{cartAnnouncement}</p>
       {error && locationPermissionBlocked && locationRequired ? (
         <div role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
           <p className="font-bold">Turn on location to place this QR order</p>
