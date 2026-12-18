@@ -148,13 +148,19 @@ export default function GuestMenuDesignStudio() {
   };
   const uploadImage = async (file: File, label: string) => {
     if (!restaurantId) throw new Error("Select a restaurant first.");
-    if (file.size < 1 || file.size > 8 * 1024 * 1024) throw new Error("Choose an image under 8 MB.");
+    if (file.size < 1 || file.size > 4 * 1024 * 1024) throw new Error("Choose an image under 4 MB.");
     setUploading(label); setUploadError("");
     try {
-      const form = new FormData(); form.set("restaurantId", restaurantId); form.set("original", file); form.set("display", file);
+      const form = new FormData(); form.set("restaurantId", restaurantId); form.set("original", file);
       form.set("displayMode", await containsTransparency(file) ? "cutout" : "photo");
       const response = await fetch("/api/super-admin/design-assets", { method: "POST", headers: { Authorization: `Bearer ${await getToken()}` }, body: form });
-      const result = await response.json() as { originalPath?: string; displayPath?: string; displayUrl?: string; error?: string };
+      const responseText = await response.text();
+      let result: { originalPath?: string; displayPath?: string; displayUrl?: string; error?: string };
+      try { result = JSON.parse(responseText) as typeof result; }
+      catch {
+        if (response.status === 413) throw new Error("The image upload exceeds the server request limit. Choose an image under 4 MB.");
+        throw new Error(`The upload endpoint returned an unreadable response (HTTP ${response.status}). Try again with a PNG, JPG, or WebP image.`);
+      }
       if (!response.ok || !result.originalPath || !result.displayPath || !result.displayUrl) throw new Error(result.error || "Could not upload the image.");
       return { originalPath: result.originalPath, displayPath: result.displayPath, imageUrl: result.displayUrl };
     } catch (cause) {

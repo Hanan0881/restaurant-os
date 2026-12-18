@@ -2,7 +2,9 @@ import { authorizeSuperAdminApi, designManagementError, isResponse } from "@/lib
 
 const RESTAURANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+// Keep one image request below common serverless request-body limits. The
+// image is copied into both storage locations after it reaches this endpoint.
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const mimeExtensions: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const ORIGINAL_BUCKET = "guest-design-originals";
 const DISPLAY_BUCKET = "product-images";
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
   const auth = await authorizeSuperAdminApi(request);
   if (isResponse(auth)) return auth;
   const contentLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > 18 * 1024 * 1024) return designManagementError("The image upload is too large.", 413);
+  if (Number.isFinite(contentLength) && contentLength > MAX_FILE_BYTES + 64 * 1024) return designManagementError("The image upload must be smaller than 4 MB.", 413);
 
   let uploadedOriginalPath: string | null = null;
   let uploadedDisplayPath: string | null = null;
@@ -35,13 +37,15 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const restaurantId = form.get("restaurantId");
     const original = form.get("original");
-    const display = form.get("display");
+    const submittedDisplay = form.get("display");
+    const display = submittedDisplay instanceof File ? submittedDisplay : original;
     const displayMode = form.get("displayMode");
     const validation = await validateRestaurant(auth, restaurantId);
     if (validation.error) return validation.error;
-    if (!(original instanceof File) || !(display instanceof File) || !["photo", "cutout"].includes(String(displayMode))) return designManagementError("Upload the original image and choose its public photo or cutout presentation.", 400);
+    if (!(original instanceof File) || !(display instanceof File) || submittedDisplay !== null && !(submittedDisplay instanceof File) || !["photo", "cutout"].includes(String(displayMode))) return designManagementError("Upload the original image and choose its public photo or cutout presentation.", 400);
     if (original.size < 1 || original.size > MAX_FILE_BYTES || display.size < 1 || display.size > MAX_FILE_BYTES) return designManagementError("Each image must be smaller than 8 MB.", 413);
-    const [originalBytes, displayBytes] = await Promise.all([original.arrayBuffer(), display.arrayBuffer()]);
+    const originalBytes = await original.arrayBuffer();
+    const displayBytes = display === original ? originalBytes : await display.arrayBuffer();
     const originalMime = detectImageMime(new Uint8Array(originalBytes));
     const displayMime = detectImageMime(new Uint8Array(displayBytes));
     if (!originalMime || !displayMime) return designManagementError("This file is not a supported PNG, JPEG, or WebP image. Choose an image saved in one of those formats.", 415);
