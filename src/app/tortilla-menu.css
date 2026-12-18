@@ -105,9 +105,8 @@
   align-items: center;
   justify-content: space-between;
   isolation: isolate;
-  padding: 16px 20px 10px;
-  background: rgba(250, 245, 237, 0.94);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(26px) saturate(1.85);
+  -webkit-backdrop-filter: blur(26px) saturate(1.85);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -1417,7 +1416,7 @@
 .tortilla-menu .table-number-heading { margin: 0; color: var(--brand-maroon); font-size: clamp(.65rem, 2.6vw, .85rem); text-align: center; }
 .tortilla-menu .menu-category-block { display: flex; flex-direction: column; gap: 8px; }
 .tortilla-menu .menu-category-heading { scroll-margin-top: 8rem; }
-.tortilla-menu .top-header { gap: .5rem; }
+.tortilla-menu .top-header { gap: 1rem; }
 .tortilla-menu .header-actions { gap: .45rem; }
 .tortilla-menu .header-actions .help-circle-btn { flex: 0 0 44px; width: 44px; height: 44px; }
 .tortilla-menu .header-actions .help-circle-btn span:first-child { font-size: 1rem; }

@@ -157,9 +157,11 @@ export default function TortillaGuestMenu({
     <RestaurantBackground imageUrl={design.pageBackground.imageUrl || RESTAURANT_OS_BACKGROUND_IMAGE} className={previewMode ? "tortilla-page-background tortilla-preview-background" : "tortilla-page-background"} />
     <div className="web-backdrop">
     <div className="app-shell" id="appShell">
-      <header className="top-header" style={{ backgroundColor: design.colors.header || theme?.surface || undefined }}>
+      <header className="top-header ros-glass-card relative isolate overflow-hidden mb-0 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-5 sm:px-6">
         {headerBackground.imageUrl && <div className="tortilla-header-background" aria-hidden="true"><Image src={headerBackground.imageUrl} alt="" fill unoptimized sizes="(max-width: 640px) 100vw, 540px" style={{ objectFit: headerBackground.size, objectPosition: `${headerBackground.alignment} ${headerBackground.position}` }} /></div>}
         {headerBackground.imageUrl && headerBackground.overlayMode !== "none" && headerBackground.overlayOpacity > 0 && <div className="tortilla-header-background-overlay" aria-hidden="true" style={{ backgroundColor: headerBackground.overlayColor, opacity: headerBackground.overlayOpacity }} />}
+        <div aria-hidden="true" className="page-heading-theme-overlay pointer-events-none absolute inset-0 z-0" />
+        <div aria-hidden="true" className="heading-glow page-heading-theme-glow pointer-events-none absolute -right-10 -top-16 z-0 h-44 w-56 rounded-full blur-3xl" />
         <button type="button" className="brand-lockup" style={{ alignItems: design.brand.logoAlignment === "left" ? "flex-start" : "center", textAlign: design.brand.logoAlignment }} onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" })} aria-label="Scroll to menu top">
           {design.brand.logoVisible && displayLogo && <span className="brand-logo-frame theme-logo-backplate"><Image src={displayLogo} alt={`${displayName} logo`} fill unoptimized sizes="48px" className="brand-logo" /></span>}
           <span className="brand-wordmark" style={{ fontSize: `${design.typography.headingSize}px`, color: design.colors.heading || undefined }}>{displayName}</span>
