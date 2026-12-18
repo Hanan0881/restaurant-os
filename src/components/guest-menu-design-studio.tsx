@@ -131,7 +131,10 @@ export default function GuestMenuDesignStudio() {
     setRestaurantId(id); setRestaurantName(""); setItems([]); setSavedDraft(null); setPreviewItem(null);
     if (id) void load(id); else { setLoading(false); setError(""); setNotice(""); }
   };
-  const update = (patch: Partial<GuestMenuDesignConfig>) => setDraft((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<GuestMenuDesignConfig>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setPreviewDraft(true);
+  };
   const updateBrand = (patch: Partial<GuestMenuDesignConfig["brand"]>) => update({ brand: { ...draft.brand, ...patch } });
   const updateAppearance = (patch: Partial<GuestMenuDesignConfig["appearance"]>) => update({ appearance: { ...draft.appearance, ...patch } });
   const updateColors = (patch: Partial<GuestMenuDesignConfig["colors"]>) => update({ colors: { ...draft.colors, ...patch } });
