@@ -63,6 +63,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const { restaurantName } = useRestaurantBranding();
   const [guestRestaurantName, setGuestRestaurantName] = useState("");
+  const [guestRestaurantLogoUrl, setGuestRestaurantLogoUrl] = useState("");
   const guestThemeOriginalRef = useRef<{ themeId: string | undefined; colorScheme: string; variables: Record<string, string> } | null>(null);
   const [tableName, setTableName] = useState("");
   const tableLabel = tableName || "Visit";
@@ -154,6 +155,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       if (!response.ok) throw new Error(data.error || "Could not open this table menu.");
       setTableName(data.table.name);
       setGuestRestaurantName(typeof data.restaurant_name === "string" && data.restaurant_name.trim() ? data.restaurant_name.trim() : restaurantName);
+      setGuestRestaurantLogoUrl(typeof data.restaurant_logo_url === "string" ? data.restaurant_logo_url : "");
       const publicTheme = data.guest_theme as { theme_id?: unknown; custom_theme?: unknown } | null;
       setGuestTheme(publicTheme ? resolveRestaurantTheme(publicTheme.theme_id, publicTheme.custom_theme) : null);
       const nextDesign = normalizeGuestMenuDesignConfig(data.guest_design);
@@ -659,6 +661,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           design={guestDesign}
           theme={guestTheme}
           restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}
+          restaurantLogoUrl={guestRestaurantLogoUrl}
           tableName={tableName}
           search={searchQuery}
           onSearchChange={setSearchQuery}

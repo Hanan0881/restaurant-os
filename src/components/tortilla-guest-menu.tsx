@@ -29,13 +29,14 @@ const ASSET = "/guest-menu/tortilla/assets/";
 const money = (value: number) => `Rs ${Number(value || 0).toLocaleString("en-PK")}`;
 
 export default function TortillaGuestMenu({
-  items, design, theme, restaurantName, tableName, search, onSearchChange, headerActions,
+  items, design, theme, restaurantName, restaurantLogoUrl = "", tableName, search, onSearchChange, headerActions,
   onOpenItem, onQuickAdd, onSelectCategory,
 }: {
   items: TortillaMenuItem[];
   design: GuestMenuDesignConfig;
   theme: RestaurantTheme | null;
   restaurantName: string;
+  restaurantLogoUrl?: string;
   tableName: string;
   search: string;
   onSearchChange: (value: string) => void;
@@ -50,6 +51,7 @@ export default function TortillaGuestMenu({
   const [reducedMotion, setReducedMotion] = useState(false);
   const bannerTouchStart = useRef<number | null>(null);
   const displayName = design.brand.displayName.trim() || restaurantName || "TORTILLA";
+  const displayLogo = restaurantLogoUrl || design.brand.logoUrl;
   const sourceCategories = useMemo(() => [...new Set(items.filter((item) => !item.deal_id).map((item) => item.category?.trim()).filter((category): category is string => Boolean(category)))], [items]);
   const categories = useMemo<CategoryTab[]>(() => {
     const custom = design.categories.mappings.filter((mapping) => mapping.enabled && !design.categories.hidden.includes(mapping.name));
@@ -152,7 +154,7 @@ export default function TortillaGuestMenu({
     <div className="app-shell" id="appShell">
       <header className="top-header" style={{ backgroundColor: design.colors.header || theme?.surface || undefined }}>
         <button type="button" className="brand-lockup" style={{ alignItems: design.brand.logoAlignment === "left" ? "flex-start" : "center", textAlign: design.brand.logoAlignment }} onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" })} aria-label="Scroll to menu top">
-          {design.brand.logoVisible && design.brand.logoUrl && <Image src={design.brand.logoUrl} alt={`${displayName} logo`} width={design.brand.logoWidth} height={48} unoptimized className="brand-logo" style={{ width: design.brand.logoWidth, maxWidth: "40vw" }} />}
+          {design.brand.logoVisible && displayLogo && <span className="brand-logo-frame theme-logo-backplate"><Image src={displayLogo} alt={`${displayName} logo`} fill unoptimized sizes="48px" className="brand-logo" /></span>}
           <span className="brand-wordmark" style={{ fontSize: `${design.typography.headingSize}px`, color: design.colors.heading || undefined }}>{displayName}</span>
           <span className="brand-swoosh" aria-hidden="true"><svg viewBox="0 0 180 12" fill="none"><path d="M4 3C55 9 125 9 176 3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/><path d="M24 8C65 11 115 11 156 8" stroke="var(--brand-terracotta)" strokeWidth="1.6" strokeLinecap="round"/></svg></span>
           <span className="brand-tagline">{design.brand.tagline}</span>

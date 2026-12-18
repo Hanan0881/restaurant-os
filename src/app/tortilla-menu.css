@@ -1344,7 +1344,8 @@
 
 /* Restaurant OS bindings for the original Antigravity composition. */
 .tortilla-menu .brand-lockup { border: 0; background: transparent; }
-.tortilla-menu .brand-logo { width: auto; max-width: 132px; max-height: 42px; object-fit: contain; }
+.tortilla-menu .brand-logo-frame { position: relative; display: block; width: 48px; height: 48px; flex: 0 0 48px; overflow: hidden; border-radius: 12px; padding: 4px; box-shadow: var(--shadow-card); }
+.tortilla-menu .brand-logo { width: 100%; height: 100%; border-radius: 8px; object-fit: contain; }
 .tortilla-menu .brand-wordmark { text-align: center; }
 .tortilla-menu .food-card-img-wrap { position: relative; }
 .tortilla-menu .food-card-img-wrap > img { position: absolute; inset: 0; }
