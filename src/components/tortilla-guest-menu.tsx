@@ -86,9 +86,7 @@ export default function TortillaGuestMenu({
     if (quickFilter === "deals" && !item.deal_id) return false;
     return !normalizedSearch || [item.name, item.description || "", item.category || ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch));
   }), [design.hiddenProductIds, items, normalizedSearch, quickFilter, selectedCategory]);
-  const groupedItems = selectedCategory?.id === "all" && !normalizedSearch && quickFilter === "all"
-    ? [...categories.filter((category) => category.id !== "all" && category.id !== "deals").map((category) => ({ name: category.name, items: shownItems.filter((item) => category.sourceCategories.includes(item.guest_menu_source_category || item.category)) })), ...(items.some((item) => item.deal_id) ? [{ name: "Deals", items: shownItems.filter((item) => item.deal_id) }] : [])].filter((group) => group.items.length)
-    : [{ name: selectedCategory?.name || "Menu", items: shownItems }];
+  const groupedItems = [{ name: selectedCategory?.id === "all" ? "" : selectedCategory?.name || "Menu", items: shownItems }];
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -204,7 +202,7 @@ export default function TortillaGuestMenu({
             {items.some((item) => item.modifier_groups?.length || item.price_medium != null || item.price_large != null || item.price_xl != null) && <button type="button" className={`filter-chip ${quickFilter === "customizable" ? "active" : ""}`} aria-pressed={quickFilter === "customizable"} onClick={() => setQuickFilter(quickFilter === "customizable" ? "all" : "customizable")}>Customizable</button>}
           </div>
           <div className="menu-list">
-            {groupedItems.map((group) => <div key={group.name} className="menu-category-block"><h3 className="menu-category-heading">{group.name}</h3><div className="menu-boxes-grid">{group.items.map((item) => <ProductCard key={item.id} item={item} onOpen={() => onOpenItem(item)} onAdd={() => onQuickAdd(item)} />)}</div></div>)}
+            {groupedItems.map((group) => <div key={group.name || "all-products"} className="menu-category-block">{group.name && <h3 className="menu-category-heading">{group.name}</h3>}<div className="menu-boxes-grid">{group.items.map((item) => <ProductCard key={item.id} item={item} onOpen={() => onOpenItem(item)} onAdd={() => onQuickAdd(item)} />)}</div></div>)}
             {!shownItems.length && <div className="empty-cart-box"><div className="emoji">🌮</div><p>{search.trim() ? "No dishes match your search." : "No dishes in this category yet."}</p></div>}
           </div>
         </section>}

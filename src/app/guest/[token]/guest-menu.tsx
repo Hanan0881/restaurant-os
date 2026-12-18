@@ -421,12 +421,21 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
 
   function quickAdd(item: Item) {
     if (!item.is_available) return;
+    if (item.deal_id) {
+      add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
+      return;
+    }
     const itemSizes = sizes(item);
     if (itemSizes.length > 1 || item.modifier_groups?.length) {
       openItemDetail(item);
       return;
     }
-    add(item, "", item.deal_price ?? priceAfterDiscount(Number(item.price), item.discount_percentage));
+    const onlySize = itemSizes[0];
+    if (!onlySize) {
+      setError(`${item.name} does not have a valid online price. Please ask restaurant staff for help.`);
+      return;
+    }
+    add(item, onlySize.name === "Small" ? "" : onlySize.name, onlySize.price);
   }
 
   function openItemDetail(item: Item) {
@@ -833,12 +842,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
               {/* Add to Order CTA */}
               {(() => {
                 const itemSizes = sizes(selected);
-                const activePrice =
-                  itemSizes.length > 1
-                    ? itemSizes.find((s) => s.name === size)?.price || 0
-                    : selected.deal_price ?? priceAfterDiscount(Number(selected.price), selected.discount_percentage);
+                const activeSize = itemSizes.length > 1 ? itemSizes.find((s) => s.name === size) : itemSizes[0];
+                const activePrice = selected.deal_price ?? activeSize?.price ?? 0;
                 const finalPrice = Number((activePrice + selectedModifierExtra).toFixed(2));
-                const isDisabled = (itemSizes.length > 1 && !size) || Boolean(missingRequiredModifierGroup);
+                const isDisabled = !activeSize || (itemSizes.length > 1 && !size) || Boolean(missingRequiredModifierGroup);
                 const buttonLabel = itemSizes.length > 1 && !size
                   ? "Choose a size"
                   : missingRequiredModifierGroup
@@ -851,7 +858,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                   <button
                     type="button"
                     disabled={isDisabled}
-                    onClick={() => add(selected, itemSizes.length > 1 ? size : "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
+                    onClick={() => add(selected, itemSizes.length > 1 ? size : activeSize?.name === "Small" ? "" : activeSize?.name || "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
                     className="ros-touch-target mt-4 w-full rounded-2xl bg-[var(--theme-button)] py-3.5 text-sm font-black text-[var(--theme-button-text)] shadow-lg disabled:opacity-40"
                   >
                     {buttonLabel}
