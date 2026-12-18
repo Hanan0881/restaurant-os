@@ -1364,7 +1364,8 @@
 .tortilla-menu .hero-visual img { max-width: 100%; }
 .tortilla-menu .hero-visual { min-height: 150px; }
 .tortilla-menu .tortilla-header-cart,
-.tortilla-menu .tortilla-order-status { min-height: 44px; border: 1px solid var(--border-warm); border-radius: var(--radius-pill); background: var(--bg-card); color: var(--brand-maroon); padding: .55rem .8rem; font-size: .8rem; font-weight: 800; box-shadow: var(--shadow-card); white-space: nowrap; }
+.tortilla-menu .tortilla-order-status { min-height: 44px; border: 1px solid var(--border-warm); border-radius: var(--radius-pill); background: var(--bg-card); color: var(--brand-maroon); padding: .55rem .8rem; font-size: .8rem; font-weight: 800; box-shadow: var(--shadow-card); }
+.tortilla-menu .tortilla-order-status { display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: .4rem; white-space: normal; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
 .tortilla-menu .tortilla-order-status { color: var(--text-main); }
 .tortilla-menu .menu-subtitle { margin-top: 2px; color: var(--text-muted); font-size: 10px; }
 .tortilla-menu .empty-cart-box { border: 1px solid var(--border-warm); border-radius: var(--radius-lg); background: var(--bg-card); padding: 2rem 1rem; text-align: center; color: var(--text-muted); }
@@ -1384,11 +1385,19 @@
 .tortilla-menu .header-actions .help-circle-btn { flex: 0 0 44px; width: 44px; height: 44px; }
 .tortilla-menu .header-actions .help-circle-btn span:first-child { font-size: 1rem; }
 .tortilla-menu .app-shell { overflow: clip; }
+@media (max-width: 640px) {
+  .tortilla-menu .top-header { flex-wrap: wrap; }
+  .tortilla-menu .brand-lockup { flex: 1 1 100%; min-width: 0; }
+  .tortilla-menu .header-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
+  .tortilla-menu .header-actions > * { min-width: 0; }
+  .tortilla-menu .header-actions .help-circle-btn { flex: 0 0 44px; }
+  .tortilla-menu .tortilla-header-cart { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .25rem; min-width: 64px; }
+  .tortilla-menu .tortilla-order-status { flex: 1 1 140px; max-width: none; padding-inline: .6rem; font-size: clamp(.68rem, 2.8vw, .8rem); }
+}
 @media (max-width: 380px) {
   .tortilla-menu .app-content { padding-inline: 14px; }
   .tortilla-menu .hero-card { grid-template-columns: minmax(0, 1fr) minmax(90px, .72fr); padding-inline: 14px; }
   .tortilla-menu .hero-title { font-size: 22px !important; }
   .tortilla-menu .hero-visual img { width: 116px; height: 116px; }
   .tortilla-menu .header-actions { gap: .25rem; }
-  .tortilla-menu .tortilla-order-status { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 }

@@ -965,9 +965,12 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 type="button"
                 onClick={() => setOrderItemsExpanded((expanded) => !expanded)}
                 aria-expanded={orderItemsExpanded}
-                className="mt-2 w-full rounded-xl px-3 py-2 text-xs font-bold text-[var(--theme-border)] underline decoration-[var(--theme-button)]/40 underline-offset-2 transition hover:bg-[var(--theme-button)]/10"
+                className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--theme-border)]/45 bg-[var(--theme-nested-surface)] px-3 py-2 text-sm font-bold text-[var(--foreground)] shadow-sm transition hover:border-[var(--theme-button)]/60 hover:bg-[var(--theme-button)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-button)]"
               >
                 {orderItemsExpanded ? "Hide order items" : "View order items"}
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className={`h-4 w-4 shrink-0 transition-transform ${orderItemsExpanded ? "rotate-180" : ""}`}>
+                  <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
               {orderItemsExpanded && (
                   <div className="mt-2 min-w-0 rounded-2xl border border-[var(--theme-button)]/20 bg-[var(--theme-page-background)] p-3" aria-label="Items in your order">
