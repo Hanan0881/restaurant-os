@@ -3,9 +3,20 @@ import { GUEST_MENU_LAYOUTS, getGuestMenuAssetPlacement, TORTILLA_GUEST_MENU_LAY
 
 export const GUEST_MENU_SECTIONS = ["hero", "categories", "search", "products"] as const;
 export type GuestMenuSectionId = (typeof GUEST_MENU_SECTIONS)[number];
+export type GuestMenuHeaderBackground = {
+  imageUrl: string;
+  originalPath?: string;
+  displayPath?: string;
+  size: "cover" | "contain";
+  position: "center" | "top" | "bottom";
+  alignment: "left" | "center" | "right";
+  overlayMode: "none" | "dark" | "light" | "custom";
+  overlayColor: string;
+  overlayOpacity: number;
+};
 export type GuestMenuDesignSurface = {
   version: 1;
-  brand: { displayName: string; tagline: string; heroHeading: string; heroDescription: string; logoUrl: string; logoVisible: boolean; originalPath?: string; displayPath?: string; logoWidth: number; logoAlignment: "left" | "center"; headerLayout: "compact" | "hero" | "brand" };
+  brand: { displayName: string; tagline: string; heroHeading: string; heroDescription: string; logoUrl: string; logoVisible: boolean; originalPath?: string; displayPath?: string; logoWidth: number; logoAlignment: "left" | "center"; headerLayout: "compact" | "hero" | "brand"; headerBackground: GuestMenuHeaderBackground };
   typography: { headingFont: string; bodyFont: string; headingSize: number; sectionHeadingSize: number; productNameSize: number; descriptionSize: number; priceSize: number; weight: number; lineHeight: number; letterSpacing: number; alignment: "left" | "center" };
   colors: { page: string; header: string; hero: string; section: string; card: string; input: string; heading: string; body: string; muted: string; product: string; price: string; button: string; buttonText: string; border: string; navigation: string; accent: string };
   sections: Record<GuestMenuSectionId, { enabled: boolean; title: string; description: string; background: string; spacing: number; alignment: "left" | "center" }>;
@@ -30,7 +41,7 @@ export type GuestMenuDesignConfig = GuestMenuDesignSurface & {
 
 export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
   version: 1,
-  brand: { displayName: "", tagline: "Real California Burritos & Tacos", heroHeading: "FRESH. CALIFORNIAN. FEARLESS.", heroDescription: "Burritos, tacos and bowls made your way.", logoUrl: "", logoVisible: true, logoWidth: 118, logoAlignment: "left", headerLayout: "brand" },
+  brand: { displayName: "", tagline: "Real California Burritos & Tacos", heroHeading: "FRESH. CALIFORNIAN. FEARLESS.", heroDescription: "Burritos, tacos and bowls made your way.", logoUrl: "", logoVisible: true, logoWidth: 118, logoAlignment: "left", headerLayout: "brand", headerBackground: { imageUrl: "", size: "cover", position: "center", alignment: "center", overlayMode: "none", overlayColor: "#000000", overlayOpacity: 0 } },
   typography: { headingFont: "system", bodyFont: "system", headingSize: 30, sectionHeadingSize: 22, productNameSize: 16, descriptionSize: 13, priceSize: 16, weight: 700, lineHeight: 1.45, letterSpacing: 0, alignment: "left" },
   colors: { page: "", header: "", hero: "", section: "", card: "", input: "", heading: "", body: "", muted: "", product: "", price: "", button: "", buttonText: "", border: "", navigation: "", accent: "" },
   sections: {
@@ -82,6 +93,7 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
   const input = value as Record<string, unknown>;
   const record = (candidate: unknown) => candidate && typeof candidate === "object" && !Array.isArray(candidate) ? candidate as Record<string, unknown> : {};
   const brand = record(input.brand);
+  const rawHeaderBackground = record(brand.headerBackground);
   const typography = record(input.typography);
   const colors = record(input.colors);
   const sections = record(input.sections);
@@ -173,6 +185,17 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
       ...(typeof brand.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(brand.displayPath) ? { displayPath: brand.displayPath } : {}),
       logoWidth: safeNumber(brand.logoWidth, 64, 24, 180), logoAlignment: safeChoice(brand.logoAlignment, ["left", "center"] as const, "left"),
       headerLayout: safeChoice(brand.headerLayout, ["compact", "hero", "brand"] as const, "compact"),
+      headerBackground: {
+        imageUrl: safeAssetUrl(rawHeaderBackground.imageUrl),
+        ...(typeof rawHeaderBackground.originalPath === "string" && /^guest-design-originals\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(rawHeaderBackground.originalPath) ? { originalPath: rawHeaderBackground.originalPath } : {}),
+        ...(typeof rawHeaderBackground.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(rawHeaderBackground.displayPath) ? { displayPath: rawHeaderBackground.displayPath } : {}),
+        size: safeChoice(rawHeaderBackground.size, ["cover", "contain"] as const, "cover"),
+        position: safeChoice(rawHeaderBackground.position, ["center", "top", "bottom"] as const, "center"),
+        alignment: safeChoice(rawHeaderBackground.alignment, ["left", "center", "right"] as const, "center"),
+        overlayMode: safeChoice(rawHeaderBackground.overlayMode, ["none", "dark", "light", "custom"] as const, "none"),
+        overlayColor: safeColor(rawHeaderBackground.overlayColor, "#000000"),
+        overlayOpacity: safeNumber(rawHeaderBackground.overlayOpacity, 0, 0, 1),
+      },
     },
     typography: {
       headingFont: safeChoice(typography.headingFont, CSS_FONT_NAMES, "system"), bodyFont: safeChoice(typography.bodyFont, CSS_FONT_NAMES, "system"),
@@ -228,7 +251,12 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
 export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
   const publicSurface = (surface: GuestMenuDesignSurface) => ({
     ...surface,
-    brand: { ...surface.brand, originalPath: undefined, displayPath: undefined },
+    brand: {
+      ...surface.brand,
+      originalPath: undefined,
+      displayPath: undefined,
+      headerBackground: { ...surface.brand.headerBackground, originalPath: undefined, displayPath: undefined },
+    },
     categories: { ...surface.categories, mappings: surface.categories.mappings.map(({ id, name, icon, imageUrl, sourceCategories, enabled }) => ({ id, name, icon, imageUrl, sourceCategories, enabled })) },
     banners: surface.banners.map(({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor }) => ({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor })),
     productOverrides: Object.fromEntries(Object.entries(surface.productOverrides).map(([id, item]) => [id, {

@@ -91,12 +91,35 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  isolation: isolate;
   padding: 16px 20px 10px;
   background: rgba(250, 245, 237, 0.94);
   backdrop-filter: blur(8px);
   position: sticky;
   top: 0;
   z-index: 20;
+}
+
+.tortilla-menu .tortilla-header-background,
+.tortilla-menu .tortilla-header-background-overlay {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tortilla-menu .tortilla-header-background img {
+  object-position: center;
+}
+
+.tortilla-menu .tortilla-header-background-overlay {
+  z-index: 1;
+}
+
+.tortilla-menu .top-header > .brand-lockup,
+.tortilla-menu .top-header > .header-actions {
+  position: relative;
+  z-index: 2;
 }
 
 .tortilla-menu .brand-lockup {
