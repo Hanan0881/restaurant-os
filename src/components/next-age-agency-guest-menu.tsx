@@ -330,7 +330,7 @@ function AgencyProductCard({ item, quantity, onOpen, onAdd, onRemove }: { item: 
   const price = Number(item.deal_price ?? priceAfterDiscount(original, item.discount_percentage));
   return <article className="food-card" aria-label={`${item.name}, ${formatMoney(price)}`}>
     <button type="button" className="naa-card-open" onClick={onOpen} aria-label={`View ${item.name} details`}>
-      <span className="food-img-wrap">{item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" /> : <img src={`${assetRoot}quesadilla.svg`} alt="" loading="lazy" />}</span>
+      <ProductCardImage src={item.image_url || `${assetRoot}quesadilla.svg`} alt={item.name} />
       <span className="discount-slot">{item.discount_percentage > 0 && <span className="discount-badge">-{Math.round(item.discount_percentage)}%</span>}</span>
       <span className="food-title">{item.name}</span><span className="food-subtitle">{item.description || item.category}</span>
     </button>
@@ -338,6 +338,83 @@ function AgencyProductCard({ item, quantity, onOpen, onAdd, onRemove }: { item: 
       {quantity > 0 ? <button className="card-action-btn is-remove" type="button" onClick={onRemove} aria-label={`Remove one ${item.name}`}>−<span className="card-qty-tag">{quantity}</span></button> : <button className="card-action-btn is-add" type="button" disabled={!item.is_available} onClick={(event) => { event.stopPropagation(); onAdd(event.currentTarget); }} aria-label={`Add ${item.name}`}>{item.is_available ? "+" : "×"}</button>}
     </div>
   </article>;
+}
+
+function ProductCardImage({ src, alt }: { src: string; alt: string }) {
+  const frameRef = useRef<HTMLSpanElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [alphaBounds, setAlphaBounds] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [trimmedStyle, setTrimmedStyle] = useState<CSSProperties>();
+  const [corsFallback, setCorsFallback] = useState(false);
+
+  useEffect(() => {
+    const image = imageRef.current;
+    const frame = frameRef.current;
+    if (!image || !frame || !alphaBounds || !image.naturalWidth || !image.naturalHeight) {
+      setTrimmedStyle(undefined);
+      return;
+    }
+
+    const fitTransparentBounds = () => {
+      const { width, height } = frame.getBoundingClientRect();
+      if (!width || !height) return;
+      const scale = Math.max(width / (image.naturalWidth * alphaBounds.width), height / (image.naturalHeight * alphaBounds.height));
+      setTrimmedStyle({
+        position: "absolute",
+        width: image.naturalWidth * scale,
+        height: image.naturalHeight * scale,
+        maxWidth: "none",
+        left: -alphaBounds.left * image.naturalWidth * scale,
+        top: -alphaBounds.top * image.naturalHeight * scale,
+        objectFit: "fill",
+        objectPosition: "center",
+        borderRadius: 0,
+      });
+    };
+
+    fitTransparentBounds();
+    const observer = new ResizeObserver(fitTransparentBounds);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [alphaBounds]);
+
+  const detectTransparentPadding = () => {
+    const image = imageRef.current;
+    if (!image?.naturalWidth || !image.naturalHeight) return;
+    try {
+      // Sample a tiny bitmap only after lazy image load; no source pixels are changed or uploaded.
+      const canvas = document.createElement("canvas");
+      canvas.width = 48;
+      canvas.height = 48;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let left = canvas.width;
+      let top = canvas.height;
+      let right = -1;
+      let bottom = -1;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          if (pixels[(y * canvas.width + x) * 4 + 3] > 12) {
+            left = Math.min(left, x);
+            top = Math.min(top, y);
+            right = Math.max(right, x);
+            bottom = Math.max(bottom, y);
+          }
+        }
+      }
+      if (right < left || bottom < top) return;
+      const bounds = { left: left / canvas.width, top: top / canvas.height, width: (right - left + 1) / canvas.width, height: (bottom - top + 1) / canvas.height };
+      const hasUsefulTransparentMargin = bounds.left > 0.06 || bounds.top > 0.06 || bounds.left + bounds.width < 0.94 || bounds.top + bounds.height < 0.94;
+      setAlphaBounds(hasUsefulTransparentMargin ? bounds : null);
+    } catch {
+      // Cross-origin assets without canvas read permission keep their normal photo crop.
+      setAlphaBounds(null);
+    }
+  };
+
+  return <span ref={frameRef} className="food-img-wrap"><img key={corsFallback ? "no-cors" : "cors"} ref={imageRef} src={src} crossOrigin={corsFallback ? undefined : "anonymous"} alt={alt} loading="lazy" onLoad={detectTransparentPadding} onError={() => { if (!corsFallback) setCorsFallback(true); }} style={trimmedStyle} /></span>;
 }
 
 function hexWithAlpha(color: string, opacity: number) {
