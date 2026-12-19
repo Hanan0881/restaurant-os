@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* iOS Safari zooms focused text controls whose font size is below 16px. */
+.guest-item-description {
+  font-size: 16px;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
 :root {
   /* Shared responsive layout contract. Breakpoint changes stay mobile-first in Tailwind. */
   --layout-gutter: clamp(0.75rem, 2.2vw, 2rem);
