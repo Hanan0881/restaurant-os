@@ -58,15 +58,16 @@ export async function GET(request: Request) {
     const guestTheme = guest ? getLegacyGuestMenuTheme(guest.design_config, guest.layout_id, assignedGuestTheme || resolveRestaurantTheme("minimal-ivory")!) : null;
     const publishedLayoutId = normalizeGuestMenuLayoutId(guest?.layout_id);
     const layout = GUEST_MENU_LAYOUTS.find((item) => item.id === publishedLayoutId);
-    let guestMenuPreview: { restaurantName: string; restaurantLogoUrl: string; items: unknown[] } | undefined;
+    let guestMenuPreview: { restaurantName: string; restaurantLogoUrl: string; items: unknown[]; categories: string[] } | undefined;
     if (includePreview) {
-      const [{ data: settings, error: settingsError }, menuResult, modifierGroupsResult, modifierOptionsResult] = await Promise.all([
+      const [{ data: settings, error: settingsError }, menuResult, modifierGroupsResult, modifierOptionsResult, categoryResult] = await Promise.all([
         auth.service.from("restaurant_settings").select("restaurant_name, receipt_logo_url").eq("restaurant_id", restaurantId).maybeSingle(),
         auth.service.from("menu_items")
           .select("id, name, description, category, price, price_medium, price_large, price_xl, discount_percentage, image_url, is_available")
           .eq("restaurant_id", restaurantId).eq("is_available", true).order("category").order("name"),
         auth.service.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
         auth.service.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
+        auth.service.from("menu_categories").select("name").eq("restaurant_id", restaurantId).order("name"),
       ]);
       if (settingsError) {
         console.warn("[guest-menu-design-preview] Restaurant branding lookup failed; using the restaurant record name.", {
@@ -102,6 +103,7 @@ export async function GET(request: Request) {
         restaurantName: settings?.restaurant_name?.trim() || restaurant.name,
         restaurantLogoUrl: settings?.receipt_logo_url || "",
         items: menuItems,
+        categories: (categoryResult.data || []).map((row) => String(row.name)),
       };
     }
     return Response.json({

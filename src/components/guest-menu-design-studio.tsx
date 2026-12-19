@@ -19,7 +19,7 @@ type StudioResponse = {
   selectedRestaurant?: Restaurant;
   assignments?: { guestTheme?: { id: string; name: string; theme?: RestaurantTheme } | null; guestLayout?: { id: string; name: string } | null; guestDesign?: GuestMenuDesignConfig };
   draftGuestLayout?: { layout_id: string; design_config: GuestMenuDesignConfig; updated_at: string } | null;
-  guestMenuPreview?: { restaurantName: string; restaurantLogoUrl?: string; items: unknown[] };
+  guestMenuPreview?: { restaurantName: string; restaurantLogoUrl?: string; items: unknown[]; categories?: string[] };
   error?: string;
 };
 
@@ -82,6 +82,7 @@ export default function GuestMenuDesignStudio() {
   const [menuName, setMenuName] = useState("");
   const [menuLogoUrl, setMenuLogoUrl] = useState("");
   const [items, setItems] = useState<PreviewItem[]>([]);
+  const [menuCategories, setMenuCategories] = useState<string[]>([]);
   const [theme, setTheme] = useState<RestaurantTheme>(defaultTheme);
   const [hasAssignedTheme, setHasAssignedTheme] = useState(false);
   const [draft, setDraft] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
@@ -129,6 +130,7 @@ export default function GuestMenuDesignStudio() {
       setMenuName(data.guestMenuPreview?.restaurantName || selected?.name || "Restaurant");
       setMenuLogoUrl(data.guestMenuPreview?.restaurantLogoUrl || "");
       setItems(parsePreviewItems(data.guestMenuPreview?.items || []));
+      setMenuCategories(data.guestMenuPreview?.categories || []);
       setTheme(data.assignments?.guestTheme?.theme || defaultTheme);
       setHasAssignedTheme(Boolean(data.assignments?.guestTheme?.theme));
       setPublishedLayoutId(assignedLayout);
@@ -291,7 +293,7 @@ export default function GuestMenuDesignStudio() {
           <div className="space-y-3">
             <BrandingEditor design={editableDesign} theme={selectedLayoutTheme} updateBrand={updateBrand} updateColors={updateColors} updateDesign={update} uploadImage={uploadImage} uploading={uploading} items={items} />
             <BannerEditor design={editableDesign} layoutName={selectedLayoutName} update={update} uploadImage={uploadImage} uploading={uploading} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} />
-            <CategoryEditor design={editableDesign} update={update} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
+            <CategoryEditor design={editableDesign} update={update} categories={[...menuCategories, ...items.map((item) => item.category)].filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
             <ProductEditor design={editableDesign} items={items} updateProductOverride={updateProductOverride} update={update} uploadImage={uploadImage} uploading={uploading} />
             <VisualEditor design={editableDesign} layoutId={layoutId} updateColors={updateColors} updateAppearance={updateAppearance} theme={selectedLayoutTheme} themeOptions={themeOptions} update={update} />
           </div>

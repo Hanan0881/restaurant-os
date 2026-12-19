@@ -68,6 +68,11 @@ export default function MenuPage() {
   const [imagePreview, setImagePreview] = useState("");
   const [modifierGroups, setModifierGroups] = useState<ModifierDraft[]>([]);
   const [newCategory, setNewCategory] = useState("Burgers");
+  const [customCategory, setCustomCategory] = useState(false);
+  const [categoryName, setCategoryName] = useState("");
+  const [savedCategories, setSavedCategories] = useState<string[]>([]);
+  const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [categorySaving, setCategorySaving] = useState(false);
   const [showDealForm, setShowDealForm] = useState(false);
   const [editingDealId, setEditingDealId] = useState<number | null>(null);
   const [dealName, setDealName] = useState("");
@@ -120,6 +125,9 @@ export default function MenuPage() {
   async function loadItems() {
     setLoading(true);
     setError("");
+    const { data: categoryRows, error: categoryError } = await supabase.from("menu_categories").select("name").order("name");
+    if (categoryError) setError(`Could not load categories: ${categoryError.message}`);
+    setSavedCategories((categoryRows || []).map((row) => String(row.name)));
 
     const { data, error } = await supabase
       .from("menu_items")
@@ -165,8 +173,21 @@ export default function MenuPage() {
 
   const categories = [
     "All",
-    ...Array.from(new Set(items.map((item) => item.category))),
+    ...Array.from(new Set([...savedCategories, ...items.map((item) => item.category)])),
   ];
+  const itemCategories = Array.from(new Set([...savedCategories, ...items.map((item) => item.category)].filter(Boolean)));
+
+  async function saveCategory(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = categoryName.trim().replace(/\s+/g, " ");
+    if (!name || name.length > 80) { setError("Enter a category name of up to 80 characters."); return; }
+    if (itemCategories.some((entry) => entry.toLowerCase() === name.toLowerCase())) { setError("That category already exists."); return; }
+    setCategorySaving(true); setError("");
+    const { error } = await supabase.from("menu_categories").insert({ name });
+    setCategorySaving(false);
+    if (error) { setError(`Could not save category: ${error.message}`); return; }
+    setSavedCategories((current) => [...current, name]); setCategoryName(""); setShowCategoryForm(false);
+  }
 
   const filteredItems = items.filter((item) => {
     const matchesSearch = item.name
@@ -191,7 +212,8 @@ export default function MenuPage() {
     setImageUrl("");
     setImageFile(null);
     setImagePreview("");
-    setNewCategory("Burgers");
+    setNewCategory(itemCategories[0] || "");
+    setCustomCategory(false);
     setModifierGroups([]);
     setShowForm(true);
   }
@@ -209,6 +231,7 @@ export default function MenuPage() {
     setImageFile(null);
     setImagePreview(item.image_url || "");
     setNewCategory(item.category);
+    setCustomCategory(false);
     setModifierGroups([]);
     setShowForm(true);
     const { data: groups, error: groupsError } = await supabase.from("menu_item_modifier_groups").select("id, name, selection_mode, required").eq("menu_item_id", item.id).order("sort_order");
@@ -516,6 +539,7 @@ export default function MenuPage() {
             <h2 className="text-xl font-bold">Food Items</h2>
             <div className="flex flex-col gap-2 sm:flex-row">
               <button type="button" onClick={openAddForm} className="rounded-xl bg-[#99A269] px-5 py-3 text-sm font-semibold hover:bg-[#596333]">+ Add New Item</button>
+              <button type="button" onClick={() => { setError(""); setShowCategoryForm(true); }} className="rounded-xl border border-[#596333]/30 px-5 py-3 text-sm font-semibold">+ Add Category</button>
               <button type="button" onClick={openAddDealForm} className="rounded-xl border border-[#9f1d48]/25 bg-[#F5DDE6] px-5 py-3 text-sm font-semibold text-[#5e0d28] transition hover:-translate-y-0.5 hover:bg-[#f0c6d6]">+ Add New Deal</button>
             </div>
           </div>
@@ -638,6 +662,8 @@ export default function MenuPage() {
           </div>
         </div>
 
+        {showCategoryForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><form role="dialog" aria-modal="true" aria-labelledby="category-form-title" onSubmit={saveCategory} className="w-full max-w-sm rounded-2xl bg-[#FCFAF2] p-5 shadow-xl"><h2 id="category-form-title" className="text-xl font-bold">Add Category</h2><label className="mt-4 block text-sm">Category name<input autoFocus required maxLength={80} value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="e.g. Sandwich" className="mt-1 w-full rounded-xl border px-3 py-3" /></label>{error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}<div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => { setShowCategoryForm(false); setCategoryName(""); setError(""); }} className="px-3 py-2">Cancel</button><button type="submit" disabled={categorySaving} className="rounded-lg bg-[#596333] px-4 py-2 text-white disabled:opacity-50">{categorySaving ? "Saving…" : "Save category"}</button></div></form></div>}
+
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
@@ -734,21 +760,8 @@ export default function MenuPage() {
                 </div>
               </section>
 
-              <label className="mb-2 block text-sm text-[#6A695A]">Category</label>
-
-              <select
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                className="mb-6 w-full rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 outline-none"
-              >
-                {["Burgers", "Pizza", "Sides", "Drinks", "Desserts", "Other"].map(
-                  (cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  )
-                )}
-              </select>
+              <label htmlFor="item-category" className="mb-2 block text-sm text-[#6A695A]">Category</label>
+              {customCategory ? <div className="mb-6 flex gap-2"><input aria-label="New category name" value={categoryName} maxLength={80} onChange={(event) => setCategoryName(event.target.value)} className="min-w-0 flex-1 rounded-xl border px-3 py-2" /><button type="button" onClick={() => { setCustomCategory(false); setCategoryName(""); }} className="px-2 text-sm">Cancel</button><button type="button" disabled={categorySaving} onClick={async () => { const name = categoryName.trim().replace(/\s+/g, " "); if (!name) return; const existing = itemCategories.find((entry) => entry.toLowerCase() === name.toLowerCase()); if (existing) { setNewCategory(existing); setCustomCategory(false); setCategoryName(""); return; } setCategorySaving(true); const { error: saveError } = await supabase.from("menu_categories").insert({ name }); setCategorySaving(false); if (saveError) { setError(saveError.message); return; } setSavedCategories((current) => [...current, name]); setNewCategory(name); setCustomCategory(false); setCategoryName(""); }} className="rounded-lg bg-[#596333] px-3 text-white">Save</button></div> : <div className="mb-6 flex gap-2"><select id="item-category" required value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 outline-none"><option value="">Choose category</option>{itemCategories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}</select><button type="button" onClick={() => { setCategoryName(""); setCustomCategory(true); }} className="rounded-xl border px-3 text-sm font-semibold">+ New</button></div>}
 
               <div className="mb-6">
                 <label htmlFor="menu-item-image" className="mb-2 block text-sm text-[#6A695A]">
