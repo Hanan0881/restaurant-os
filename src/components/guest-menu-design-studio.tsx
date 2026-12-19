@@ -384,7 +384,12 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
   design: GuestMenuDesignConfig; update: (patch: Partial<GuestMenuDesignConfig>) => void; categories: string[];
   uploadImage: BrandingEditorProps["uploadImage"]; uploading: string;
 }) {
-  const mappings = design.categories.mappings;
+  const savedMappings = design.categories.mappings;
+  const mappedSources = new Set(savedMappings.flatMap((mapping) => mapping.sourceCategories.map((name) => name.toLocaleLowerCase())));
+  const mappings: typeof savedMappings = [...savedMappings, ...categories.filter((name) => !mappedSources.has(name.toLocaleLowerCase())).map((name) => ({
+    id: `source-${encodeURIComponent(name).replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 54)}`,
+    name, icon: "🌮", imageUrl: "", sourceCategories: [name], enabled: !design.categories.hidden.some((hidden) => hidden.toLocaleLowerCase() === name.toLocaleLowerCase()),
+  }))];
   const change = (index: number, patch: Partial<(typeof mappings)[number]>) => update({ categories: { ...design.categories, mappings: mappings.map((mapping, position) => position === index ? { ...mapping, ...patch } : mapping) } });
   return <details className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Categories &amp; product mapping</summary><p className="mt-2 text-xs text-[var(--muted)]">Categories map to actual Restaurant OS menu categories. Products and their prices remain the saved restaurant records.</p><label className={`${labelClass} mt-3 block max-w-sm`}>Category appearance<select className={fieldClass} value={design.categories.style} onChange={(event) => update({ categories: { ...design.categories, style: event.target.value as GuestMenuDesignConfig["categories"]["style"] } })}><option value="pills">Original category cards</option><option value="tabs">Soft tabs</option><option value="chips">Compact chips</option></select></label><div className="mt-3 space-y-3">
     {mappings.map((mapping, index) => <fieldset key={mapping.id} className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:grid-cols-2"><legend className="px-1 text-xs font-bold">Category {index + 1}</legend>
@@ -397,7 +402,7 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
       <p className="text-xs text-[var(--muted)] sm:col-span-2">Maps {mapping.sourceCategories.length} actual category{mapping.sourceCategories.length === 1 ? "" : "ies"}. No products are created.</p>
     </fieldset>)}
     <button type="button" className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm font-semibold" onClick={() => update({ categories: { ...design.categories, mappings: [...mappings, { id: crypto.randomUUID(), name: "New category", icon: "🌮", imageUrl: "", sourceCategories: [], enabled: true }] } })}>Add mapped category</button>
-    {!mappings.length && <p className="text-xs text-[var(--muted)]">The menu currently derives its category strip from the restaurant’s real menu categories. Add a mapping to rename, group, reorder, hide or add a category.</p>}
+    {!mappings.length && <p className="text-xs text-[var(--muted)]">No restaurant categories are available yet.</p>}
   </div></details>;
 }
 

@@ -59,10 +59,13 @@ export default function TortillaGuestMenu({
   const headerBackground = design.brand.headerBackground;
   const sourceCategories = useMemo(() => [...new Set(items.filter((item) => !item.deal_id).map((item) => item.category?.trim()).filter((category): category is string => Boolean(category)))], [items]);
   const categories = useMemo<CategoryTab[]>(() => {
-    const custom = design.categories.mappings.filter((mapping) => mapping.enabled && !design.categories.hidden.includes(mapping.name));
-    const dynamic = custom.length ? custom.map((mapping) => ({ ...mapping, sourceCategories: mapping.sourceCategories.filter((category) => sourceCategories.includes(category)) })) : sourceCategories
-      .filter((category) => !design.categories.hidden.includes(category))
-      .map((name) => ({ id: name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-"), name, icon: "🌮", imageUrl: "", sourceCategories: [name], enabled: true }));
+    const mappedSources = new Set(design.categories.mappings.flatMap((mapping) => mapping.sourceCategories.map((name) => name.toLocaleLowerCase())));
+    const custom = design.categories.mappings.filter((mapping) => mapping.enabled && !design.categories.hidden.includes(mapping.name))
+      .map((mapping) => ({ ...mapping, sourceCategories: mapping.sourceCategories.filter((category) => sourceCategories.some((source) => source.toLocaleLowerCase() === category.toLocaleLowerCase())) }))
+      .filter((mapping) => mapping.sourceCategories.length);
+    const dynamic = [...custom, ...sourceCategories
+      .filter((category) => !mappedSources.has(category.toLocaleLowerCase()) && !design.categories.hidden.includes(category))
+      .map((name) => ({ id: name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-"), name, icon: "🌮", imageUrl: "", sourceCategories: [name], enabled: true }))];
     const order = design.categories.order;
     const ordered = [...dynamic].sort((a, b) => {
       const left = order.indexOf(a.id), right = order.indexOf(b.id);

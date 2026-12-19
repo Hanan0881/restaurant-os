@@ -47,11 +47,10 @@ export default function NextAgeAgencyGuestMenu({
   const categories = useMemo<AgencyCategory[]>(() => {
     const defaults = design?.categories.mappings || [];
     const sourceNames = [...new Set(items.filter((item) => !item.deal_id).map((item) => (item.guest_menu_source_category || item.category)?.trim()).filter(Boolean))];
-    const mappedNames = new Set<string>();
+    const mappedNames = new Set(defaults.flatMap((mapping) => mapping.sourceCategories.map((name) => name.toLocaleLowerCase())));
     const mapped = defaults.filter((mapping) => mapping.enabled).flatMap((mapping) => {
       const matches = sourceNames.filter((name) => mapping.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
       if (!matches.length || design?.categories.hidden.some((hidden) => hidden.toLocaleLowerCase() === mapping.id.toLocaleLowerCase() || hidden.toLocaleLowerCase() === mapping.name.toLocaleLowerCase() || matches.some((name) => hidden.toLocaleLowerCase() === name.toLocaleLowerCase()))) return [];
-      matches.forEach((name) => mappedNames.add(name.toLocaleLowerCase()));
       return [{ id: mapping.id, name: mapping.name, image: mapping.imageUrl || categoryImage(matches[0]), icon: mapping.icon, mapped: true, sourceCategories: matches }];
     });
     const unmappedNames = [...new Set(items.filter((item) => !item.deal_id).map((item) => item.category?.trim()).filter(Boolean))];
