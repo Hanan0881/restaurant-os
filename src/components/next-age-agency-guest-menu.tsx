@@ -9,7 +9,7 @@ import { RESTAURANT_OS_BACKGROUND_IMAGE } from "@/lib/restaurant-background";
 import { DEFAULT_ANTIGRAVITY_GUEST_MENU_DESIGN, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
 import type { RestaurantTheme } from "@/lib/restaurant-themes";
 
-type AgencyCategory = { id: string; name: string; image: string; icon?: string; mapped?: boolean; sourceCategories?: string[] };
+type AgencyCategory = { id: string; name: string; image: string; icon?: string; customImage?: boolean; mapped?: boolean; sourceCategories?: string[] };
 const assetRoot = "/guest-menu/next-age-agency/assets/";
 const categoryImage = (name: string) => {
   const value = name.toLowerCase();
@@ -49,7 +49,7 @@ export default function NextAgeAgencyGuestMenu({
     const sourceNames = [...new Set(items.filter((item) => !item.deal_id).map((item) => (item.guest_menu_source_category || item.category)?.trim()).filter(Boolean))];
     const dynamic = sourceNames.map((name) => {
       const mapping = defaults.find((entry) => entry.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
-      return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, mapped: Boolean(mapping), sourceCategories: [name] };
+      return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, customImage: Boolean(mapping?.imageUrl), mapped: Boolean(mapping), sourceCategories: [name] };
     });
     let result: AgencyCategory[] = [
       { id: "all", name: "All", image: `${assetRoot}noodles.jpg` }, ...dynamic,
@@ -270,7 +270,7 @@ export default function NextAgeAgencyGuestMenu({
     const scale = Math.max(0.7, 1 - Math.abs(delta) * 0.085);
     const opacity = Math.abs(delta) > 2.15 ? Math.max(0, 1 - (Math.abs(delta) - 2.15) * 1.15) : Math.abs(delta) > 1.4 ? 1 - (Math.abs(delta) - 1.4) * 0.28 : 1;
     return <button type="button" key={category.id} className={`arc-cat-item${activeCategory === category.id ? " is-active" : ""}`} style={{ transform: `translate3d(calc(-50% + ${x}px), ${y}px, 0) scale(${scale})`, opacity, zIndex: Math.round(20 - Math.abs(delta) * 4), pointerEvents: opacity > .12 ? "auto" : "none" }} aria-label={category.name} aria-selected={activeCategory === category.id} role="option" onClick={() => { if (dragged) return; chooseCategory(category, index); }}>
-      <span className="arc-cat-ring">{category.mapped && !activeDesign.categories.mappings.find((mapping) => mapping.id === category.id)?.imageUrl ? <span aria-hidden="true">{category.icon || "🌮"}</span> : <img src={category.image} alt="" loading="lazy" draggable={false} />}</span><span className="arc-cat-label">{category.name}</span>
+      <span className="arc-cat-ring">{category.mapped && !category.customImage ? <span aria-hidden="true">{category.icon || "🌮"}</span> : <img src={category.image} alt="" loading="lazy" draggable={false} />}</span><span className="arc-cat-label">{category.name}</span>
     </button>;
   };
 

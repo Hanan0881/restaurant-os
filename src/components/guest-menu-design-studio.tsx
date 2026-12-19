@@ -401,6 +401,12 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
       <label className={labelClass}>Icon or emoji<input className={fieldClass} maxLength={8} value={mapping.icon} onChange={(event) => change(index, { icon: event.target.value })} /></label>
       <label className={labelClass}>Map to restaurant categories<select multiple className={`${fieldClass} min-h-24`} value={mapping.sourceCategories} onChange={(event) => change(index, { sourceCategories: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
       <label className={labelClass}>Category image<input className={fieldClass} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === mapping.id} onChange={(event) => { const file = event.currentTarget.files?.[0] || null; event.currentTarget.value = ""; if (file) void uploadImage(file, mapping.id).then((asset) => change(index, { imageUrl: asset.imageUrl, originalPath: asset.originalPath, displayPath: asset.displayPath })).catch(() => undefined); }} /></label>
+      {mapping.imageUrl && <div className="flex items-center gap-3 sm:col-span-2">
+        <span className="relative h-16 w-16 overflow-hidden rounded-full border border-[var(--theme-border)]">
+          <Image src={mapping.imageUrl} alt={`${mapping.name} category image`} fill unoptimized sizes="64px" className="object-cover" />
+        </span>
+        <button type="button" className="rounded-lg border border-[var(--theme-border)] px-3 py-2 text-xs" onClick={() => change(index, { imageUrl: "", originalPath: "", displayPath: "" })}>Remove image</button>
+      </div>}
       <p className="text-xs text-[var(--muted)] sm:col-span-2">Maps {mapping.sourceCategories.length} actual category{mapping.sourceCategories.length === 1 ? "" : "ies"}. No products are created.</p>
     </fieldset>)}
     <button type="button" className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm font-semibold" onClick={() => update({ categories: { ...design.categories, mappings: [...mappings, { id: crypto.randomUUID(), name: "New category", icon: "🌮", imageUrl: "", sourceCategories: [], enabled: true }] } })}>Add mapped category</button>
