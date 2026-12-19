@@ -1,0 +1,35 @@
+.guest-skeleton { min-height: 100vh; background: var(--theme-page-background, #f1efeb); padding: clamp(12px, 3vw, 32px); }
+.gs-inner { max-width: 1100px; margin: auto; }
+.gs-shape { display: block; position: relative; overflow: hidden; border-radius: 8px; background: #dcdad5; isolation: isolate; }
+.gs-shape::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.48) 50%, transparent 80%); transform: translateX(-100%); animation: guest-shimmer 1.65s ease-in-out infinite; }
+@keyframes guest-shimmer { to { transform: translateX(100%); } }
+.gs-brand { display: flex; align-items: center; gap: 12px; padding: 16px; background: #faf9f7; border-radius: 18px; margin-bottom: 22px; }
+.gs-brand > div { flex: 1; min-width: 0; }
+.gs-logo, .gs-action, .gs-add { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.gs-name { width: min(65%, 230px); height: 20px; margin-bottom: 8px; }
+.gs-caption { width: min(75%, 150px); height: 10px; }
+.gs-search { height: 46px; width: 100%; border-radius: 24px; margin-bottom: 22px; }
+.gs-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; background: #e4d9cf; border-radius: 22px; margin-bottom: 24px; min-height: 150px; }
+.gs-banner > div { flex: 1; }
+.gs-banner .gs-action { margin-top: 14px; width: 70px; height: 24px; border-radius: 20px; }
+.gs-banner-image { width: 32%; aspect-ratio: 1; border-radius: 16px; }
+.gs-categories { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 24px; }
+.gs-categories > div { flex: 1; min-width: 0; max-width: 110px; padding: 8px; border-radius: 14px; background: #faf9f7; display: grid; justify-items: center; gap: 8px; }
+.gs-category-image { width: min(100%, 40px); aspect-ratio: 1; border-radius: 50%; }
+.gs-section { margin: 20px 0 14px; }
+.gs-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(10px, 2vw, 20px); }
+.gs-card { min-width: 0; background: #faf9f7; border: 1px solid #e3e0da; border-radius: 20px; padding: clamp(9px, 2vw, 16px); }
+.gs-product-image { width: 100%; aspect-ratio: 1.18; border-radius: 14px; margin-bottom: 14px; }
+.gs-title { height: 15px; width: 75%; margin: 0 auto 8px; }
+.gs-card .gs-caption { margin: 0 auto; }
+.gs-card-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+.gs-price { width: 50px; height: 16px; }
+.gs-add { width: 32px; height: 32px; }
+.is-agency .gs-brand { max-width: 500px; margin: 0 auto 24px; border-radius: 28px; }
+.is-agency .gs-heading { max-width: 500px; margin: auto; }
+.is-agency .gs-heading .gs-name { height: 26px; margin-bottom: 14px; }
+.is-agency .gs-categories { background: #faf9f7; padding: 16px 6px; border-radius: 50% 50% 12px 12px / 24px 24px 12px 12px; }
+.is-agency .gs-categories > div { background: transparent; }
+.is-agency .gs-category-image { width: min(100%, 52px); }
+@media (min-width: 768px) { .gs-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media (prefers-reduced-motion: reduce) { .gs-shape::after { animation: none; } }

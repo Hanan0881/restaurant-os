@@ -27,40 +27,44 @@ export async function GET(request: Request) {
   if (!token || !/^[0-9a-f-]{36}$/i.test(token) || !sessionToken || !/^[0-9a-f-]{36}$/i.test(sessionToken)) return Response.json({ error: "Invalid table visit." }, { status: 400 });
   try {
     const supabase = serviceClient();
-    const { data, error } = await supabase.rpc("guest_menu_for_session", { p_qr_token: token, p_session_token: sessionToken });
+    const started = performance.now();
+    const timings: string[] = [];
+    async function measure<T>(name: string, request: PromiseLike<T>): Promise<T> {
+      const start = performance.now();
+      try { return await request; }
+      finally { timings.push(`${name};dur=${(performance.now() - start).toFixed(1)}`); }
+    }
+    const [{ data, error }, { data: qrContext, error: qrContextError }] = await Promise.all([
+      measure("menu_rpc", supabase.rpc("guest_menu_for_session", { p_qr_token: token, p_session_token: sessionToken })),
+      measure("qr_context", supabase.rpc("restaurant_settings_for_qr", { p_qr_token: token })),
+    ]);
     if (error) return Response.json({ error: error.message, code: /visit has ended/i.test(error.message) ? "VISIT_ENDED" : undefined }, { status: /visit has ended/i.test(error.message) ? 410 : 404 });
-    const { data: qrContext, error: qrContextError } = await supabase.rpc("restaurant_settings_for_qr", { p_qr_token: token });
     const qrSettings = Array.isArray(qrContext) ? qrContext[0] : null;
     if (qrContextError || !qrSettings?.restaurant_id) throw new Error("Could not identify the restaurant for this table QR.");
     const restaurantId = qrSettings.restaurant_id;
-    const [{ data: settings, error: settingsError }, { data: themeRow }] = await Promise.all([
+    const [{ data: settings, error: settingsError }, { data: themeRow },
+      { data: dealRows, error: dealRowsError }, { data: dealItemRows, error: dealItemRowsError },
+      { data: modifierGroups }, { data: modifierOptions }] = await measure("presentation", Promise.all([
       supabase.from("restaurant_settings").select("latitude, longitude, restaurant_name, receipt_logo_url")
         .eq("restaurant_id", restaurantId).maybeSingle(),
       supabase.from("restaurant_guest_themes").select("theme_id, custom_theme, layout_id, design_config")
         .eq("restaurant_id", restaurantId).maybeSingle(),
-    ]);
+      supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("restaurant_id", restaurantId).eq("is_available", true).order("name"),
+      supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity").eq("restaurant_id", restaurantId),
+      supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
+      supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
+    ]));
     // Keep the public menu available even if the settings read is temporarily
     // unavailable. In that case, require coordinates; the order RPC remains
     // the authoritative geofence check before any order can be created.
     const locationRequired = settingsError || (settings?.latitude != null && settings?.longitude != null);
     const items = Array.isArray(data?.items) ? data.items : [];
-    const [
-      { data: dealRows, error: dealRowsError },
-      { data: dealItemRows, error: dealItemRowsError },
-      { data: modifierGroups },
-      { data: modifierOptions },
-    ] = await Promise.all([
-      supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("restaurant_id", restaurantId).eq("is_available", true).order("name"),
-      supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity").eq("restaurant_id", restaurantId),
-      supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
-      supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
-    ]);
     if (dealRowsError || dealItemRowsError) {
       throw new Error(`Could not load guest menu deals: ${(dealRowsError || dealItemRowsError)?.message}`);
     }
     const dealMenuItemIds = Array.from(new Set((dealItemRows || []).map((row) => Number(row.menu_item_id)).filter((id) => Number.isFinite(id) && id > 0)));
     const { data: dealMenuItems, error: dealMenuItemsError } = dealMenuItemIds.length
-      ? await supabase.from("menu_items").select("id, name, price, is_available").eq("restaurant_id", restaurantId).in("id", dealMenuItemIds)
+      ? await measure("deal_items", supabase.from("menu_items").select("id, name, price, is_available").eq("restaurant_id", restaurantId).in("id", dealMenuItemIds))
       : { data: [], error: null };
     if (dealMenuItemsError) throw dealMenuItemsError;
     const menuItems = items as GuestMenuItem[];
@@ -117,7 +121,8 @@ export async function GET(request: Request) {
     const hidden = new Set(publishedSurface.hiddenProductIds);
     const publicItems = menuItemsWithPresentation.filter((item) => !hidden.has(String(item.id)));
     if (order.size) publicItems.sort((a, b) => (order.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER) - (order.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER));
-    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", restaurant_logo_url: settings?.receipt_logo_url || "", items: publicItems, location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null, published_layout_id: publishedLayout, guest_design: guestDesign }, { headers: { "Cache-Control": "no-store" } });
+    timings.push(`total;dur=${(performance.now() - started).toFixed(1)}`);
+    return Response.json({ ...data, restaurant_name: settings?.restaurant_name || "Restaurant OS", restaurant_logo_url: settings?.receipt_logo_url || "", items: publicItems, location_required: Boolean(locationRequired), guest_theme: guestTheme ? { theme_id: guestTheme.id, custom_theme: guestTheme.custom ? guestTheme : null } : null, published_layout_id: publishedLayout, guest_design: guestDesign }, { headers: { "Cache-Control": "no-store", "Server-Timing": timings.join(", ") } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load the menu." }, { status: 503 });
   }

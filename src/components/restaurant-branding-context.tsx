@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 
 export const RESTAURANT_WORKSPACE_CHANGED_EVENT = "restaurant-workspace-changed";
@@ -24,6 +25,7 @@ const defaultBranding: RestaurantBranding = {
 const RestaurantBrandingContext = createContext<RestaurantBranding>(defaultBranding);
 
 export function RestaurantBrandingProvider({ children }: { children: ReactNode }) {
+  const guestRoute = usePathname().startsWith("/guest/");
   const supabase = useMemo(() => createClient(), []);
   const [restaurantName, setRestaurantName] = useState(defaultBranding.restaurantName);
   const [restaurantLogoUrl, setRestaurantLogoUrl] = useState("");
@@ -31,6 +33,7 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
   const [headingImageOpacity, setHeadingImageOpacity] = useState(defaultBranding.headingImageOpacity);
 
   const refreshBranding = useCallback(async () => {
+    if (guestRoute) return;
     const { data, error } = await supabase.rpc("restaurant_branding_for_app");
     const row = !error && data ? (Array.isArray(data) ? data[0] : data) : null;
     if (row) {
@@ -55,7 +58,7 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
       const opacity = Number(settings.heading_background_opacity);
       setHeadingImageOpacity(Number.isFinite(opacity) ? Math.max(0, Math.min(50, opacity)) : 18);
     }
-  }, [supabase]);
+  }, [guestRoute, supabase]);
 
   useEffect(() => {
     void (async () => {

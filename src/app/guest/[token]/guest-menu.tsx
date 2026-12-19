@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
+import GuestMenuSkeleton from "@/components/guest-menu-skeleton";
 import NextAgeAgencyGuestMenu from "@/components/next-age-agency-guest-menu";
 import TortillaGuestMenu from "@/components/tortilla-guest-menu";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
@@ -65,6 +66,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId>(TORTILLA_GUEST_MENU_LAYOUT_ID);
   const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const { restaurantName } = useRestaurantBranding();
+  const [retryCount, setRetryCount] = useState(0);
   const [guestRestaurantName, setGuestRestaurantName] = useState("");
   const [guestRestaurantLogoUrl, setGuestRestaurantLogoUrl] = useState("");
   const guestThemeOriginalRef = useRef<{ themeId: string | undefined; colorScheme: string; variables: Record<string, string> } | null>(null);
@@ -145,11 +147,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   }, [sessionToken, token, visitEnded]);
 
   const loadMenu = useCallback(async () => {
+    if (!sessionToken || visitEnded) return;
     setLoading(true);
     setError("");
-    if (!sessionToken || visitEnded) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
     try {
-      const response = await fetch(`/api/guest/menu?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store" });
+      const response = await fetch(`/api/guest/menu?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store", signal: controller.signal });
       const data = await response.json();
       if (response.status === 410) {
         markVisitEnded();
@@ -157,7 +161,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       }
       if (!response.ok) throw new Error(data.error || "Could not open this table menu.");
       setTableName(data.table.name);
-      setGuestRestaurantName(typeof data.restaurant_name === "string" && data.restaurant_name.trim() ? data.restaurant_name.trim() : restaurantName);
+      setGuestRestaurantName(typeof data.restaurant_name === "string" && data.restaurant_name.trim() ? data.restaurant_name.trim() : "Restaurant OS");
       setGuestRestaurantLogoUrl(typeof data.restaurant_logo_url === "string" ? data.restaurant_logo_url : "");
       const publicTheme = data.guest_theme as { theme_id?: unknown; custom_theme?: unknown } | null;
       setGuestTheme(publicTheme ? resolveRestaurantTheme(publicTheme.theme_id, publicTheme.custom_theme) : null);
@@ -168,17 +172,19 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the menu.");
+      setError(controller.signal.aborted ? "The menu took too long to load. Please try again." : e instanceof Error ? e.message : "Could not load the menu.");
     } finally {
+      window.clearTimeout(timeout);
       setLoading(false);
     }
-  }, [markVisitEnded, restaurantName, sessionToken, token, visitEnded]);
+  }, [markVisitEnded, sessionToken, token, visitEnded]);
 
   useEffect(() => {
+    void retryCount;
     void (async () => {
       await loadMenu();
     })();
-  }, [loadMenu]);
+  }, [loadMenu, retryCount]);
 
   useEffect(() => {
     if (!guestTheme) return;
@@ -645,6 +651,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     );
   }
 
+  if (!sessionToken && !sessionError) return <GuestMenuSkeleton />;
   if (!sessionToken) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
@@ -652,6 +659,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
           <h1 className="text-xl font-black">{sessionError ? "Could not open this table" : "Opening your table menu…"}</h1>
           <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{sessionError || "Connecting this page to the current table visit."}</p>
           {sessionError && <p className="mt-3 text-sm text-[var(--muted)]">Please ask a staff member for help, or scan the table QR again when the table is available.</p>}
+          {sessionError && <a className="mt-4 inline-block rounded-full bg-[var(--theme-button)] px-5 py-3 font-semibold text-[var(--theme-button-text)]" href={`/api/guest/start?token=${encodeURIComponent(token)}${preview ? "&preview=1" : ""}`}>Retry opening table</a>}
         </section>
       </main>
     );
@@ -671,7 +679,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         </div>
       ) : error ? <p role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p> : null}
       {notice && <p role="status" className="mx-auto my-3 max-w-xl rounded-xl border border-green-400/30 bg-green-500/10 p-3 text-sm text-green-800">{notice}</p>}
-      {loading ? <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div> : publishedLayoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? (
+      {loading ? <GuestMenuSkeleton layout={publishedLayoutId} /> : error && !items.length ? <div className="mx-auto max-w-md p-5 text-center"><button type="button" className="rounded-full bg-[var(--theme-button)] px-5 py-3 font-semibold text-[var(--theme-button-text)]" onClick={() => { setLoading(true); setRetryCount((count) => count + 1); }}>Retry loading menu</button></div> : publishedLayoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? (
         <NextAgeAgencyGuestMenu
           items={items.filter((item) => !guestDesign.hiddenProductIds.includes(String(item.id)))}
           restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}

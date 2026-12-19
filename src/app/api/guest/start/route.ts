@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   }
 
   const supabase = createClient(supabaseUrl, key, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data, error } = await supabase.rpc("start_guest_table_session", { p_qr_token: token });
+  const { data, error } = await supabase.rpc("start_guest_table_session", { p_qr_token: token })
+    .abortSignal(AbortSignal.timeout(20000));
   const visit = data?.[0]?.session_token;
   if (error || typeof visit !== "string") {
     const failedUrl = new URL(`/guest/${token}`, request.url);

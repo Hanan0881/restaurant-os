@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { RESTAURANT_WORKSPACE_CHANGED_EVENT } from "@/components/restaurant-branding-context";
 import { BUILT_IN_THEMES, DEFAULT_THEME_ID, isCustomRestaurantTheme, resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
 import { createClient } from "@/lib/supabase-browser";
@@ -23,6 +24,7 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
+  const guestRoute = usePathname().startsWith("/guest/");
   const supabase = useMemo(() => createClient(), []);
   const loadVersion = useRef(0);
   const [restaurantId, setRestaurantId] = useState("");
@@ -31,6 +33,7 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
   const [customThemes, setCustomThemes] = useState<RestaurantTheme[]>([]);
 
   const loadTenantTheme = useCallback(async () => {
+    if (guestRoute) return;
     const version = ++loadVersion.current;
     const { data, error } = await supabase.rpc("current_restaurant_id");
     if (version !== loadVersion.current) return;
@@ -76,7 +79,7 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     }
     setActiveThemeState(active);
     if (version === loadVersion.current) setTenantReady(true);
-  }, [supabase]);
+  }, [guestRoute, supabase]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadTenantTheme(); }, 0);
