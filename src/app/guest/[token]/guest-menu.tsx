@@ -712,8 +712,8 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       )}
       {!preview && <FloatingGuestCartButton count={count} targetRef={cartTargetRef} onOpen={() => setCartExpanded(true)} />}
       {createPortal(
-        <div className="naa-modal-backdrop viewport-modal-backdrop" hidden={!cartExpanded} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartExpanded(false); }}>
-          <section className="naa-bottom-sheet naa-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-cart-title">
+        cartExpanded ? <div className="naa-modal-backdrop viewport-modal-backdrop naa-cart-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartExpanded(false); }}>
+          <section className="naa-bottom-sheet naa-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-cart-title" style={{ display: "flex", visibility: "visible", opacity: 1, position: "relative", flexDirection: "column", width: "min(100%, 440px)", maxHeight: "calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom)))", background: "#fff", color: "#111113", zIndex: 1 }}>
             <div className="sheet-handle" />
             <div className="sheet-top-bar"><h3 id="naa-cart-title">Your Cart <span className="naa-cart-item-count">{count} {count === 1 ? "item" : "items"}</span></h3><button className="sheet-close-btn inline" type="button" onClick={() => setCartExpanded(false)} aria-label="Close cart">×</button></div>
             <div className="cart-scroll-body">
@@ -729,7 +729,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             </div>
             {cart.length > 0 && <footer className="cart-footer"><div className="summary-line"><span>Subtotal</span><span>{money(total)}</span></div><div className="summary-line total"><span>Total</span><span>{money(total)}</span></div><button type="button" disabled={submitting} onClick={() => void placeOrder()} className="btn-primary full-width">{submitting ? "Sending…" : `Place Table Order · ${money(total)}`}</button></footer>}
           </section>
-        </div>, document.body
+        </div> : null, document.body
       )}
 
       {/* Item Detail, Quantity & Order Modal */}
@@ -1057,11 +1057,9 @@ function FloatingGuestCartButton({ count, onOpen, targetRef }: { count: number; 
   const suppressClickRef = useRef(false);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
     dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDragging(true);
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
@@ -1069,7 +1067,11 @@ function FloatingGuestCartButton({ count, onOpen, targetRef }: { count: number; 
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-    drag.moved = true;
+    if (!drag.moved) {
+      drag.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDragging(true);
+    }
     const rect = event.currentTarget.getBoundingClientRect();
     const margin = 10;
     setPosition({
@@ -1084,6 +1086,12 @@ function FloatingGuestCartButton({ count, onOpen, targetRef }: { count: number; 
     if (drag.moved) {
       suppressClickRef.current = true;
       window.setTimeout(() => { suppressClickRef.current = false; }, 300);
+    } else if (event.pointerType !== "mouse") {
+      // Open directly for touch/pen so mobile browsers don't lose the tap
+      // when a draggable fixed button suppresses their synthesized click.
+      suppressClickRef.current = true;
+      window.setTimeout(() => { suppressClickRef.current = false; }, 300);
+      onOpen();
     }
     dragRef.current = null;
     setDragging(false);

@@ -1595,6 +1595,8 @@ body:has(.next-age-agency-menu:not(.naa-preview)) > .ros-global-background { dis
 .naa-modal-backdrop[hidden] { display: none; }
 .naa-bottom-sheet { display: flex; width: 100%; max-width: 440px; max-height: 88dvh; flex-direction: column; position: relative; overflow: hidden; border-radius: 28px 28px 0 0; background: #fff; color: #111113; box-shadow: 0 12px 30px rgba(17,17,19,.16); animation: sheetUp .24s cubic-bezier(.22,1,.36,1); }
 .naa-modal-backdrop.viewport-modal-backdrop .naa-bottom-sheet { border-radius: 28px; }
+.naa-cart-backdrop { z-index: 1200; }
+.naa-cart-backdrop .naa-cart-sheet { display: flex; visibility: visible; width: min(100%, 440px); max-height: calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); border-radius: 28px; animation: naa-item-modal-fade .16s ease-out both; }
 .naa-cart-sheet .sheet-handle { width: 42px; height: 4px; flex: 0 0 auto; margin: 10px auto 6px; border-radius: 99px; background: rgba(17,17,19,.14); }
 .naa-cart-sheet .sheet-top-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 14px; border-bottom: 1px solid rgba(17,17,19,.06); }
 .naa-cart-sheet .sheet-top-bar h3 { margin: 0; font-size: 18px; font-weight: 800; }
