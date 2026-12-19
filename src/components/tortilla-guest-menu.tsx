@@ -128,6 +128,7 @@ export default function TortillaGuestMenu({
     "--tortilla-image-fit": design.products.imageFit,
     "--tortilla-image-position": design.products.imagePosition,
     "--tortilla-grid-gap": `${design.products.spacing}px`,
+    "--tortilla-grid-columns": design.products.columns || 2,
     "--tortilla-card-radius": `${design.products.radius}px`,
     "--tortilla-text-align": design.typography.alignment,
     "--tortilla-image-ratio": design.products.imageAspectRatio === "layout" ? "1.08 / 1" : design.products.imageAspectRatio,

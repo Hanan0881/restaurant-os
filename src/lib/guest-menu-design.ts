@@ -33,7 +33,7 @@ export type GuestMenuDesignSurface = {
   productOverrides: Record<string, { name?: string; description?: string; category?: string; imageUrl?: string; originalPath?: string; displayPath?: string }>;
   productOrder: string[];
   hiddenProductIds: string[];
-  products: { imageAspectRatio: "layout" | "4 / 3" | "1 / 1" | "16 / 9" | "3 / 2"; imageFit: "cover" | "contain"; imagePosition: string; radius: number; spacing: number; shadow: "none" | "soft" | "raised"; imageTreatment: "standard" | "rounded" | "floating" };
+  products: { columns: 2 | 3 | 4; imageAspectRatio: "layout" | "4 / 3" | "1 / 1" | "16 / 9" | "3 / 2"; imageFit: "cover" | "contain"; imagePosition: string; radius: number; spacing: number; shadow: "none" | "soft" | "raised"; imageTreatment: "standard" | "rounded" | "floating" };
   appearance: { borderRadius: number; sectionGap: number; shadow: "none" | "soft" | "raised"; animationEnabled: boolean; animationStyle: "fade" | "lift" | "none" };
   floatingFoods: Array<{ id: string; url: string; displayMode?: "cutout" | "photo"; placementMode?: "auto" | "manual"; originalPath?: string; displayPath?: string; cutoutPath?: string; originalUrl?: string; alt: string; x: number; y: number; mobileX: number; mobileY: number; size: number; mobileSize: number; rotation: number; opacity: number; shadow: boolean; zIndex: number }>;
 };
@@ -67,7 +67,7 @@ export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
   productOverrides: {},
   productOrder: [],
   hiddenProductIds: [],
-  products: { imageAspectRatio: "layout", imageFit: "cover", imagePosition: "center", radius: 16, spacing: 16, shadow: "soft", imageTreatment: "standard" },
+  products: { columns: 2, imageAspectRatio: "layout", imageFit: "cover", imagePosition: "center", radius: 16, spacing: 16, shadow: "soft", imageTreatment: "standard" },
   appearance: { borderRadius: 20, sectionGap: 20, shadow: "soft", animationEnabled: true, animationStyle: "lift" },
   floatingFoods: [],
   layoutOverrides: {},
@@ -257,6 +257,7 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
     productOrder,
     hiddenProductIds,
     products: {
+      columns: products.columns === 3 || products.columns === 4 ? products.columns : 2,
       imageAspectRatio: safeChoice(products.imageAspectRatio, ["layout", "4 / 3", "1 / 1", "16 / 9", "3 / 2"] as const, "layout"),
       imageFit: safeChoice(products.imageFit, ["cover", "contain"] as const, "cover"), imagePosition: safeChoice(products.imagePosition, ["center", "top", "bottom"] as const, "center"),
       radius: safeNumber(products.radius, 16, 0, 40), spacing: safeNumber(products.spacing, 16, 4, 40),

@@ -1559,7 +1559,7 @@
 .next-age-agency-menu .search-section,
 .next-age-agency-menu .arc-dome-wrap,
 .next-age-agency-menu .products-surface { margin-bottom: var(--naa-section-gap, 0px); }
-.next-age-agency-menu .menu-grid { gap: var(--naa-product-gap, 14px); }
+.next-age-agency-menu .menu-grid { gap: var(--naa-product-gap, 14px); grid-template-columns: repeat(var(--naa-grid-columns, 2), minmax(0, 1fr)); }
 .next-age-agency-menu .food-card { border-radius: var(--naa-product-radius, var(--radius-card)); box-shadow: var(--naa-product-shadow, var(--shadow-card)); }
 .next-age-agency-menu .food-img-wrap { aspect-ratio: 1.18 / 1; }
 .next-age-agency-menu .food-img-wrap img { object-fit: var(--naa-image-fit, cover); object-position: var(--naa-image-position, center); }

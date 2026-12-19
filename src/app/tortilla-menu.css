@@ -1431,7 +1431,7 @@
 .tortilla-menu .food-card { min-height: 168px; }
 .tortilla-menu .food-card { border-radius: var(--tortilla-card-radius, var(--radius-xl)); background: var(--tortilla-card-color, var(--bg-card)); color: var(--tortilla-product-color, var(--text-main)); text-align: var(--tortilla-text-align, left); }
 .tortilla-menu .food-card-img-wrap { aspect-ratio: var(--tortilla-image-ratio, 1.08 / 1); }
-.tortilla-menu .menu-boxes-grid { gap: var(--tortilla-grid-gap, 9px); }
+.tortilla-menu .menu-boxes-grid { gap: var(--tortilla-grid-gap, 9px); grid-template-columns: repeat(var(--tortilla-grid-columns, 2), minmax(0, 1fr)); }
 .tortilla-menu .food-card-price { color: var(--tortilla-price-color, var(--brand-terracotta)); }
 .tortilla-menu .add-circle-btn { background: var(--tortilla-button-color, var(--brand-terracotta)); color: var(--tortilla-button-text, #fff); }
 .tortilla-menu .cat-tab { background: var(--tortilla-navigation-color, var(--bg-card)); }

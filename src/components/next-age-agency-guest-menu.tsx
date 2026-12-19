@@ -106,6 +106,7 @@ export default function NextAgeAgencyGuestMenu({
   });
   const visibleLogo = activeDesign.brand.logoVisible ? (activeDesign.brand.logoUrl || restaurantLogoUrl) : "";
   const rootStyle = {
+    "--naa-grid-columns": activeDesign.products.columns || 2,
     ...((activeDesign.colors.page || theme?.background) ? { "--bg-page": activeDesign.colors.page || theme?.background, "--bg-canvas": activeDesign.colors.page || theme?.background } : {}),
     ...((activeDesign.colors.body || theme?.text) ? { "--text-body": activeDesign.colors.body || theme?.text } : {}),
     ...((activeDesign.colors.heading || theme?.text) ? { "--text-dark": activeDesign.colors.heading || theme?.text } : {}),
