@@ -1,0 +1,1500 @@
+/* ==========================================================================
+   NEXT AGE AGENCY — Clean White Minimalist Table Menu
+   Inspired by the "Hungry? Order & Eat." layout with curved rotary wheel
+   ========================================================================== */
+
+.next-age-agency-menu {
+  --bg-page: #f5f5f7;
+  --bg-canvas: #ffffff;
+  --bg-surface: #f4f4f6;
+  --bg-dome: #f3f3f5;
+  --bg-card: #ffffff;
+  --text-dark: #111113;
+  --text-muted: #98989e;
+  --text-body: #55555b;
+  --accent-orange: #f06d3d;
+  --accent-orange-hover: #dc5b2b;
+  --accent-orange-soft: #fff1eb;
+  --border-subtle: rgba(17, 17, 19, 0.06);
+  --border-card: rgba(17, 17, 19, 0.045);
+  --shadow-soft: 0 4px 14px rgba(17, 17, 19, 0.05);
+  --shadow-card: 0 10px 26px rgba(17, 17, 19, 0.055);
+  --shadow-float: 0 12px 30px rgba(17, 17, 19, 0.16);
+  --radius-pill: 999px;
+  --radius-card: 22px;
+  --radius-box: 16px;
+}
+
+.next-age-agency-menu *,
+.next-age-agency-menu *::before,
+.next-age-agency-menu *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.next-age-agency-menu,
+.next-age-agency-menu {
+  margin: 0;
+  padding: 0;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-dark);
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+.next-age-agency-menu button,
+.next-age-agency-menu input,
+.next-age-agency-menu select {
+  font-family: inherit;
+}
+
+.next-age-agency-menu button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+
+.next-age-agency-menu img {
+  display: block;
+  max-width: 100%;
+}
+
+/* Shell */
+.next-age-agency-menu .page-backdrop {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  background: var(--bg-canvas);
+}
+
+.next-age-agency-menu .app-shell {
+  width: 100%;
+  max-width: 440px;
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+@media (min-width: 560px) {
+  .next-age-agency-menu .page-backdrop {
+    background: linear-gradient(180deg, #ececf0 0%, #f5f5f7 100%);
+    padding: 18px 16px;
+  }
+
+  .next-age-agency-menu .app-shell {
+    max-width: 430px;
+    border-radius: 36px;
+    overflow: hidden;
+    box-shadow: 0 24px 70px rgba(17, 17, 19, 0.11);
+    min-height: calc(100vh - 36px);
+  }
+}
+
+/* ==========================================================================
+   Top Header: Normal Brand Box (No BG Photo) + Bell + Cart
+   ========================================================================== */
+.next-age-agency-menu .top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 10px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+/* Clean normal card box matching the highlighted shape without burger BG */
+.next-age-agency-menu .brand-box {
+  flex: 1;
+  min-width: 0;
+  background: #f7f7f8;
+  border: 1px solid rgba(17, 17, 19, 0.08);
+  border-radius: 16px;
+  padding: 9px 14px 8px;
+  box-shadow: 0 4px 12px rgba(17, 17, 19, 0.035);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.next-age-agency-menu .brand-box:active {
+  transform: scale(0.985);
+  background: #f1f1f3;
+}
+
+.next-age-agency-menu .brand-box-name {
+  font-family: 'Oswald', 'Plus Jakarta Sans', sans-serif;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.65px;
+  color: var(--text-dark);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.next-age-agency-menu .brand-box-table {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-body);
+  letter-spacing: 0.15px;
+  margin-top: 2px;
+  opacity: 0.85;
+}
+
+.next-age-agency-menu .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.next-age-agency-menu .icon-circle-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+  display: grid;
+  place-items: center;
+  color: var(--text-dark);
+  position: relative;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.next-age-agency-menu .icon-circle-btn:hover {
+  background: #f8f8fa;
+}
+
+.next-age-agency-menu .icon-circle-btn:active {
+  transform: scale(0.92);
+}
+
+.next-age-agency-menu .icon-circle-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.next-age-agency-menu .help-dot {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-orange);
+  border: 1.5px solid #fff;
+}
+
+.next-age-agency-menu .help-dot[hidden] {
+  display: none;
+}
+
+.next-age-agency-menu .cart-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-orange);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(240, 109, 61, 0.35);
+}
+
+.next-age-agency-menu .cart-badge[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
+   Hero Headline ("Hungry? Order & Eat.") — Pushed slightly lower
+   ========================================================================== */
+.next-age-agency-menu .hero-heading-section {
+  padding: 26px 22px 16px;
+}
+
+.next-age-agency-menu .hero-headline {
+  margin: 0;
+  font-size: 27px;
+  line-height: 1.15;
+  letter-spacing: -0.55px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.next-age-agency-menu .headline-bold {
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.next-age-agency-menu .headline-soft {
+  font-weight: 400;
+  color: #9e9ea4;
+}
+
+/* ==========================================================================
+   Search Pill & Black Filter Circle Button
+   ========================================================================== */
+.next-age-agency-menu .search-section {
+  padding: 0 20px 18px;
+}
+
+.next-age-agency-menu .search-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.next-age-agency-menu .search-pill {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  background: var(--bg-canvas);
+  border: 1px solid rgba(17, 17, 19, 0.055);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(17, 17, 19, 0.05);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.next-age-agency-menu .search-pill:focus-within {
+  border-color: rgba(17, 17, 19, 0.18);
+  box-shadow: 0 10px 26px rgba(17, 17, 19, 0.08);
+}
+
+.next-age-agency-menu .search-icon {
+  width: 19px;
+  height: 19px;
+  color: #7e7e84;
+  flex-shrink: 0;
+}
+
+.next-age-agency-menu .search-pill input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-dark);
+}
+
+.next-age-agency-menu .search-pill input::placeholder {
+  color: #b1b1b7;
+}
+
+.next-age-agency-menu .clear-search-btn {
+  font-size: 19px;
+  line-height: 1;
+  color: #8f8f96;
+  padding: 0 2px;
+}
+
+.next-age-agency-menu .clear-search-btn[hidden] {
+  display: none;
+}
+
+.next-age-agency-menu .filter-circle-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #0f0f10;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  position: relative;
+  box-shadow: 0 8px 18px rgba(15, 15, 16, 0.2);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.next-age-agency-menu .filter-circle-btn:active {
+  transform: scale(0.92);
+}
+
+.next-age-agency-menu .filter-circle-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.next-age-agency-menu .filter-active-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-orange);
+  border: 2px solid #fff;
+}
+
+.next-age-agency-menu .filter-active-dot[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
+   Curved Arch Dome & True Circular Scrollable Category Wheel
+   ========================================================================== */
+.next-age-agency-menu .curved-catalog-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  margin-top: 2px;
+}
+
+.next-age-agency-menu .arc-dome-wrap {
+  position: relative;
+  height: 162px;
+  width: 100%;
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+/* Large smooth rounded grey dome arching upwards behind the wheel */
+.next-age-agency-menu .arc-dome-bg {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 158%;
+  height: 420px;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, #f1f1f3 0%, #f5f5f7 32%, #f4f4f6 100%);
+  pointer-events: none;
+}
+
+/* Inner subtle circular arch ring echoing the reference curve */
+.next-age-agency-menu .arc-dome-bg::after {
+  content: '';
+  position: absolute;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72%;
+  height: 360px;
+  border-radius: 50% 50% 0 0;
+  background: rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+}
+
+.next-age-agency-menu .arc-wheel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  outline: none;
+}
+
+.next-age-agency-menu .arc-wheel.is-dragging {
+  cursor: grabbing;
+}
+
+.next-age-agency-menu .arc-cat-item {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  padding: 0;
+  border: none;
+  background: transparent;
+  z-index: 2;
+}
+
+.next-age-agency-menu .arc-cat-ring {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #ffffff;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px rgba(17, 17, 19, 0.08);
+  border: 2px solid transparent;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.next-age-agency-menu .arc-cat-item.is-active .arc-cat-ring {
+  box-shadow: 0 12px 26px rgba(17, 17, 19, 0.13);
+  border-color: #ffffff;
+}
+
+.next-age-agency-menu .arc-cat-ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.next-age-agency-menu .arc-cat-ring img.is-cutout {
+  object-fit: contain;
+  transform: scale(1.08);
+}
+
+.next-age-agency-menu .arc-cat-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8f8f96;
+  line-height: 1.1;
+  white-space: nowrap;
+  position: relative;
+  padding-bottom: 6px;
+  transition: color 0.18s ease, font-weight 0.18s ease;
+  pointer-events: none;
+}
+
+.next-age-agency-menu .arc-cat-item.is-active .arc-cat-label {
+  color: var(--text-dark);
+  font-weight: 800;
+}
+
+.next-age-agency-menu .arc-cat-item.is-active .arc-cat-label::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--text-dark);
+}
+
+/* ==========================================================================
+   2-Column Product Cards Area (Clean white cards over soft neutral surface)
+   ========================================================================== */
+.next-age-agency-menu .products-surface {
+  flex: 1;
+  background: linear-gradient(180deg, #f4f4f6 0%, #f6f6f8 60%, #ffffff 100%);
+  padding: 6px 18px 34px;
+  position: relative;
+}
+
+.next-age-agency-menu .active-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.next-age-agency-menu .active-filter-bar[hidden] {
+  display: none;
+}
+
+.next-age-agency-menu .clear-filters-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-orange);
+}
+
+.next-age-agency-menu .menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.next-age-agency-menu .food-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-card);
+  padding: 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  min-width: 0;
+}
+
+.next-age-agency-menu .food-card:active {
+  transform: scale(0.975);
+}
+
+.next-age-agency-menu .food-img-wrap {
+  width: 100%;
+  aspect-ratio: 1.18 / 1;
+  border-radius: 16px;
+  background: #ffffff;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.next-age-agency-menu .food-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.next-age-agency-menu .food-img-wrap img.is-cutout {
+  object-fit: contain;
+  border-radius: 0;
+  padding: 2px;
+}
+
+/* Centered black discount badge right underneath image */
+.next-age-agency-menu .discount-slot {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -9px;
+  margin-bottom: 6px;
+  position: relative;
+  z-index: 2;
+}
+
+.next-age-agency-menu .discount-badge {
+  background: #0f0f10;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  letter-spacing: 0.2px;
+  box-shadow: 0 4px 10px rgba(15, 15, 16, 0.22);
+}
+
+.next-age-agency-menu .food-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dark);
+  text-align: center;
+  line-height: 1.24;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  width: 100%;
+  letter-spacing: -0.15px;
+}
+
+.next-age-agency-menu .food-subtitle {
+  margin: 2px 0 12px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.next-age-agency-menu .food-card-bottom {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding: 0 2px;
+}
+
+.next-age-agency-menu .food-price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  line-height: 1;
+}
+
+.next-age-agency-menu .food-price .currency {
+  color: var(--accent-orange);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.next-age-agency-menu .food-price .amount {
+  color: var(--text-dark);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+.next-age-agency-menu .card-action-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1;
+  flex-shrink: 0;
+  position: relative;
+  transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.next-age-agency-menu .card-action-btn.is-add {
+  background: #f5f5f7;
+  color: var(--text-dark);
+  border: 1px solid rgba(17, 17, 19, 0.06);
+}
+
+.next-age-agency-menu .card-action-btn.is-add:hover {
+  background: #ebebef;
+}
+
+/* Matches the solid black circular '-' button on added cards in the mockup */
+.next-age-agency-menu .card-action-btn.is-remove {
+  background: #0f0f10;
+  color: #ffffff;
+  box-shadow: 0 5px 12px rgba(15, 15, 16, 0.24);
+}
+
+.next-age-agency-menu .card-action-btn:active {
+  transform: scale(0.9);
+}
+
+.next-age-agency-menu .card-qty-tag {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--accent-orange);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #fff;
+}
+
+.next-age-agency-menu .empty-state-box {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 20px;
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.next-age-agency-menu .empty-state-box .emoji {
+  font-size: 40px;
+  margin-bottom: 8px;
+}
+
+.next-age-agency-menu .empty-state-box h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.next-age-agency-menu .empty-state-box p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Live Order Pill (only visible after placing an order)
+   ========================================================================== */
+.next-age-agency-menu .live-order-pill {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f0f10;
+  color: #fff;
+  border-radius: var(--radius-pill);
+  padding: 10px 18px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-shadow: var(--shadow-float);
+  z-index: 35;
+  white-space: nowrap;
+}
+
+.next-age-agency-menu .live-order-pill[hidden] {
+  display: none;
+}
+
+.next-age-agency-menu .pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #52e087;
+  box-shadow: 0 0 0 4px rgba(82, 224, 135, 0.25);
+}
+
+/* ==========================================================================
+   Shared Buttons
+   ========================================================================== */
+.next-age-agency-menu .btn-primary {
+  background: #0f0f10;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 13px 18px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 18px rgba(15, 15, 16, 0.16);
+  transition: transform 0.14s ease, background-color 0.15s ease;
+}
+
+.next-age-agency-menu .btn-primary:hover {
+  background: #232326;
+}
+
+.next-age-agency-menu .btn-primary:active {
+  transform: scale(0.98);
+}
+
+.next-age-agency-menu .btn-secondary {
+  background: var(--bg-surface);
+  color: var(--text-dark);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 12px 18px;
+  border-radius: var(--radius-pill);
+}
+
+.next-age-agency-menu .full-width {
+  width: 100%;
+}
+
+.next-age-agency-menu .flex-1 {
+  flex: 1;
+}
+
+/* ==========================================================================
+   Modals / Bottom Sheets (Clean Monochrome + Orange Accents)
+   ========================================================================== */
+.next-age-agency-menu .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 17, 19, 0.44);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 60;
+}
+
+.next-age-agency-menu .modal-backdrop[hidden] {
+  display: none;
+}
+
+.next-age-agency-menu .bottom-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88vh;
+  background: #ffffff;
+  border-radius: 28px 28px 0 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  animation: sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.next-age-agency-menu .compact-sheet {
+  padding: 10px 20px 32px;
+  overflow-y: auto;
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(42px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.next-age-agency-menu .sheet-handle {
+  width: 42px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(17, 17, 19, 0.14);
+  margin: 10px auto 6px;
+  flex-shrink: 0;
+}
+
+.next-age-agency-menu .sheet-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--text-dark);
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  box-shadow: var(--shadow-soft);
+}
+
+.next-age-agency-menu .sheet-close-btn.inline {
+  position: static;
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+.next-age-agency-menu .sheet-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0 14px;
+}
+
+.next-age-agency-menu .cart-sheet .sheet-top-bar {
+  padding: 6px 20px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.next-age-agency-menu .sheet-top-bar h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+/* Filter Modal */
+.next-age-agency-menu .filter-group {
+  margin-bottom: 18px;
+}
+
+.next-age-agency-menu .filter-group-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-body);
+  margin-bottom: 10px;
+}
+
+.next-age-agency-menu .filter-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.next-age-agency-menu .filter-chip {
+  padding: 9px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-body);
+  transition: all 0.16s ease;
+}
+
+.next-age-agency-menu .filter-chip.active {
+  background: #0f0f10;
+  color: #ffffff;
+}
+
+.next-age-agency-menu .filter-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* Item Customization Modal */
+.next-age-agency-menu .modal-item-hero {
+  height: 205px;
+  background: #f8f8fa;
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.next-age-agency-menu .modal-item-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.next-age-agency-menu .modal-item-hero img.is-cutout {
+  object-fit: contain;
+  background: #ffffff;
+  padding: 14px;
+}
+
+.next-age-agency-menu .modal-item-badges {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  display: flex;
+  gap: 6px;
+}
+
+.next-age-agency-menu .hot-badge {
+  background: var(--accent-orange);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.next-age-agency-menu .vegan-badge {
+  background: #23864f;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.next-age-agency-menu .modal-item-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.next-age-agency-menu .modal-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.next-age-agency-menu .modal-item-head h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.next-age-agency-menu .modal-item-price {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--accent-orange);
+}
+
+.next-age-agency-menu .modal-item-desc {
+  margin: 6px 0 16px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+
+.next-age-agency-menu .custom-group {
+  margin-bottom: 15px;
+}
+
+.next-age-agency-menu .custom-group-title {
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.next-age-agency-menu .custom-group-title span {
+  font-size: 10.5px;
+  color: var(--accent-orange);
+  background: var(--accent-orange-soft);
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.next-age-agency-menu .option-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.next-age-agency-menu .option-pill {
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1.5px solid transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.next-age-agency-menu .option-pill.selected {
+  border-color: #0f0f10;
+  background: #ffffff;
+  color: var(--text-dark);
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(17, 17, 19, 0.06);
+}
+
+.next-age-agency-menu .extras-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.next-age-agency-menu .extra-row {
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.next-age-agency-menu .extra-row input {
+  accent-color: #0f0f10;
+  width: 17px;
+  height: 17px;
+}
+
+.next-age-agency-menu .kitchen-note-input {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 13px;
+  outline: none;
+}
+
+.next-age-agency-menu .kitchen-note-input:focus {
+  border-color: rgba(17, 17, 19, 0.25);
+  background: #fff;
+}
+
+.next-age-agency-menu .modal-item-footer {
+  padding: 12px 20px 18px;
+  background: #ffffff;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.next-age-agency-menu .qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-pill);
+  padding: 8px 12px;
+  font-weight: 800;
+}
+
+.next-age-agency-menu .qty-stepper button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  font-size: 16px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(17, 17, 19, 0.06);
+}
+
+.next-age-agency-menu .add-to-cart-cta {
+  flex: 1;
+  background: #0f0f10;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 13px 16px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 18px rgba(15, 15, 16, 0.18);
+}
+
+/* ==========================================================================
+   Help / Table Service Modal (Call Waiter, Napkins, Bill, etc.)
+   ========================================================================== */
+.next-age-agency-menu .help-table-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.next-age-agency-menu .help-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.next-age-agency-menu .help-option-card {
+  background: var(--bg-surface);
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.next-age-agency-menu .help-option-card:active {
+  transform: scale(0.97);
+}
+
+.next-age-agency-menu .help-option-card.requested {
+  border-color: var(--accent-orange);
+  background: var(--accent-orange-soft);
+}
+
+.next-age-agency-menu .help-option-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #ffffff;
+  color: var(--text-dark);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(17, 17, 19, 0.05);
+}
+
+.next-age-agency-menu .help-option-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.next-age-agency-menu .help-option-card.requested .help-option-icon {
+  background: var(--accent-orange);
+  color: #ffffff;
+}
+
+.next-age-agency-menu .help-option-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.next-age-agency-menu .help-option-sub {
+  font-size: 11px;
+  color: var(--text-body);
+  line-height: 1.3;
+  opacity: 0.85;
+}
+
+.next-age-agency-menu .help-recent-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.next-age-agency-menu .help-recent-box[hidden] {
+  display: none;
+}
+
+.next-age-agency-menu .help-recent-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.next-age-agency-menu .help-log-item {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dark);
+  background: var(--bg-surface);
+  border-radius: 11px;
+  padding: 8px 11px;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ==========================================================================
+   Cart Sheet
+   ========================================================================== */
+.next-age-agency-menu .cart-scroll-body {
+  padding: 14px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.next-age-agency-menu .cart-item-row {
+  background: var(--bg-surface);
+  border-radius: 16px;
+  padding: 10px;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.next-age-agency-menu .cart-item-row img {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.next-age-agency-menu .cart-item-row img.is-cutout {
+  object-fit: contain;
+  padding: 3px;
+}
+
+.next-age-agency-menu .cart-item-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.next-age-agency-menu .cart-item-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.next-age-agency-menu .cart-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 2px 0 4px;
+}
+
+.next-age-agency-menu .cart-item-price {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-orange);
+}
+
+.next-age-agency-menu .cart-promo-row {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+
+.next-age-agency-menu .cart-promo-row input {
+  flex: 1;
+  padding: 10px 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 12.5px;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.next-age-agency-menu .cart-footer {
+  padding: 14px 20px 22px;
+  background: #ffffff;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.next-age-agency-menu .summary-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-body);
+  margin-bottom: 6px;
+}
+
+.next-age-agency-menu .summary-line.discount {
+  color: #1e824c;
+  font-weight: 700;
+}
+
+.next-age-agency-menu .summary-line.total {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-dark);
+  margin: 8px 0 14px;
+}
+
+/* Order Status */
+.next-age-agency-menu .status-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 14px 0;
+}
+
+.next-age-agency-menu .status-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.next-age-agency-menu .status-step.done {
+  color: var(--text-dark);
+  font-weight: 700;
+}
+
+.next-age-agency-menu .status-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e2e2e6;
+}
+
+.next-age-agency-menu .status-step.done .status-dot {
+  background: var(--accent-orange);
+}
+
+/* Toast */
+.next-age-agency-menu .toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  background: #0f0f10;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.24s ease;
+  z-index: 90;
+  box-shadow: var(--shadow-float);
+  max-width: 90vw;
+  text-align: center;
+}
+
+.next-age-agency-menu .toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Restaurant OS data bindings, fitted into the approved Antigravity structure. */
+.next-age-agency-menu .brand-box { flex-direction: row; align-items: center; gap: 10px; text-align: left; width: 100%; }
+.next-age-agency-menu .naa-brand-logo { width: 38px; height: 38px; flex: 0 0 38px; object-fit: contain; border-radius: 10px; }
+.next-age-agency-menu .naa-brand-copy { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; }
+.next-age-agency-menu .brand-box-tagline { margin-top: 2px; color: var(--text-muted); font-size: 9px; line-height: 1.15; }
+.next-age-agency-menu .brand-box-name { max-width: 100%; }
+.next-age-agency-menu .naa-card-open { display: flex; width: 100%; min-width: 0; flex: 1; flex-direction: column; align-items: center; text-align: center; }
+.next-age-agency-menu .food-card { min-height: 240px; }
+.next-age-agency-menu .food-img-wrap img { object-fit: cover; }
+.next-age-agency-menu .food-img-wrap img[src$="quesadilla.svg"] { object-fit: contain; padding: 10px; }
+.next-age-agency-menu .food-title { height: auto; background: transparent; }
+.next-age-agency-menu .food-subtitle { white-space: normal; min-height: 26px; }
+.next-age-agency-menu .card-action-btn:disabled { cursor: not-allowed; opacity: .45; }
+.next-age-agency-menu .arc-wheel { touch-action: pan-y; }
+.next-age-agency-menu .filter-circle-btn { border: 0; padding: 0; }
+.next-age-agency-menu .filter-circle-btn svg { width: 20px; height: 20px; }
+.next-age-agency-menu .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.naa-filter-backdrop { position: fixed; inset: 0; z-index: 110; display: flex; justify-content: center; align-items: flex-end; padding: 0; background: rgba(17,17,19,.44); backdrop-filter: blur(4px); }
+.naa-filter-sheet { width: min(100%, 440px); max-height: 88dvh; overflow-y: auto; border-radius: 28px 28px 0 0; background: #fff; padding: 10px 20px max(24px, env(safe-area-inset-bottom)); color: #111113; box-shadow: var(--shadow-float); animation: sheetUp .24s cubic-bezier(.22,1,.36,1); }
+.naa-filter-sheet .sheet-top-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 14px; }
+.naa-filter-sheet .sheet-top-bar h3 { margin: 0; font-size: 18px; font-weight: 800; }
+.naa-filter-sheet .sheet-close-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--bg-surface); font-size: 22px; }
+.naa-filter-sheet .sheet-handle { width: 42px; height: 4px; margin: 10px auto 12px; border-radius: 99px; background: rgba(17,17,19,.14); }
+.naa-filter-sheet .filter-group { margin-bottom: 18px; }
+.naa-filter-sheet .filter-group-label { margin-bottom: 10px; color: var(--text-body); font-size: 12.5px; font-weight: 700; }
+.naa-filter-sheet .filter-chips-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.naa-filter-sheet .filter-chip { padding: 9px 14px; border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-body); font-size: 12.5px; font-weight: 600; }
+.naa-filter-sheet .filter-chip.active { background: #0f0f10; color: #fff; }
+.naa-filter-sheet .filter-modal-actions { display: flex; gap: 10px; }
+.naa-filter-sheet .btn-primary, .naa-filter-sheet .btn-secondary { min-height: 44px; padding: 0 16px; border-radius: 14px; font-size: 13px; font-weight: 700; }
+.naa-filter-sheet .btn-primary { background: #0f0f10; color: #fff; }
+.naa-filter-sheet .btn-secondary { background: var(--bg-surface); color: var(--text-dark); }
+@media (max-width: 559px) {
+  .next-age-agency-menu .search-pill input { font-size: 16px; }
+  .next-age-agency-menu .brand-box { padding-inline: 10px; }
+  .next-age-agency-menu .brand-box-name { font-size: clamp(13px, 4vw, 16.5px); }
+}
+.naa-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: flex-end; background: rgba(17,17,19,.44); backdrop-filter: blur(4px); }
+.naa-modal-backdrop[hidden] { display: none; }
+.naa-bottom-sheet { display: flex; width: 100%; max-width: 440px; max-height: 88dvh; flex-direction: column; position: relative; overflow: hidden; border-radius: 28px 28px 0 0; background: #fff; color: #111113; box-shadow: 0 12px 30px rgba(17,17,19,.16); animation: sheetUp .24s cubic-bezier(.22,1,.36,1); }
+.naa-cart-sheet .sheet-handle { width: 42px; height: 4px; flex: 0 0 auto; margin: 10px auto 6px; border-radius: 99px; background: rgba(17,17,19,.14); }
+.naa-cart-sheet .sheet-top-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 14px; border-bottom: 1px solid rgba(17,17,19,.06); }
+.naa-cart-sheet .sheet-top-bar h3 { margin: 0; font-size: 18px; font-weight: 800; }
+.naa-cart-item-count { margin-left: 6px; color: #98989e; font-size: 12px; font-weight: 600; }
+.naa-cart-sheet .sheet-close-btn { width: 34px; height: 34px; border-radius: 50%; background: #f4f4f6; color: #111113; font-size: 22px; }
+.naa-cart-sheet .cart-scroll-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px; }
+.naa-cart-sheet .naa-ordering-for { margin-bottom: 10px; color: #77777e; font-size: 12px; }
+.naa-cart-sheet .naa-ordering-for strong { color: #111113; }
+.naa-cart-sheet .cart-item-row { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; padding: 10px; border-radius: 16px; background: #f4f4f6; }
+.naa-cart-sheet .cart-item-row > img, .naa-cart-placeholder { display: grid; width: 56px; height: 56px; flex: 0 0 56px; place-items: center; border-radius: 12px; background: #fff; object-fit: cover; }
+.naa-cart-sheet .cart-item-details { flex: 1; min-width: 0; }
+.naa-cart-sheet .cart-item-name { color: #111113; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+.naa-cart-sheet .cart-item-meta { margin: 2px 0 4px; color: #98989e; font-size: 11px; }
+.naa-cart-sheet .cart-item-price { color: #f06d3d; font-size: 13px; font-weight: 800; }
+.naa-cart-sheet .qty-stepper { display: flex; align-items: center; gap: 9px; flex-shrink: 0; padding: 6px 8px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 800; }
+.naa-cart-sheet .qty-stepper button { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: #f4f4f6; font-size: 17px; }
+.naa-cart-sheet .cart-footer { padding: 14px 20px max(18px, env(safe-area-inset-bottom)); border-top: 1px solid rgba(17,17,19,.06); background: #fff; }
+.naa-cart-sheet .summary-line { display: flex; justify-content: space-between; margin-bottom: 6px; color: #55555b; font-size: 13px; }
+.naa-cart-sheet .summary-line.total { margin: 8px 0 14px; color: #111113; font-size: 16px; font-weight: 800; }
+.naa-cart-sheet .btn-primary, .naa-cart-sheet .empty-state-box .btn-primary { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; padding: 0 18px; border-radius: 14px; background: #0f0f10; color: #fff; font-size: 13px; font-weight: 700; }
+.naa-cart-sheet .full-width { width: 100%; }
+.naa-cart-sheet .empty-state-box { padding: 24px 12px; border-radius: 22px; background: #f4f4f6; text-align: center; }
+.naa-cart-sheet .empty-state-box .emoji { font-size: 36px; }
+.naa-cart-sheet .empty-state-box h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
+.naa-cart-sheet .empty-state-box p { margin: 0 0 14px; color: #98989e; font-size: 13px; }
+.naa-location-note { margin-top: 10px; color: #77777e; font-size: 11px; }
+.naa-item-sheet { overflow: hidden; }
+.naa-item-sheet .modal-item-hero { position: relative; display: grid; height: 205px; flex: 0 0 205px; place-items: center; overflow: hidden; background: #f8f8fa; }
+.naa-item-sheet .modal-item-hero > img { width: 100%; height: 100%; object-fit: cover; }
+.naa-item-sheet .sheet-close-btn { position: absolute; z-index: 4; top: 14px; right: 16px; display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: rgba(255,255,255,.94); color: #111113; font-size: 22px; box-shadow: 0 4px 14px rgba(17,17,19,.05); }
+.naa-item-sheet .modal-item-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; }
+.naa-item-sheet #guest-item-detail-title { margin: 0; color: #111113; font-size: 19px; font-weight: 800; }
+.naa-item-sheet .modal-item-body fieldset { border-color: rgba(17,17,19,.08); background: #f4f4f6; }
+.naa-item-sheet .modal-item-body legend { color: #111113; }
+.naa-item-sheet .modal-item-body label { min-height: 42px; background: #f4f4f6; }
+.naa-item-sheet .modal-item-footer { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; padding: 12px 20px max(18px, env(safe-area-inset-bottom)); border-top: 1px solid rgba(17,17,19,.06); background: #fff; }
+.naa-item-sheet .qty-stepper { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 999px; background: #f4f4f6; font-weight: 800; }
+.naa-item-sheet .qty-stepper button { display: grid; width: 24px; height: 24px; min-width: 24px; min-height: 24px; place-items: center; border-radius: 50%; background: #fff; font-size: 16px; }
+.naa-item-sheet .add-to-cart-cta { display: flex; min-height: 46px; flex: 1; align-items: center; justify-content: center; border-radius: 14px; background: #0f0f10; color: #fff; font-size: 12.5px; font-weight: 800; }
+.naa-item-sheet .add-to-cart-cta:disabled { cursor: not-allowed; opacity: .4; }

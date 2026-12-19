@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 260">
+  <rect width="320" height="260" fill="#FFFFFF"/>
+  <ellipse cx="160" cy="212" rx="108" ry="18" fill="#EFEFF2"/>
+  <!-- Bottom Quesadilla Wedge -->
+  <path d="M58 190 L165 66 L266 190 Z" fill="#E8B96F" stroke="#B67632" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M70 185 L165 76 L254 185 Z" fill="#F4CE8B"/>
+  <!-- Grill Marks -->
+  <path d="M105 150 L195 120 M92 172 L222 135 M128 184 L238 156" stroke="#A75B22" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+  <!-- Melted Cheese & Filling Edge -->
+  <path d="M62 190 Q105 204 145 190 Q185 206 225 190 Q248 200 264 190" fill="none" stroke="#F8BD3C" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="115" cy="192" r="5" fill="#BD4B22"/>
+  <circle cx="168" cy="195" r="5" fill="#4E8D4C"/>
+  <circle cx="212" cy="191" r="5" fill="#BD4B22"/>
+  <!-- Top Quesadilla Wedge -->
+  <path d="M78 148 L175 42 L254 148 Z" fill="#EAC078" stroke="#A66524" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M90 142 L175 52 L242 142 Z" fill="#F7D698"/>
+  <path d="M122 108 L195 85 M108 130 L218 102" stroke="#9F531D" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+  <!-- Cilantro & Salsa Garnish -->
+  <circle cx="248" cy="202" r="14" fill="#BD4B22" opacity="0.9"/>
+  <circle cx="244" cy="199" r="3" fill="#77B95D"/>
+  <circle cx="72" cy="202" r="11" fill="#78AE54"/>
+</svg>

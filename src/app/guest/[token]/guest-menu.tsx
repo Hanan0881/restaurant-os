@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
-import TortillaGuestMenu from "@/components/tortilla-guest-menu";
+import NextAgeAgencyGuestMenu from "@/components/next-age-agency-guest-menu";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
 import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
@@ -70,7 +70,6 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   const [items, setItems] = useState<Item[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const cartTargetRef = useRef<HTMLButtonElement>(null);
-  const guestCartDetailsRef = useRef<HTMLDetailsElement>(null);
   const selectedImageRef = useRef<HTMLImageElement>(null);
   const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [searchQuery, setSearchQuery] = useState("");
@@ -651,9 +650,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
   }
 
   return (
-    <main
-      className={`guest-menu min-h-screen bg-[var(--guest-page-bg)] px-0 text-[var(--guest-body-color)] ${cart.length === 0 ? "pb-8" : cartExpanded ? "pb-72" : "pb-32"}`}
-    >
+    <main className="guest-menu min-h-screen bg-white px-0 text-[#111113]">
       {cartFlyLayer}
       <p className="sr-only" role="status" aria-live="polite">{cartAnnouncement}</p>
       {error && locationPermissionBlocked && locationRequired ? (
@@ -667,105 +664,66 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       ) : error ? <p role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p> : null}
       {notice && <p role="status" className="mx-auto my-3 max-w-xl rounded-xl border border-green-400/30 bg-green-500/10 p-3 text-sm text-green-800">{notice}</p>}
       {loading ? <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div> : (
-        <TortillaGuestMenu
+        <NextAgeAgencyGuestMenu
           items={items.filter((item) => !guestDesign.hiddenProductIds.includes(String(item.id)))}
-          design={guestDesign}
-          theme={guestTheme}
           restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}
           restaurantLogoUrl={guestRestaurantLogoUrl}
+          tagline={guestDesign.brand.tagline}
           tableName={tableName}
           search={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenItem={(item) => openItemDetail(item as Item)}
           onQuickAdd={(item, source) => quickAdd(item as Item, source)}
+          onQuickRemove={(item) => {
+            const line = [...cart].reverse().find((entry) => entry.item.id === item.id);
+            if (line) changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || []);
+          }}
+          getCartQuantity={(item) => cart.filter((line) => line.item.id === item.id).reduce((sum, line) => sum + line.quantity, 0)}
           headerActions={ <>
             {preview && <Link href="/tables" className="btn-secondary">← Tables</Link>}
-            <button type="button" className="help-circle-btn" onClick={() => setHelpOpen(true)} aria-label="Table help"><span aria-hidden="true">♧</span><span>Help</span></button>
-            <button ref={cartTargetRef} type="button" className="tortilla-header-cart" aria-label={`Open cart, ${count} items`} onClick={() => { const panel = guestCartDetailsRef.current; if (!panel) return; panel.open = !panel.open; setCartExpanded(panel.open); if (panel.open) window.requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "end" })); }}>🛒 <span key={count} aria-live="polite" className="tabular-nums">{count}</span></button>
-            {order && <button type="button" className="tortilla-order-status" onClick={() => setMyOrderOpen(true)}><span className="pulse-dot" />My Order · {order.status === "Pending" ? "In review" : order.status}{secondsLeft !== null && secondsLeft > 0 ? ` · ${formatTimer(secondsLeft)}` : ""}</button>}
+            <button type="button" className="icon-circle-btn" onClick={() => setHelpOpen(true)} aria-label="Table help" title="Table help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
+            <button ref={cartTargetRef} type="button" className="icon-circle-btn cart-btn" aria-label={`Open cart, ${count} items`} onClick={() => setCartExpanded(true)} title="Your order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span className="cart-badge" hidden={count === 0}>{count}</span></button>
           </>}
+          liveOrderPill={order && <button className="live-order-pill" type="button" onClick={() => setMyOrderOpen(true)}><span className="pulse-dot"/><span>Order · {order.status === "Pending" ? "In review" : order.status}</span><span className="pill-arrow">›</span></button>}
         />
       )}
-      {/* Bottom Cart Bar */}
-      {cart.length > 0 &&
-        createPortal(
-          <aside className="guest-cart-panel fixed inset-x-2.5 bottom-2.5 z-30 mx-auto max-w-5xl rounded-3xl border border-[var(--theme-border)]/60 bg-[var(--theme-card-surface)] p-3.5 shadow-2xl shadow-black/40 sm:inset-x-3 sm:bottom-6 sm:p-4">
-            <details ref={guestCartDetailsRef} onToggle={(event) => setCartExpanded(event.currentTarget.open)}>
-              <summary className="cursor-pointer list-none">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-black sm:text-base">
-                      Your order · {count} item{count === 1 ? "" : "s"}
-                    </p>
-                    <p className="text-xs text-[var(--muted)] sm:text-sm">{money(total)} · Tap to review</p>
-                    {locationRequired && <p className="mt-1 text-[10px] text-[var(--muted)] sm:text-xs">Location is checked once when you place the order.</p>}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void placeOrder();
-                    }}
-                    disabled={submitting}
-                    className="ros-touch-target rounded-2xl bg-[var(--theme-button)] px-4 py-2.5 text-sm font-black text-[var(--theme-button-text)] disabled:opacity-60 sm:px-5 sm:py-3"
-                  >
-                    {submitting ? "Sending…" : "Place Order"}
-                  </button>
-                </div>
-              </summary>
-              <div className="mt-3 max-h-44 space-y-2 overflow-y-auto border-t border-[var(--theme-border)]/15 pt-3">
-                {cart.map((line) => (
-                  <div key={`${line.item.id}-${line.size}-${(line.modifier_option_ids || []).join("-")}`} className="flex items-center justify-between gap-3 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">
-                        {line.item.name} {line.size && `(${line.size})`}
-                        {line.modifier_summary && <span className="block text-xs text-[var(--muted)]">{line.modifier_summary}</span>}
-                      </p>
-                      <p className="text-xs text-[var(--muted)]">{money(line.price * line.quantity)}</p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        aria-label={`Remove one ${line.item.name}`}
-                        onClick={() => changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [])}
-                        className="ros-touch-target flex items-center justify-center rounded-full border border-[var(--theme-button)]/50 font-black text-[var(--theme-primary)]"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-5 text-center font-bold">{line.quantity}</span>
-                      <button
-                        type="button"
-                        aria-label={`Add one ${line.item.name}`}
-                        onClick={() => changeQuantity(line.item.id, line.size, 1, line.modifier_option_ids || [])}
-                        className="ros-touch-target flex items-center justify-center rounded-full bg-[var(--theme-button)] font-black text-[var(--theme-button-text)]"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </details>
-          </aside>,
-          document.body
-        )}
+      {createPortal(
+        <div className="naa-modal-backdrop" hidden={!cartExpanded} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartExpanded(false); }}>
+          <section className="naa-bottom-sheet naa-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-cart-title">
+            <div className="sheet-handle" />
+            <div className="sheet-top-bar"><h3 id="naa-cart-title">Your Cart <span className="naa-cart-item-count">{count} {count === 1 ? "item" : "items"}</span></h3><button className="sheet-close-btn inline" type="button" onClick={() => setCartExpanded(false)} aria-label="Close cart">×</button></div>
+            <div className="cart-scroll-body">
+              {cart.length === 0 ? <div className="empty-state-box"><div className="emoji">🛍️</div><h3>Your cart is empty</h3><p>Add dishes from the menu for {tableName || "your table"}.</p><button className="btn-primary" type="button" onClick={() => setCartExpanded(false)}>Browse menu</button></div> : <>
+                <div className="naa-ordering-for">Ordering for <strong>{tableName || "your table"}</strong></div>
+                {cart.map((line) => <div key={`${line.item.id}-${line.size}-${(line.modifier_option_ids || []).join("-")}`} className="cart-item-row">
+                  {line.item.image_url ? <img src={line.item.image_url} alt="" /> : <span className="naa-cart-placeholder">🍽️</span>}
+                  <div className="cart-item-details"><div className="cart-item-name">{line.item.name}{line.size ? ` · ${line.size}` : ""}</div>{line.modifier_summary && <div className="cart-item-meta">{line.modifier_summary}</div>}<div className="cart-item-price">{money(line.price * line.quantity)}</div></div>
+                  <div className="qty-stepper"><button type="button" onClick={() => changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [])} aria-label={`Remove one ${line.item.name}`}>−</button><span>{line.quantity}</span><button type="button" onClick={() => changeQuantity(line.item.id, line.size, 1, line.modifier_option_ids || [])} aria-label={`Add one ${line.item.name}`}>+</button></div>
+                </div>)}
+              </>}
+              {locationRequired && cart.length > 0 && <p className="naa-location-note">Your location is checked when you place this table order.</p>}
+            </div>
+            {cart.length > 0 && <footer className="cart-footer"><div className="summary-line"><span>Subtotal</span><span>{money(total)}</span></div><div className="summary-line total"><span>Total</span><span>{money(total)}</span></div><button type="button" disabled={submitting} onClick={() => void placeOrder()} className="btn-primary full-width">{submitting ? "Sending…" : `Place Table Order · ${money(total)}`}</button></footer>}
+          </section>
+        </div>, document.body
+      )}
 
       {/* Item Detail, Quantity & Order Modal */}
       {selected &&
         createPortal(
           <div
             onClick={() => setSelected(null)}
-            className="viewport-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-black/70"
+            className="naa-modal-backdrop viewport-modal-backdrop"
           >
             <section
               role="dialog"
               aria-modal="true"
               aria-labelledby="guest-item-detail-title"
               onClick={(e) => e.stopPropagation()}
-              className="viewport-modal-panel guest-item-modal-panel w-full overflow-y-auto overscroll-contain rounded-3xl border border-[var(--theme-button)]/50 bg-[var(--theme-card-surface)] p-4 shadow-2xl sm:p-5"
+              className="naa-bottom-sheet naa-item-sheet viewport-modal-panel guest-item-modal-panel"
               style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             >
-              <div className="relative mb-4 h-44 overflow-hidden rounded-2xl">
+              <div className="modal-item-hero">
                 {selected.image_url ? (
                   <Image ref={selectedImageRef} src={selected.image_url} alt={selected.name} fill sizes="(max-width: 640px) 100vw, 32rem" unoptimized loading="lazy" decoding="async" className="object-cover" />
                 ) : (
@@ -776,13 +734,13 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 <button
                   onClick={() => setSelected(null)}
                   aria-label="Close"
-                  className="ros-touch-target absolute right-2.5 top-2.5 flex items-center justify-center rounded-full bg-black/60 text-lg font-bold text-white"
+                  className="sheet-close-btn"
                 >
                   ×
                 </button>
               </div>
 
-              <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--muted)]">{selected.category}</p>
+              <div className="modal-item-body"><p className="text-[11px] font-bold uppercase tracking-widest text-[var(--muted)]">{selected.category}</p>
               <h2 id="guest-item-detail-title" className="mt-0.5 text-2xl font-black text-[var(--foreground)]">
                 {selected.name}
               </h2>
@@ -817,29 +775,26 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                 </div>
               )}
 
-              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="rounded-xl border border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] p-3"><legend className="px-1 text-sm font-bold">{group.name} · {group.required ? "Required" : "Optional"}</legend><div className="space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="ros-touch-target flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-[var(--theme-nested-surface)] px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div>
+              <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="custom-group rounded-xl border border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] p-3"><legend className="custom-group-title px-1 text-sm font-bold">{group.name} · {group.required ? "Required" : "Optional"}</legend><div className="extras-list space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="extra-row ros-touch-target flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-[var(--theme-nested-surface)] px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div></div>
 
               {/* Quantity Selector */}
-              <div className="mt-5 flex items-center justify-between rounded-2xl border border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] px-4 py-3">
-                <span className="text-sm font-bold text-[var(--foreground)]">Quantity</span>
-                <div className="flex items-center gap-3">
+              <div className="modal-item-footer"><div className="qty-stepper">
                   <button
                     type="button"
                     onClick={() => setModalQty((q) => Math.max(1, q - 1))}
-                    className="ros-touch-target flex items-center justify-center rounded-full border border-[var(--theme-button)]/60 bg-[var(--theme-nested-surface)] font-black text-[var(--foreground)]"
+                    aria-label="Decrease quantity"
                   >
                     −
                   </button>
-                  <span className="min-w-6 text-center text-base font-black">{modalQty}</span>
+                  <span className="min-w-6 text-center text-base font-black" aria-live="polite">{modalQty}</span>
                   <button
                     type="button"
                     onClick={() => setModalQty((q) => q + 1)}
-                    className="ros-touch-target flex items-center justify-center rounded-full bg-[var(--theme-button)] font-black text-[var(--theme-button-text)]"
+                    aria-label="Increase quantity"
                   >
                     +
                   </button>
                 </div>
-              </div>
 
               {/* Add to Order CTA */}
               {(() => {
@@ -861,12 +816,12 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
                     type="button"
                     disabled={isDisabled}
                     onClick={() => add(selected, itemSizes.length > 1 ? size : activeSize?.name === "Small" ? "" : activeSize?.name || "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
-                    className="ros-touch-target mt-4 w-full rounded-2xl bg-[var(--theme-button)] py-3.5 text-sm font-black text-[var(--theme-button-text)] shadow-lg disabled:opacity-40"
+                    className="add-to-cart-cta disabled:opacity-40"
                   >
                     {buttonLabel}
                   </button>
                 );
-              })()}
+              })()}</div>
             </section>
           </div>,
           document.body
