@@ -60,7 +60,8 @@ export default function TortillaGuestMenu({
   const sourceCategories = useMemo(() => [...new Set(items.filter((item) => !item.deal_id).map((item) => (item.guest_menu_source_category || item.category)?.trim()).filter((category): category is string => Boolean(category)))], [items]);
   const categories = useMemo<CategoryTab[]>(() => {
     const dynamic = sourceCategories.map((name) => {
-      const mapping = design.categories.mappings.find((entry) => entry.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
+      const matches = design.categories.mappings.filter((entry) => entry.sourceCategories.some((source) => source.trim().toLocaleLowerCase() === name.toLocaleLowerCase()));
+      const mapping = matches.find((entry) => entry.imageUrl) || matches[0];
       return { id: `category:${name}`, name, icon: mapping?.icon || "🌮", imageUrl: mapping?.imageUrl || "", sourceCategories: [name], orderId: mapping?.id || name };
     });
     const order = design.categories.order;

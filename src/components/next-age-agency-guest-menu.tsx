@@ -48,7 +48,8 @@ export default function NextAgeAgencyGuestMenu({
     const defaults = design?.categories.mappings || [];
     const sourceNames = [...new Set(items.filter((item) => !item.deal_id).map((item) => (item.guest_menu_source_category || item.category)?.trim()).filter(Boolean))];
     const dynamic = sourceNames.map((name) => {
-      const mapping = defaults.find((entry) => entry.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
+      const matches = defaults.filter((entry) => entry.sourceCategories.some((source) => source.trim().toLocaleLowerCase() === name.toLocaleLowerCase()));
+      const mapping = matches.find((entry) => entry.imageUrl) || matches[0];
       return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, customImage: Boolean(mapping?.imageUrl), mapped: Boolean(mapping), sourceCategories: [name] };
     });
     let result: AgencyCategory[] = [

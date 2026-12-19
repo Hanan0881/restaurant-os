@@ -392,7 +392,17 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
     id: `source-${encodeURIComponent(name).replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 54)}`,
     name, icon: "🌮", imageUrl: "", sourceCategories: [name], enabled: !design.categories.hidden.some((hidden) => hidden.toLocaleLowerCase() === name.toLocaleLowerCase()),
   }))];
+  const latest = useRef({ design, mappings, update });
+  useEffect(() => { latest.current = { design, mappings, update }; }, [design, mappings, update]);
   const change = (index: number, patch: Partial<(typeof mappings)[number]>) => update({ categories: { ...design.categories, mappings: mappings.map((mapping, position) => position === index ? { ...mapping, ...patch } : mapping) } });
+  const uploadCategoryImage = async (id: string, file: File) => {
+    try {
+      const asset = await uploadImage(file, id);
+      const current = latest.current;
+      if (!current.mappings.some((mapping) => mapping.id === id)) return;
+      current.update({ categories: { ...current.design.categories, mappings: current.mappings.map((mapping) => mapping.id === id ? { ...mapping, ...asset } : mapping) } });
+    } catch { /* The upload handler reports the error in the Studio. */ }
+  };
   return <details className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Categories &amp; product mapping</summary><p className="mt-2 text-xs text-[var(--muted)]">Categories map to actual Restaurant OS menu categories. Products and their prices remain the saved restaurant records.</p><label className={`${labelClass} mt-3 block max-w-sm`}>Category appearance<select className={fieldClass} value={design.categories.style} onChange={(event) => update({ categories: { ...design.categories, style: event.target.value as GuestMenuDesignConfig["categories"]["style"] } })}><option value="pills">Original category cards</option><option value="tabs">Soft tabs</option><option value="chips">Compact chips</option></select></label><div className="mt-3 space-y-3">
     {mappings.map((mapping, index) => <fieldset key={mapping.id} className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:grid-cols-2"><legend className="px-1 text-xs font-bold">Category {index + 1}</legend>
       <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={mapping.enabled} onChange={(event) => change(index, { enabled: event.target.checked })} />Visible</label>
@@ -400,7 +410,7 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
       <label className={labelClass}>Display name<input className={fieldClass} value={mapping.name} onChange={(event) => change(index, { name: event.target.value })} /></label>
       <label className={labelClass}>Icon or emoji<input className={fieldClass} maxLength={8} value={mapping.icon} onChange={(event) => change(index, { icon: event.target.value })} /></label>
       <label className={labelClass}>Map to restaurant categories<select multiple className={`${fieldClass} min-h-24`} value={mapping.sourceCategories} onChange={(event) => change(index, { sourceCategories: Array.from(event.currentTarget.selectedOptions, (option) => option.value) })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-      <label className={labelClass}>Category image<input className={fieldClass} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === mapping.id} onChange={(event) => { const file = event.currentTarget.files?.[0] || null; event.currentTarget.value = ""; if (file) void uploadImage(file, mapping.id).then((asset) => change(index, { imageUrl: asset.imageUrl, originalPath: asset.originalPath, displayPath: asset.displayPath })).catch(() => undefined); }} /></label>
+      <label className={labelClass}>Category image<input className={fieldClass} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === mapping.id} onChange={(event) => { const file = event.currentTarget.files?.[0] || null; event.currentTarget.value = ""; if (file) void uploadCategoryImage(mapping.id, file); }} /></label>
       {mapping.imageUrl && <div className="flex items-center gap-3 sm:col-span-2">
         <span className="relative h-16 w-16 overflow-hidden rounded-full border border-[var(--theme-border)]">
           <Image src={mapping.imageUrl} alt={`${mapping.name} category image`} fill unoptimized sizes="64px" className="object-cover" />
