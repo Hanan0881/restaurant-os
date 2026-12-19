@@ -1554,7 +1554,7 @@
 .next-age-agency-menu .menu-grid { gap: var(--naa-product-gap, 14px); }
 .next-age-agency-menu .food-card { border-radius: var(--naa-product-radius, var(--radius-card)); box-shadow: var(--naa-product-shadow, var(--shadow-card)); }
 .next-age-agency-menu .food-img-wrap { aspect-ratio: var(--naa-product-image-ratio, 1.18 / 1); }
-.next-age-agency-menu .food-img-wrap img { object-fit: cover; object-position: var(--naa-image-position, center); }
+.next-age-agency-menu .food-img-wrap img { object-fit: var(--naa-image-fit, cover); object-position: var(--naa-image-position, center); }
 .next-age-agency-menu[data-image-treatment="rounded"] .food-img-wrap { border-radius: 24px; }
 .next-age-agency-menu[data-image-treatment="floating"] .food-img-wrap { overflow: visible; }
 .next-age-agency-menu[data-image-treatment="floating"] .food-img-wrap img { filter: drop-shadow(0 8px 12px rgba(17,17,19,.18)); }
