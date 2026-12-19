@@ -1,4 +1,5 @@
 import GuestMenuDesignStudio from "@/components/guest-menu-design-studio";
+import "@/app/next-age-agency-menu.css";
 import { requireSuperAdminDesignPage } from "@/lib/super-admin-design-server";
 import { Suspense } from "react";
 import { connection } from "next/server";

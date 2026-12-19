@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
@@ -8,8 +8,10 @@ import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { useCartFlyAnimation } from "@/components/cart-fly-animation";
 import { useRestaurantBranding } from "@/components/restaurant-branding-context";
 import NextAgeAgencyGuestMenu from "@/components/next-age-agency-guest-menu";
+import TortillaGuestMenu from "@/components/tortilla-guest-menu";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
 import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { ANTIGRAVITY_GUEST_MENU_LAYOUT_ID, normalizeGuestMenuLayoutId, TORTILLA_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 
 type Item = {
   id: number;
@@ -60,6 +62,7 @@ const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
 export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
   const [guestDesign, setGuestDesign] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
+  const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId>(TORTILLA_GUEST_MENU_LAYOUT_ID);
   const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const { restaurantName } = useRestaurantBranding();
   const [guestRestaurantName, setGuestRestaurantName] = useState("");
@@ -161,6 +164,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       const nextDesign = normalizeGuestMenuDesignConfig(data.guest_design);
       if (!nextDesign.brand.logoUrl && typeof data.restaurant_logo_url === "string") nextDesign.brand.logoUrl = data.restaurant_logo_url;
       setGuestDesign(nextDesign);
+      setPublishedLayoutId(normalizeGuestMenuLayoutId(typeof data.published_layout_id === "string" ? data.published_layout_id : null));
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
@@ -625,6 +629,10 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     return `${String(mins).padStart(2, "0")}:${String(remSecs).padStart(2, "0")}`;
   };
 
+  const guestMenuHeaderActions = preview ? <Link href="/tables" className="btn-secondary">← Tables</Link> : null;
+  const guestMenuHelpButton = <button type="button" className="guest-help-button" onClick={() => setHelpOpen(true)} aria-label="Get help for this table" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Help</span></button>;
+  const liveOrderPill = order && <button className="live-order-pill" type="button" onClick={() => setMyOrderOpen(true)}><span className="pulse-dot"/><span>Order · {order.status === "Pending" ? "In review" : order.status}</span><span className="pill-arrow">›</span></button>;
+
   if (visitEnded) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
@@ -663,12 +671,14 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         </div>
       ) : error ? <p role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p> : null}
       {notice && <p role="status" className="mx-auto my-3 max-w-xl rounded-xl border border-green-400/30 bg-green-500/10 p-3 text-sm text-green-800">{notice}</p>}
-      {loading ? <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div> : (
+      {loading ? <div className="py-20 text-center text-[var(--muted)]">Loading menu…</div> : publishedLayoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? (
         <NextAgeAgencyGuestMenu
           items={items.filter((item) => !guestDesign.hiddenProductIds.includes(String(item.id)))}
           restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}
           restaurantLogoUrl={guestRestaurantLogoUrl}
           tagline={guestDesign.brand.tagline}
+          design={guestDesign}
+          theme={guestTheme}
           tableName={tableName}
           search={searchQuery}
           onSearchChange={setSearchQuery}
@@ -679,14 +689,28 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
             if (line) changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || []);
           }}
           getCartQuantity={(item) => cart.filter((line) => line.item.id === item.id).reduce((sum, line) => sum + line.quantity, 0)}
-          headerActions={ <>
-            {preview && <Link href="/tables" className="btn-secondary">← Tables</Link>}
-            <button type="button" className="icon-circle-btn" onClick={() => setHelpOpen(true)} aria-label="Table help" title="Table help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
-            <button ref={cartTargetRef} type="button" className="icon-circle-btn cart-btn" aria-label={`Open cart, ${count} items`} onClick={() => setCartExpanded(true)} title="Your order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span className="cart-badge" hidden={count === 0}>{count}</span></button>
-          </>}
-          liveOrderPill={order && <button className="live-order-pill" type="button" onClick={() => setMyOrderOpen(true)}><span className="pulse-dot"/><span>Order · {order.status === "Pending" ? "In review" : order.status}</span><span className="pill-arrow">›</span></button>}
+          headerActions={guestMenuHeaderActions}
+          helpButton={guestMenuHelpButton}
+          liveOrderPill={liveOrderPill}
+        />
+      ) : (
+        <TortillaGuestMenu
+          items={items.filter((item) => !guestDesign.hiddenProductIds.includes(String(item.id)))}
+          restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}
+          restaurantLogoUrl={guestRestaurantLogoUrl}
+          design={guestDesign}
+          theme={guestTheme}
+          tableName={tableName}
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          onOpenItem={(item) => openItemDetail(item as Item)}
+          onQuickAdd={(item, source) => quickAdd(item as Item, source)}
+          onSelectCategory={() => undefined}
+          headerActions={guestMenuHeaderActions}
+          helpButton={guestMenuHelpButton}
         />
       )}
+      {!preview && <FloatingGuestCartButton count={count} targetRef={cartTargetRef} onOpen={() => setCartExpanded(true)} />}
       {createPortal(
         <div className="naa-modal-backdrop" hidden={!cartExpanded} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartExpanded(false); }}>
           <section className="naa-bottom-sheet naa-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-cart-title">
@@ -1024,4 +1048,69 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
         )}
     </main>
   );
+}
+
+function FloatingGuestCartButton({ count, onOpen, targetRef }: { count: number; onOpen: () => void; targetRef: { current: HTMLButtonElement | null } }) {
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{ pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const margin = 10;
+    setPosition({
+      left: Math.min(Math.max(margin, drag.left + dx), Math.max(margin, window.innerWidth - rect.width - margin)),
+      top: Math.min(Math.max(margin, drag.top + dy), Math.max(margin, window.innerHeight - rect.height - margin)),
+    });
+  };
+  const onPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (drag.moved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+    }
+    else onOpen();
+    dragRef.current = null;
+    setDragging(false);
+  };
+  const onPointerCancel = () => {
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  return <button
+    ref={targetRef}
+    type="button"
+    className={`floating-guest-cart${count > 0 ? " has-items" : ""}${dragging ? " is-dragging" : ""}`}
+    style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}
+    aria-label={`Open cart, ${count} ${count === 1 ? "item" : "items"}`}
+    title="Drag to move · Tap to open cart"
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    onPointerCancel={onPointerCancel}
+    onClick={(event) => {
+      if (suppressClickRef.current) { suppressClickRef.current = false; event.preventDefault(); return; }
+      if (event.detail === 0) onOpen();
+    }}
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L20 8H6"/><circle cx="9.5" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/></svg>
+    <span className="floating-guest-cart-count">{count}</span>
+  </button>;
 }

@@ -239,9 +239,17 @@
 
 .tortilla-menu .search-table-row {
   display: grid;
-  grid-template-columns: 3fr 1fr;
+  grid-template-columns: minmax(0, 3fr) minmax(84px, 1fr);
   gap: 8px;
   align-items: stretch;
+}
+
+.tortilla-menu .search-context-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
 }
 
 .tortilla-menu .search-box-inline {
@@ -272,7 +280,7 @@
   outline: none;
   -webkit-appearance: none;
   appearance: none;
-  background: var(--tortilla-input-color, var(--bg-chip));
+  background: transparent;
   border-radius: 10px;
   width: 100%;
   min-width: 0;
@@ -325,6 +333,26 @@
   color: var(--brand-maroon);
   word-break: break-word;
 }
+
+.tortilla-menu .search-context-actions .table-heading-box { padding: 4px; border-radius: 14px; }
+.tortilla-menu .search-context-actions .table-number-heading { font-size: clamp(.55rem, 2.2vw, .72rem); }
+.tortilla-menu .guest-help-button {
+  width: 42px;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--border-warm);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--brand-maroon);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.tortilla-menu .guest-help-button svg { width: 15px; height: 15px; color: var(--brand-terracotta); }
+.tortilla-menu .guest-help-button span { font-size: 8px; font-weight: 800; line-height: 1; }
 
 /* Main Content */
 .tortilla-menu .app-content {
@@ -1409,6 +1437,7 @@
 .tortilla-menu .cat-tab { background: var(--tortilla-navigation-color, var(--bg-card)); }
 .tortilla-menu .cat-tab.active { background: var(--tortilla-button-color, var(--brand-terracotta)); color: var(--tortilla-button-text, #fff); }
 .tortilla-menu .search-box-inline { background: var(--tortilla-input-color, var(--bg-chip)); }
+.tortilla-menu .search-box-inline input { background: transparent; }
 .tortilla-menu .section-title { color: var(--brand-maroon); text-align: var(--tortilla-text-align, left); }
 .tortilla-menu .food-card.is-unavailable { opacity: .58; cursor: not-allowed; }
 .tortilla-menu .food-image-fallback { display: grid; width: 100%; height: 100%; place-items: center; font-size: 2rem; }
@@ -1437,6 +1466,11 @@
 .tortilla-menu .header-actions .help-circle-btn span:first-child { font-size: 1rem; }
 .tortilla-menu .app-shell { overflow: clip; }
 @media (max-width: 640px) {
+  .tortilla-menu .search-table-row { grid-template-columns: minmax(0, 3fr) minmax(78px, 1fr); gap: 6px; }
+  .tortilla-menu .search-context-actions { grid-template-columns: minmax(0, 1fr) 38px; gap: 3px; }
+  .tortilla-menu .search-context-actions .guest-help-button { width: 38px; min-height: 38px; }
+  .tortilla-menu .search-context-actions .guest-help-button svg { width: 14px; height: 14px; }
+  .tortilla-menu .search-context-actions .table-heading-box { padding: 3px; }
   .tortilla-menu .top-header { flex-wrap: wrap; }
   .tortilla-menu .brand-lockup { flex: 1 1 100%; min-width: 0; }
   .tortilla-menu .header-actions { width: 100%; min-width: 0; flex-wrap: nowrap; justify-content: space-between; }

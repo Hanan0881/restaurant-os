@@ -1,5 +1,6 @@
-/** The single public QR Guest Menu design. Old layout IDs are no longer selectable or renderable. */
+/** Registered public QR Guest Menu layouts. Keep existing IDs stable for saved restaurant assignments. */
 export const TORTILLA_GUEST_MENU_LAYOUT_ID = "tortilla-qr-menu" as const;
+export const ANTIGRAVITY_GUEST_MENU_LAYOUT_ID = "next-age-agency-qr-menu" as const;
 
 export const GUEST_MENU_LAYOUTS = [
   {
@@ -24,28 +25,47 @@ export const GUEST_MENU_LAYOUTS = [
       photoAlignment: "left",
     },
   },
+  {
+    id: ANTIGRAVITY_GUEST_MENU_LAYOUT_ID,
+    name: "Antigravity · Next Age Agency",
+    presentation: {
+      mobileColumns: 2,
+      tabletColumns: 2,
+      desktopColumns: 2,
+      imageAspectRatio: "1 / 1",
+      cardRadius: "1.25rem",
+      motion: "220ms",
+      categoryStyle: "arc",
+      sectionOrder: ["hero", "categories", "search", "products"],
+      visibleSections: { hero: true, categories: true, search: true, products: true },
+    },
+    assetPlacement: {
+      desktop: { x: 80, y: 58, size: 220 },
+      mobile: { x: 80, y: 72, size: 112 },
+      photoColumns: 2,
+      photoAspectRatio: "1 / 1",
+      photoAlignment: "center",
+    },
+  },
 ] as const;
 
-export type GuestMenuLayoutId = typeof TORTILLA_GUEST_MENU_LAYOUT_ID;
+export type GuestMenuLayoutId = (typeof GUEST_MENU_LAYOUTS)[number]["id"];
 export type GuestMenuPresentation = (typeof GUEST_MENU_LAYOUTS)[number]["presentation"];
 export type GuestMenuAssetPlacement = (typeof GUEST_MENU_LAYOUTS)[number]["assetPlacement"];
 
-export function getGuestMenuPresentation(_id: GuestMenuLayoutId): GuestMenuPresentation {
-  void _id;
-  return GUEST_MENU_LAYOUTS[0].presentation;
+export function getGuestMenuPresentation(id: GuestMenuLayoutId): GuestMenuPresentation {
+  return GUEST_MENU_LAYOUTS.find((layout) => layout.id === id)!.presentation;
 }
 
-export function getGuestMenuAssetPlacement(_id: GuestMenuLayoutId): GuestMenuAssetPlacement {
-  void _id;
-  return GUEST_MENU_LAYOUTS[0].assetPlacement;
+export function getGuestMenuAssetPlacement(id: GuestMenuLayoutId): GuestMenuAssetPlacement {
+  return GUEST_MENU_LAYOUTS.find((layout) => layout.id === id)!.assetPlacement;
 }
 
 export function isGuestMenuLayoutId(value: string | null | undefined): value is GuestMenuLayoutId {
-  return value === TORTILLA_GUEST_MENU_LAYOUT_ID;
+  return GUEST_MENU_LAYOUTS.some((layout) => layout.id === value);
 }
 
-/** Persisted legacy assignments are normalized to the only supported design at read time. */
-export function normalizeGuestMenuLayoutId(_value: string | null | undefined): GuestMenuLayoutId {
-  void _value;
-  return TORTILLA_GUEST_MENU_LAYOUT_ID;
+/** Unknown historical values safely fall back to the original Tortilla assignment. */
+export function normalizeGuestMenuLayoutId(value: string | null | undefined): GuestMenuLayoutId {
+  return isGuestMenuLayoutId(value) ? value : TORTILLA_GUEST_MENU_LAYOUT_ID;
 }

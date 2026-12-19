@@ -3,11 +3,12 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeading from "@/components/page-heading";
+import NextAgeAgencyGuestMenu from "@/components/next-age-agency-guest-menu";
 import TortillaGuestMenu, { type TortillaMenuItem } from "@/components/tortilla-guest-menu";
 import { createClient } from "@/lib/supabase-browser";
 import { BUILT_IN_THEMES, DEFAULT_THEME_ID, type RestaurantTheme } from "@/lib/restaurant-themes";
-import { DEFAULT_GUEST_MENU_DESIGN, getGuestMenuLayoutTheme, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
-import { TORTILLA_GUEST_MENU_LAYOUT_ID } from "@/lib/guest-menu-layouts";
+import { DEFAULT_GUEST_MENU_DESIGN, getGuestMenuLayoutTheme, normalizeGuestMenuDesignConfig, resolveGuestMenuLayoutDesign, setGuestMenuLayoutDesign, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { ANTIGRAVITY_GUEST_MENU_LAYOUT_ID, GUEST_MENU_LAYOUTS, normalizeGuestMenuLayoutId, TORTILLA_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
 import { RESTAURANT_OS_BACKGROUND_IMAGE } from "@/lib/restaurant-background";
 
@@ -75,13 +76,18 @@ export default function GuestMenuDesignStudio() {
   const requestId = useRef(0);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [restaurantId, setRestaurantId] = useState("");
+  const [layoutId, setLayoutId] = useState<GuestMenuLayoutId>(TORTILLA_GUEST_MENU_LAYOUT_ID);
+  const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId>(TORTILLA_GUEST_MENU_LAYOUT_ID);
   const [restaurantName, setRestaurantName] = useState("");
   const [menuName, setMenuName] = useState("");
+  const [menuLogoUrl, setMenuLogoUrl] = useState("");
   const [items, setItems] = useState<PreviewItem[]>([]);
   const [theme, setTheme] = useState<RestaurantTheme>(defaultTheme);
+  const [hasAssignedTheme, setHasAssignedTheme] = useState(false);
   const [draft, setDraft] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
   const [published, setPublished] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
   const [savedDraft, setSavedDraft] = useState<GuestMenuDesignConfig | null>(null);
+  const [savedDraftLayoutId, setSavedDraftLayoutId] = useState<GuestMenuLayoutId | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -93,6 +99,7 @@ export default function GuestMenuDesignStudio() {
   const [uploadError, setUploadError] = useState("");
   const [search, setSearch] = useState("");
   const [previewAdds, setPreviewAdds] = useState(0);
+  const [previewQuantities, setPreviewQuantities] = useState<Record<number, number>>({});
   const [previewItem, setPreviewItem] = useState<PreviewItem | null>(null);
 
   const getToken = useCallback(async () => {
@@ -116,11 +123,17 @@ export default function GuestMenuDesignStudio() {
       const selected = data.selectedRestaurant || data.restaurants?.find((entry) => entry.id === selectedId);
       const live = normalizeGuestMenuDesignConfig(data.assignments?.guestDesign);
       const saved = data.draftGuestLayout ? normalizeGuestMenuDesignConfig(data.draftGuestLayout.design_config) : null;
+      const assignedLayout = normalizeGuestMenuLayoutId(data.assignments?.guestLayout?.id);
+      const initialLayout = normalizeGuestMenuLayoutId(data.draftGuestLayout?.layout_id || assignedLayout);
       setRestaurantName(selected?.name || "Selected restaurant");
       setMenuName(data.guestMenuPreview?.restaurantName || selected?.name || "Restaurant");
+      setMenuLogoUrl(data.guestMenuPreview?.restaurantLogoUrl || "");
       setItems(parsePreviewItems(data.guestMenuPreview?.items || []));
       setTheme(data.assignments?.guestTheme?.theme || defaultTheme);
-      setPublished(live); setDraft(saved || live); setSavedDraft(saved);
+      setHasAssignedTheme(Boolean(data.assignments?.guestTheme?.theme));
+      setPublishedLayoutId(assignedLayout);
+      setLayoutId(initialLayout);
+      setPublished(live); setDraft(saved || live); setSavedDraft(saved); setSavedDraftLayoutId(data.draftGuestLayout ? normalizeGuestMenuLayoutId(data.draftGuestLayout.layout_id) : null);
     } catch (cause) {
       if (current === requestId.current) setError(cause instanceof Error ? cause.message : "Could not load the studio data.");
     } finally { if (current === requestId.current) setLoading(false); }
@@ -129,21 +142,29 @@ export default function GuestMenuDesignStudio() {
   useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
 
   const selectRestaurant = (id: string) => {
-    setRestaurantId(id); setRestaurantName(""); setItems([]); setSavedDraft(null); setPreviewItem(null);
+    setRestaurantId(id); setRestaurantName(""); setItems([]); setMenuLogoUrl(""); setSavedDraft(null); setSavedDraftLayoutId(null); setPreviewItem(null); setPreviewAdds(0); setPreviewQuantities({});
     if (id) void load(id); else { setLoading(false); setError(""); setNotice(""); }
   };
+  const editableDesign = resolveGuestMenuLayoutDesign(draft, layoutId);
+  const selectedLayoutName = GUEST_MENU_LAYOUTS.find((layout) => layout.id === layoutId)?.name || "Guest Menu";
   const update = (patch: Partial<GuestMenuDesignConfig>) => {
-    setDraft((current) => ({ ...current, ...patch }));
+    setDraft((current) => {
+      const surface = resolveGuestMenuLayoutDesign(current, layoutId);
+      const { layoutOverrides: ignoredOverrides, layoutThemes, ...surfacePatch } = patch;
+      void ignoredOverrides;
+      const next = setGuestMenuLayoutDesign(current, layoutId, { ...surface, ...surfacePatch });
+      return layoutThemes ? { ...next, layoutThemes: { ...next.layoutThemes, ...layoutThemes } } : next;
+    });
     setPreviewDraft(true);
   };
-  const updateBrand = (patch: Partial<GuestMenuDesignConfig["brand"]>) => update({ brand: { ...draft.brand, ...patch } });
-  const updateAppearance = (patch: Partial<GuestMenuDesignConfig["appearance"]>) => update({ appearance: { ...draft.appearance, ...patch } });
-  const updateColors = (patch: Partial<GuestMenuDesignConfig["colors"]>) => update({ colors: { ...draft.colors, ...patch } });
+  const updateBrand = (patch: Partial<GuestMenuDesignConfig["brand"]>) => update({ brand: { ...editableDesign.brand, ...patch } });
+  const updateAppearance = (patch: Partial<GuestMenuDesignConfig["appearance"]>) => update({ appearance: { ...editableDesign.appearance, ...patch } });
+  const updateColors = (patch: Partial<GuestMenuDesignConfig["colors"]>) => update({ colors: { ...editableDesign.colors, ...patch } });
   const updateProductOverride = (item: PreviewItem, patch: Partial<NonNullable<GuestMenuDesignConfig["productOverrides"][string]>>) => {
-    const id = String(item.id); const next = { ...draft.productOverrides[id], ...patch };
+    const id = String(item.id); const next = { ...editableDesign.productOverrides[id], ...patch };
     if (next.name === item.name) delete next.name;
     if (next.description === (item.description || "")) delete next.description;
-    const productOverrides = { ...draft.productOverrides };
+    const productOverrides = { ...editableDesign.productOverrides };
     if (Object.keys(next).length) productOverrides[id] = next; else delete productOverrides[id];
     update({ productOverrides });
   };
@@ -170,17 +191,17 @@ export default function GuestMenuDesignStudio() {
     } finally { setUploading(""); }
   };
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft || published);
-  const liveDiffers = JSON.stringify(draft) !== JSON.stringify(published);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft || published) || layoutId !== (savedDraftLayoutId || publishedLayoutId);
+  const liveDiffers = JSON.stringify(draft) !== JSON.stringify(published) || layoutId !== publishedLayoutId;
   async function saveDraft() {
     if (!restaurantId) return;
     setSaving(true); setError(""); setNotice("");
     try {
       const token = await getToken();
-      const response = await fetch("/api/super-admin/design-management", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "guest-menu-draft", operation: "save", restaurantId, layoutId: TORTILLA_GUEST_MENU_LAYOUT_ID, designConfig: draft }) });
+      const response = await fetch("/api/super-admin/design-management", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "guest-menu-draft", operation: "save", restaurantId, layoutId, designConfig: draft }) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save this draft.");
-      setSavedDraft(draft); setNotice(`Draft saved for ${restaurantName}. The published menu is unchanged.`);
+      setSavedDraft(draft); setSavedDraftLayoutId(layoutId); setNotice(`Draft saved for ${restaurantName}. The published menu is unchanged.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the draft."); }
     finally { setSaving(false); }
   }
@@ -189,31 +210,52 @@ export default function GuestMenuDesignStudio() {
     setPublishing(true); setError(""); setNotice("");
     try {
       const token = await getToken();
-      const response = await fetch("/api/super-admin/design-management", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "guest-menu", restaurantId, layoutId: TORTILLA_GUEST_MENU_LAYOUT_ID, designConfig: draft }) });
+      const response = await fetch("/api/super-admin/design-management", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "guest-menu", restaurantId, layoutId, designConfig: draft }) });
       const data = await response.json() as { error?: string; draftCleared?: boolean };
       if (!response.ok) throw new Error(data.error || "Could not publish the menu.");
-      setPublished(draft); setSavedDraft(null); setConfirmPublish(false); setPreviewDraft(false); setNotice(`The Tortilla QR Menu is now live for ${restaurantName}.`);
+      const keepsLegacyTheme = layoutId === publishedLayoutId && hasAssignedTheme;
+      const nextTheme = draft.layoutThemes[layoutId]
+        ? getGuestMenuLayoutTheme(draft, layoutId, defaultTheme)
+        : keepsLegacyTheme ? theme : defaultTheme;
+      setTheme(nextTheme); setHasAssignedTheme(Boolean(draft.layoutThemes[layoutId]) || keepsLegacyTheme);
+      setPublished(draft); setPublishedLayoutId(layoutId); setSavedDraft(null); setSavedDraftLayoutId(null); setConfirmPublish(false); setPreviewDraft(false); setNotice(`${GUEST_MENU_LAYOUTS.find((layout) => layout.id === layoutId)?.name || "Guest Menu"} is now live for ${restaurantName}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not publish the menu."); }
     finally { setPublishing(false); }
   }
 
-  const themeOptions = [...new Map([...BUILT_IN_THEMES, theme].map((candidate) => [candidate.id, candidate])).values()];
-  const previewDesign = previewDraft ? draft : published;
-  const previewTheme = getGuestMenuLayoutTheme(previewDesign, TORTILLA_GUEST_MENU_LAYOUT_ID, theme);
+  const previewConfig = previewDraft ? draft : published;
+  const previewLayoutId = previewDraft ? layoutId : publishedLayoutId;
+  const previewDesign = resolveGuestMenuLayoutDesign(previewConfig, previewLayoutId);
   const previewItems = useMemo(() => items.map((item) => {
     const override = previewDesign.productOverrides[String(item.id)];
     return { ...item, guest_menu_source_category: item.guest_menu_source_category || item.category, ...(override?.name !== undefined ? { name: override.name } : {}), ...(override?.description !== undefined ? { description: override.description } : {}), ...(override?.category !== undefined ? { category: override.category } : {}), ...(override?.imageUrl ? { image_url: override.imageUrl } : {}) };
+  }).filter((item) => !previewDesign.hiddenProductIds.includes(String(item.id))).sort((a, b) => {
+    const order = previewDesign.productOrder;
+    const ai = order.indexOf(String(a.id)); const bi = order.indexOf(String(b.id));
+    return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
   }), [items, previewDesign]);
+  const selectedLayoutTheme = editableDesign.layoutThemes[layoutId]
+    ? getGuestMenuLayoutTheme(editableDesign, layoutId, defaultTheme)
+    : layoutId === publishedLayoutId && hasAssignedTheme ? theme : defaultTheme;
+  const previewTheme = previewDesign.layoutThemes[previewLayoutId]
+    ? getGuestMenuLayoutTheme(previewDesign, previewLayoutId, defaultTheme)
+    : previewLayoutId === publishedLayoutId && hasAssignedTheme ? theme : defaultTheme;
+  const themeOptions = [...new Map([...BUILT_IN_THEMES, theme, selectedLayoutTheme].map((candidate) => [candidate.id, candidate])).values()];
 
   return <main className="guest-menu-studio min-h-screen px-4 py-4 text-[var(--foreground)] sm:px-6 lg:px-8">
     <div className="guest-menu-studio-shell mx-auto max-w-[1500px]">
-      <PageHeading title="Guest Menu Design Studio" subtitle="One restaurant menu design: the Antigravity Tortilla QR Menu. Configure it for each restaurant, preview safely, then publish explicitly." />
+      <PageHeading title="Guest Menu Design Studio" subtitle="Manage the Tortilla and Antigravity QR Menu layouts independently for each restaurant." />
       <section className="ros-glass-card mt-5 rounded-2xl border border-[var(--theme-border)] p-4 sm:p-6">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <label className="block text-sm font-semibold" htmlFor="tortilla-restaurant">Select restaurant
             <select id="tortilla-restaurant" value={restaurantId} onChange={(event) => selectRestaurant(event.target.value)} disabled={loading && restaurants.length === 0} className={`${fieldClass} md:max-w-xl`}><option value="">Choose an active restaurant…</option>{restaurants.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
           </label>
-          {restaurantId && !loading && <div className="grid gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-nested-surface)] px-4 py-3 text-sm sm:grid-cols-2"><p><span className="text-[var(--muted)]">Published menu</span><br/><strong>Tortilla QR Menu</strong></p><p><span className="text-[var(--muted)]">Guest Menu theme</span><br/><strong>{theme.name}</strong></p></div>}
+          {restaurantId && !loading && <div className="grid min-w-0 gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-nested-surface)] p-3 text-sm sm:grid-cols-2">
+            <label className="block min-w-0 text-xs font-semibold text-[var(--muted)]" htmlFor="guest-menu-layout">Edit layout
+              <select id="guest-menu-layout" value={layoutId} onChange={(event) => { if (GUEST_MENU_LAYOUTS.some((layout) => layout.id === event.target.value)) { setLayoutId(event.target.value as GuestMenuLayoutId); setPreviewDraft(true); setConfirmPublish(false); } }} className={fieldClass}>{GUEST_MENU_LAYOUTS.map((layout) => <option key={layout.id} value={layout.id}>{layout.name}</option>)}</select>
+            </label>
+            <div className="min-w-0 text-xs"><p><span className="text-[var(--muted)]">Published layout</span><br/><strong>{GUEST_MENU_LAYOUTS.find((layout) => layout.id === publishedLayoutId)?.name}</strong></p><p className="mt-2"><span className="text-[var(--muted)]">Selected layout theme</span><br/><strong>{selectedLayoutTheme.name}</strong></p></div>
+          </div>}
         </div>
         {loading && <p role="status" className="mt-4 text-sm text-[var(--muted)]">Loading restaurant, menu records, and current design…</p>}
         {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm">{error}</p>}
@@ -223,26 +265,35 @@ export default function GuestMenuDesignStudio() {
 
       {restaurantId && !loading && restaurantName && <div className="guest-menu-studio-panels mt-4 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="guest-menu-studio-preview ros-glass-card min-w-0 rounded-2xl border border-[var(--theme-border)] p-4 sm:p-5" aria-labelledby="tortilla-preview-title">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="tortilla-preview-title" className="text-lg font-bold">Interactive menu preview</h2><p className="mt-1 text-sm text-[var(--muted)]">{restaurantName} · Tortilla QR Menu</p></div><div className="flex gap-2"><button type="button" aria-pressed={previewDraft} onClick={() => setPreviewDraft(true)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold ${previewDraft ? "border-[var(--theme-focus)] bg-[var(--theme-nav-active-surface)]" : "border-[var(--theme-border)]"}`}>Draft</button><button type="button" aria-pressed={!previewDraft} onClick={() => setPreviewDraft(false)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold ${!previewDraft ? "border-[var(--theme-focus)] bg-[var(--theme-nav-active-surface)]" : "border-[var(--theme-border)]"}`}>Published</button></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="tortilla-preview-title" className="text-lg font-bold">Interactive menu preview</h2><p className="mt-1 text-sm text-[var(--muted)]">{restaurantName} · {GUEST_MENU_LAYOUTS.find((layout) => layout.id === previewLayoutId)?.name}</p></div><div className="flex gap-2"><button type="button" aria-pressed={previewDraft} onClick={() => setPreviewDraft(true)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold ${previewDraft ? "border-[var(--theme-focus)] bg-[var(--theme-nav-active-surface)]" : "border-[var(--theme-border)]"}`}>Draft</button><button type="button" aria-pressed={!previewDraft} onClick={() => setPreviewDraft(false)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold ${!previewDraft ? "border-[var(--theme-focus)] bg-[var(--theme-nav-active-surface)]" : "border-[var(--theme-border)]"}`}>Published</button></div></div>
           <p className="mt-3 text-xs text-[var(--muted)]">Preview uses this restaurant’s menu, prices, modifiers, branding, and public images. Adding items here is local only; no table session, order, or staff request is created.</p>
-          <div className="guest-menu-studio-preview-frame mx-auto mt-4 max-w-[540px] overflow-hidden rounded-[2rem] border-[6px] border-[var(--theme-border)] bg-[var(--theme-panel-surface)] shadow-xl">
-            <div className="guest-menu-studio-preview-scroll max-h-[72vh] min-h-[38rem] overflow-y-auto overscroll-contain"><TortillaGuestMenu previewMode items={previewItems} design={previewDesign} theme={previewTheme} restaurantName={previewDesign.brand.displayName || menuName || restaurantName} tableName="Table preview" search={search} onSearchChange={setSearch} onSelectCategory={() => undefined} onOpenItem={(item) => setPreviewItem(item as PreviewItem)} onQuickAdd={() => setPreviewAdds((count) => count + 1)} headerActions={<button type="button" className="tortilla-header-cart" onClick={() => setPreviewAdds((count) => count + 1)}>🛒 <span>{previewAdds}</span></button>} /></div>
+          <div className="guest-menu-studio-preview-frame relative mx-auto mt-4 max-w-[540px] overflow-hidden rounded-[2rem] border-[6px] border-[var(--theme-border)] bg-[var(--theme-panel-surface)] shadow-xl">
+            <div className="guest-menu-studio-preview-scroll max-h-[72vh] min-h-[38rem] overflow-y-auto overscroll-contain">
+              {previewLayoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? (
+                <NextAgeAgencyGuestMenu previewMode items={previewItems} design={previewDesign} theme={previewTheme} restaurantName={previewDesign.brand.displayName || menuName || restaurantName} restaurantLogoUrl={menuLogoUrl} tagline={previewDesign.brand.tagline} tableName="Table 01" search={search} onSearchChange={setSearch} onOpenItem={(item) => setPreviewItem(item as PreviewItem)} onQuickAdd={(item) => { setPreviewAdds((count) => count + 1); setPreviewQuantities((current) => ({ ...current, [item.id]: (current[item.id] || 0) + 1 })); }} onQuickRemove={(item) => { setPreviewAdds((count) => Math.max(0, count - 1)); setPreviewQuantities((current) => ({ ...current, [item.id]: Math.max(0, (current[item.id] || 0) - 1) })); }} getCartQuantity={(item) => previewQuantities[item.id] || 0} headerActions={null} helpButton={<button type="button" className="guest-help-button" aria-label="Preview help" onClick={() => setNotice("Help requests are disabled in preview; use a QR table menu to call staff.")}><span>Help</span></button>} />
+              ) : (
+                <TortillaGuestMenu previewMode items={previewItems} design={previewDesign} theme={previewTheme} restaurantName={previewDesign.brand.displayName || menuName || restaurantName} restaurantLogoUrl={menuLogoUrl} tableName="Table 01" search={search} onSearchChange={setSearch} onSelectCategory={() => undefined} onOpenItem={(item) => setPreviewItem(item as PreviewItem)} onQuickAdd={(item) => { setPreviewAdds((count) => count + 1); setPreviewQuantities((current) => ({ ...current, [item.id]: (current[item.id] || 0) + 1 })); }} headerActions={null} helpButton={<button type="button" className="guest-help-button" aria-label="Preview help" onClick={() => setNotice("Help requests are disabled in preview; use a QR table menu to call staff.")}><span>Help</span></button>} />
+              )}
+            </div>
+            <button type="button" className={`guest-menu-studio-preview-cart floating-guest-cart${previewAdds > 0 ? " has-items" : ""}`} aria-label={`Preview cart, ${previewAdds} items`} onClick={() => setNotice("Preview cart only — no order or table session is created.")}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L20 8H6"/><circle cx="9.5" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/></svg><span className="floating-guest-cart-count">{previewAdds}</span>
+            </button>
+            {previewItem && <div role="dialog" aria-modal="true" aria-label={`${previewItem.name} preview`} className="absolute inset-0 z-[120] grid place-items-center overflow-y-auto bg-black/50 p-3"><section className="my-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-[var(--theme-card-surface)] p-5 text-[var(--foreground)] shadow-2xl"><div className="flex items-center justify-between gap-3"><h3 className="break-words text-lg font-bold">{previewItem.name}</h3><button type="button" className="min-h-10 min-w-10 shrink-0 rounded-full border" onClick={() => setPreviewItem(null)} aria-label="Close item preview">×</button></div><p className="mt-2 text-sm text-[var(--muted)]">{previewItem.description}</p><p className="mt-3 font-bold">{money(priceAfterDiscount(Number(previewItem.price), previewItem.discount_percentage))}</p>{previewItem.modifier_groups?.map((group) => <p key={group.id} className="mt-2 text-xs text-[var(--muted)]">{group.name}: {group.options.map((option) => option.name).join(", ")}</p>)}</section></div>}
           </div>
-          {previewItem && <div role="dialog" aria-modal="true" aria-label={`${previewItem.name} preview`} className="fixed inset-0 z-[120] grid place-items-end bg-black/50 p-3 sm:place-items-center"><section className="w-full max-w-md rounded-3xl bg-[var(--theme-card-surface)] p-5 text-[var(--foreground)] shadow-2xl"><div className="flex items-center justify-between gap-3"><h3 className="text-lg font-bold">{previewItem.name}</h3><button type="button" className="min-h-10 min-w-10 rounded-full border" onClick={() => setPreviewItem(null)} aria-label="Close item preview">×</button></div><p className="mt-2 text-sm text-[var(--muted)]">{previewItem.description}</p><p className="mt-3 font-bold">{money(priceAfterDiscount(Number(previewItem.price), previewItem.discount_percentage))}</p>{previewItem.modifier_groups?.map((group) => <p key={group.id} className="mt-2 text-xs text-[var(--muted)]">{group.name}: {group.options.map((option) => option.name).join(", ")}</p>)}</section></div>}
         </section>
 
         <section className="guest-menu-studio-customize ros-glass-card min-w-0 rounded-2xl border border-[var(--theme-border)] p-4 sm:p-5" aria-labelledby="tortilla-customize-title">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="tortilla-customize-title" className="text-lg font-bold">Design customization</h2><p className="mt-1 text-sm text-[var(--muted)]">Changes stay in this restaurant’s draft until you publish.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={saving || !dirty} onClick={() => void saveDraft()} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm font-semibold disabled:opacity-50">{saving ? "Saving…" : savedDraft && !dirty ? "Draft saved" : "Save Draft"}</button><button type="button" disabled={publishing || !liveDiffers} onClick={() => setConfirmPublish(true)} className="min-h-10 rounded-lg px-3 text-sm font-bold disabled:opacity-50" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>Publish design</button></div></div>
-            {confirmPublish && <div role="region" aria-labelledby="tortilla-publish-title" className="mt-4 w-full min-w-0 max-w-full overflow-hidden rounded-xl border-2 border-[var(--theme-focus)] bg-[var(--theme-nested-surface)] p-4"><h3 id="tortilla-publish-title" className="break-words font-bold">Confirm published menu</h3><p className="mt-2 break-words text-sm">Publish the Tortilla QR Menu configuration to <strong>{restaurantName}</strong>?</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={publishing} onClick={() => void publish()} className="min-h-10 min-w-0 max-w-full whitespace-normal break-words rounded-lg px-3 text-sm font-bold" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>{publishing ? "Publishing…" : `Publish to ${restaurantName}`}</button><button type="button" disabled={publishing} onClick={() => setConfirmPublish(false)} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm">Cancel</button></div></div>}
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="tortilla-customize-title" className="text-lg font-bold">Design customization · {selectedLayoutName}</h2><p className="mt-1 text-sm text-[var(--muted)]">Editing only this layout’s settings for {restaurantName}. Changes stay in this restaurant’s draft until you publish.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={saving || !dirty} onClick={() => void saveDraft()} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm font-semibold disabled:opacity-50">{saving ? "Saving…" : savedDraft && !dirty ? "Draft saved" : "Save Draft"}</button><button type="button" disabled={publishing || !liveDiffers} onClick={() => setConfirmPublish(true)} className="min-h-10 rounded-lg px-3 text-sm font-bold disabled:opacity-50" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>Publish design</button></div></div>
+            {confirmPublish && <div role="region" aria-labelledby="tortilla-publish-title" className="mt-4 w-full min-w-0 max-w-full overflow-hidden rounded-xl border-2 border-[var(--theme-focus)] bg-[var(--theme-nested-surface)] p-4"><h3 id="tortilla-publish-title" className="break-words font-bold">Confirm published menu</h3><p className="mt-2 break-words text-sm">Publish the {GUEST_MENU_LAYOUTS.find((layout) => layout.id === layoutId)?.name} layout to <strong>{restaurantName}</strong>?</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={publishing} onClick={() => void publish()} className="min-h-10 min-w-0 max-w-full whitespace-normal break-words rounded-lg px-3 text-sm font-bold" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>{publishing ? "Publishing…" : `Publish to ${restaurantName}`}</button><button type="button" disabled={publishing} onClick={() => setConfirmPublish(false)} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm">Cancel</button></div></div>}
           </div>
           <div className="guest-menu-studio-settings mt-4">
           <div className="space-y-3">
-            <BrandingEditor design={draft} theme={theme} themeOptions={themeOptions} updateBrand={updateBrand} updateColors={updateColors} updateDesign={update} uploadImage={uploadImage} uploading={uploading} items={items} />
-            <BannerEditor design={draft} update={update} uploadImage={uploadImage} uploading={uploading} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} />
-            <CategoryEditor design={draft} update={update} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
-            <ProductEditor design={draft} items={items} updateProductOverride={updateProductOverride} update={update} uploadImage={uploadImage} uploading={uploading} />
-            <VisualEditor design={draft} updateColors={updateColors} updateAppearance={updateAppearance} theme={theme} themeOptions={themeOptions} update={update} />
+            <BrandingEditor design={editableDesign} theme={selectedLayoutTheme} updateBrand={updateBrand} updateColors={updateColors} updateDesign={update} uploadImage={uploadImage} uploading={uploading} items={items} />
+            <BannerEditor design={editableDesign} layoutName={selectedLayoutName} update={update} uploadImage={uploadImage} uploading={uploading} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} />
+            <CategoryEditor design={editableDesign} update={update} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
+            <ProductEditor design={editableDesign} items={items} updateProductOverride={updateProductOverride} update={update} uploadImage={uploadImage} uploading={uploading} />
+            <VisualEditor design={editableDesign} layoutId={layoutId} updateColors={updateColors} updateAppearance={updateAppearance} theme={selectedLayoutTheme} themeOptions={themeOptions} update={update} />
           </div>
           {uploadError && <p role="alert" className="mt-3 text-sm text-red-700">{uploadError}</p>}
           <p className="mt-4 text-xs text-[var(--muted)]">Displayed product prices, sizes, availability, modifiers and checkout calculations remain tied to Restaurant OS menu records. This studio never creates menu records.</p>
@@ -253,13 +304,12 @@ export default function GuestMenuDesignStudio() {
   </main>;
 }
 
-function BrandingEditor({ design, theme, themeOptions, updateBrand, updateColors, updateDesign, uploadImage, uploading, items }: {
-  design: GuestMenuDesignConfig; theme: RestaurantTheme; themeOptions: RestaurantTheme[];
+function BrandingEditor({ design, theme, updateBrand, updateColors, updateDesign, uploadImage, uploading, items }: {
+  design: GuestMenuDesignConfig; theme: RestaurantTheme;
   updateBrand: (patch: Partial<GuestMenuDesignConfig["brand"]>) => void; updateColors: (patch: Partial<GuestMenuDesignConfig["colors"]>) => void;
   updateDesign: (patch: Partial<GuestMenuDesignConfig>) => void; uploadImage: (file: File, label: string) => Promise<{ originalPath: string; displayPath: string; imageUrl: string }>;
   uploading: string; items: PreviewItem[];
 }) {
-  const activeTheme = design.layoutThemes[TORTILLA_GUEST_MENU_LAYOUT_ID]?.themeId || theme.id;
   const chooseLogo = async (file: File | null) => { if (!file) return; const asset = await uploadImage(file, "logo"); updateBrand({ logoUrl: asset.imageUrl, originalPath: asset.originalPath, displayPath: asset.displayPath }); };
   const updateHeaderBackground = (patch: Partial<GuestMenuDesignConfig["brand"]["headerBackground"]>) => updateBrand({ headerBackground: { ...design.brand.headerBackground, ...patch } });
   const chooseHeaderBackground = async (file: File | null) => {
@@ -271,11 +321,6 @@ function BrandingEditor({ design, theme, themeOptions, updateBrand, updateColors
     if (!file) return;
     const asset = await uploadImage(file, "menu-page-background");
     updateDesign({ pageBackground: { imageUrl: asset.imageUrl, originalPath: asset.originalPath, displayPath: asset.displayPath } });
-  };
-  const setTheme = (themeId: string) => {
-    const selected = themeOptions.find((candidate) => candidate.id === themeId);
-    if (!selected) return;
-    updateDesign({ layoutThemes: { [TORTILLA_GUEST_MENU_LAYOUT_ID]: { themeId: selected.id, ...(selected.custom ? { customTheme: selected } : {}) } } });
   };
   return <details open className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Restaurant branding &amp; header</summary><div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
     <fieldset className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:col-span-2 sm:grid-cols-2"><legend className="px-1 text-xs font-bold">Menu Page Background</legend>
@@ -291,7 +336,6 @@ function BrandingEditor({ design, theme, themeOptions, updateBrand, updateColors
     <label className={`${labelClass} sm:col-span-2`}>Main heading<textarea className={fieldClass} rows={2} value={design.brand.heroHeading} onChange={(event) => updateBrand({ heroHeading: event.target.value })} /></label>
     <label className={`${labelClass} sm:col-span-2`}>Heading subtitle<textarea className={fieldClass} rows={2} value={design.brand.heroDescription} onChange={(event) => updateBrand({ heroDescription: event.target.value })} /></label>
     <label className={labelClass}>Logo alignment<select className={fieldClass} value={design.brand.logoAlignment} onChange={(event) => updateBrand({ logoAlignment: event.target.value as GuestMenuDesignConfig["brand"]["logoAlignment"] })}><option value="left">Left</option><option value="center">Center</option></select></label>
-    <label className={labelClass}>Guest Menu theme<select className={fieldClass} value={activeTheme} onChange={(event) => setTheme(event.target.value)}>{themeOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
     {design.brand.logoUrl && <div className="flex items-center gap-3 sm:col-span-2"><span className="relative h-12 w-24 shrink-0 overflow-hidden rounded-lg border border-[var(--theme-border)] bg-white"><Image src={design.brand.logoUrl} alt="Restaurant logo preview" fill unoptimized sizes="96px" className="object-contain" /></span><button type="button" className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-xs" onClick={() => updateBrand({ logoVisible: !design.brand.logoVisible })}>{design.brand.logoVisible ? "Hide logo" : "Show logo"}</button></div>}
     <fieldset className="grid min-w-0 gap-3 rounded-xl border border-[var(--theme-border)] p-3 sm:col-span-2 sm:grid-cols-2">
       <legend className="px-1 text-xs font-bold">Header Background Image</legend>
@@ -310,15 +354,16 @@ function BrandingEditor({ design, theme, themeOptions, updateBrand, updateColors
   </div></details>;
 }
 
-function BannerEditor({ design, update, uploadImage, uploading, categories }: {
+function BannerEditor({ design, layoutName, update, uploadImage, uploading, categories }: {
+  layoutName: string;
   design: GuestMenuDesignConfig; update: (patch: Partial<GuestMenuDesignConfig>) => void;
   uploadImage: BrandingEditorProps["uploadImage"]; uploading: string; categories: string[];
 }) {
   const banners = design.banners;
   const change = (index: number, patch: Partial<(typeof banners)[number]>) => update({ banners: banners.map((banner, position) => position === index ? { ...banner, ...patch } : banner) });
-  return <details open className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Horizontal promotional banners</summary><p className="mt-2 text-xs text-[var(--muted)]">Enabled banners appear in the original swipeable carousel. Add posters and edit their copy and action.</p><div className="mt-3 space-y-3">
+  return <details open className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Optional promotional banners</summary><p className="mt-2 text-xs text-[var(--muted)]">{layoutName === "Antigravity · Next Age Agency" ? "The approved Antigravity menu has no promo carousel by default. Customized, enabled banners appear as optional menu promos." : "These banners control the existing Tortilla QR Menu promotions and remain separate from Antigravity banner settings."}</p><div className="mt-3 space-y-3">
     {banners.map((banner, index) => <fieldset key={banner.id} className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:grid-cols-2"><legend className="px-1 text-xs font-bold">Banner {index + 1}</legend>
-      <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={banner.enabled} onChange={(event) => change(index, { enabled: event.target.checked })} />Visible</label>
+      <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={banner.enabled} onChange={(event) => change(index, { enabled: event.target.checked })} />Visible when customized</label>
       <div className="flex gap-2"><button type="button" aria-label="Move banner earlier" disabled={index === 0} className="min-h-9 rounded border px-3 disabled:opacity-40" onClick={() => { const reordered = [...banners]; [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]]; update({ banners: reordered }); }}>↑</button><button type="button" aria-label="Move banner later" disabled={index === banners.length - 1} className="min-h-9 rounded border px-3 disabled:opacity-40" onClick={() => { const reordered = [...banners]; [reordered[index + 1], reordered[index]] = [reordered[index], reordered[index + 1]]; update({ banners: reordered }); }}>↓</button><button type="button" className="min-h-9 rounded border px-3 text-xs text-red-700" onClick={() => { if (window.confirm(`Remove banner “${banner.heading}” from this draft?`)) update({ banners: banners.filter((entry) => entry.id !== banner.id) }); }}>Remove</button></div>
       <label className={labelClass}>Poster image<input className={fieldClass} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === banner.id} onChange={(event) => { const file = event.currentTarget.files?.[0] || null; event.currentTarget.value = ""; if (file) void uploadImage(file, banner.id).then((asset) => change(index, { imageUrl: asset.imageUrl, originalPath: asset.originalPath, displayPath: asset.displayPath })).catch(() => undefined); }} /></label>
       <label className={labelClass}>Poster crop<select className={fieldClass} value={banner.imagePosition} onChange={(event) => change(index, { imagePosition: event.target.value })}>{["center", "top", "bottom", "left", "right"].map((position) => <option key={position}>{position}</option>)}</select></label>
@@ -329,8 +374,9 @@ function BannerEditor({ design, update, uploadImage, uploading, categories }: {
       {banner.action === "category" && <label className={labelClass}>Target category<select className={fieldClass} value={banner.category} onChange={(event) => change(index, { category: event.target.value })}><option value="">Choose a category…</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>}
       <label className={labelClass}>Banner background<input className={fieldClass} value={banner.background} onChange={(event) => change(index, { background: event.target.value })} placeholder="#bd4b22 or linear-gradient(...)" /></label>
       <label className={labelClass}>Text colour<input className={fieldClass} type="color" value={colorValue(banner.textColor, "#ffffff")} onChange={(event) => change(index, { textColor: event.target.value })} /></label>
+      <label className={`${labelClass} sm:col-span-2`}>Banner height · {banner.height}px<input className={fieldClass} type="range" min={100} max={360} value={banner.height} onChange={(event) => change(index, { height: Number(event.target.value) })} /></label>
     </fieldset>)}
-    <button type="button" disabled={banners.length >= 8} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm font-semibold disabled:opacity-50" onClick={() => update({ banners: [...banners, { id: crypto.randomUUID(), enabled: true, heading: "New promotion", description: "Add a short message for your guests.", buttonText: "See Menu", action: "menu", category: "", imageUrl: `${"/guest-menu/tortilla/assets/hero-burrito.jpg"}`, imagePosition: "center", background: "#bd4b22", textColor: "#ffffff" }] })}>Add banner</button>
+    <button type="button" disabled={banners.length >= 8} className="min-h-10 rounded-lg border border-[var(--theme-border)] px-3 text-sm font-semibold disabled:opacity-50" onClick={() => update({ banners: [...banners, { id: crypto.randomUUID(), enabled: true, heading: "New promotion", description: "Add a short message for your guests.", buttonText: "See Menu", action: "menu", category: "", imageUrl: "/guest-menu/tortilla/assets/hero-burrito.jpg", imagePosition: "center", background: "#bd4b22", textColor: "#ffffff", height: 180 }] })}>Add banner</button>
   </div></details>;
 }
 
@@ -340,7 +386,7 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
 }) {
   const mappings = design.categories.mappings;
   const change = (index: number, patch: Partial<(typeof mappings)[number]>) => update({ categories: { ...design.categories, mappings: mappings.map((mapping, position) => position === index ? { ...mapping, ...patch } : mapping) } });
-  return <details className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Categories &amp; product mapping</summary><p className="mt-2 text-xs text-[var(--muted)]">Categories map to actual Restaurant OS menu categories. Products and their prices remain the saved restaurant records.</p><div className="mt-3 space-y-3">
+  return <details className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Categories &amp; product mapping</summary><p className="mt-2 text-xs text-[var(--muted)]">Categories map to actual Restaurant OS menu categories. Products and their prices remain the saved restaurant records.</p><label className={`${labelClass} mt-3 block max-w-sm`}>Category appearance<select className={fieldClass} value={design.categories.style} onChange={(event) => update({ categories: { ...design.categories, style: event.target.value as GuestMenuDesignConfig["categories"]["style"] } })}><option value="pills">Original category cards</option><option value="tabs">Soft tabs</option><option value="chips">Compact chips</option></select></label><div className="mt-3 space-y-3">
     {mappings.map((mapping, index) => <fieldset key={mapping.id} className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:grid-cols-2"><legend className="px-1 text-xs font-bold">Category {index + 1}</legend>
       <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={mapping.enabled} onChange={(event) => change(index, { enabled: event.target.checked })} />Visible</label>
       <div className="flex gap-2"><button type="button" aria-label="Move category earlier" disabled={index === 0} className="min-h-9 rounded border px-3 disabled:opacity-40" onClick={() => { const next = [...mappings]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; update({ categories: { ...design.categories, mappings: next, order: next.map((entry) => entry.id) } }); }}>↑</button><button type="button" aria-label="Move category later" disabled={index >= mappings.length - 1} className="min-h-9 rounded border px-3 disabled:opacity-40" onClick={() => { const next = [...mappings]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; update({ categories: { ...design.categories, mappings: next, order: next.map((entry) => entry.id) } }); }}>↓</button><button type="button" className="min-h-9 rounded border px-3 text-xs text-red-700" onClick={() => { if (window.confirm(`Delete the “${mapping.name}” category mapping from this draft?`)) update({ categories: { ...design.categories, mappings: mappings.filter((entry) => entry.id !== mapping.id) } }); }}>Delete</button></div>
@@ -376,7 +422,8 @@ function ProductEditor({ design, items, updateProductOverride, update, uploadIma
   </div></details>;
 }
 
-function VisualEditor({ design, updateColors, updateAppearance, theme, themeOptions, update }: {
+function VisualEditor({ design, layoutId, updateColors, updateAppearance, theme, themeOptions, update }: {
+  layoutId: GuestMenuLayoutId;
   design: GuestMenuDesignConfig; updateColors: (patch: Partial<GuestMenuDesignConfig["colors"]>) => void;
   updateAppearance: (patch: Partial<GuestMenuDesignConfig["appearance"]>) => void; theme: RestaurantTheme; themeOptions: RestaurantTheme[]; update: (patch: Partial<GuestMenuDesignConfig>) => void;
 }) {
@@ -389,13 +436,13 @@ function VisualEditor({ design, updateColors, updateAppearance, theme, themeOpti
     { key: "navigation", label: "Category navigation", fallback: theme.surfaceRaised }, { key: "button", label: "Buttons", fallback: theme.button },
     { key: "buttonText", label: "Button text", fallback: theme.buttonText }, { key: "border", label: "Borders", fallback: theme.border },
   ];
-  const assignment = design.layoutThemes[TORTILLA_GUEST_MENU_LAYOUT_ID];
+  const assignment = design.layoutThemes[layoutId];
   const selectedTheme = themeOptions.find((candidate) => candidate.id === assignment?.themeId) || theme;
   return <details className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Colours, typography &amp; motion</summary><div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-    <label className={labelClass}>Guest Menu theme<select className={fieldClass} value={selectedTheme.id} onChange={(event) => { const next = themeOptions.find((candidate) => candidate.id === event.target.value); if (next) update({ layoutThemes: { [TORTILLA_GUEST_MENU_LAYOUT_ID]: { themeId: next.id, ...(next.custom ? { customTheme: next } : {}) } } }); }}>{themeOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
+    <label className={labelClass}>Guest Menu theme<select className={fieldClass} value={selectedTheme.id} onChange={(event) => { const next = themeOptions.find((candidate) => candidate.id === event.target.value); if (next) update({ layoutThemes: { [layoutId]: { themeId: next.id, ...(next.custom ? { customTheme: next } : {}) } } }); }}>{themeOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
     {colorFields.map((field) => <label className={labelClass} key={field.key}>{field.label}<input className={fieldClass} type="color" value={colorValue(design.colors[field.key], field.fallback)} onChange={(event) => updateColors({ [field.key]: event.target.value })} /></label>)}
-    <label className={labelClass}>Heading font<select className={fieldClass} value={design.typography.headingFont} onChange={(event) => update({ typography: { ...design.typography, headingFont: event.target.value } })}><option value="system">Tortilla Oswald / system</option><option value="Georgia,serif">Georgia</option><option value="Arial,sans-serif">Arial</option></select></label>
-    <label className={labelClass}>Body font<select className={fieldClass} value={design.typography.bodyFont} onChange={(event) => update({ typography: { ...design.typography, bodyFont: event.target.value } })}><option value="system">Plus Jakarta Sans / system</option><option value="Georgia,serif">Georgia</option><option value="Arial,sans-serif">Arial</option></select></label>
+    <label className={labelClass}>Heading font<select className={fieldClass} value={design.typography.headingFont} onChange={(event) => update({ typography: { ...design.typography, headingFont: event.target.value } })}><option value="system">Antigravity heading font · Oswald</option><option value="Georgia,serif">Georgia</option><option value="Arial,sans-serif">Arial</option></select></label>
+    <label className={labelClass}>Body font<select className={fieldClass} value={design.typography.bodyFont} onChange={(event) => update({ typography: { ...design.typography, bodyFont: event.target.value } })}><option value="system">Antigravity body font · Plus Jakarta Sans</option><option value="Georgia,serif">Georgia</option><option value="Arial,sans-serif">Arial</option></select></label>
     <label className={labelClass}>Heading size · {design.typography.headingSize}px<input className={fieldClass} type="range" min={20} max={44} value={design.typography.headingSize} onChange={(event) => update({ typography: { ...design.typography, headingSize: Number(event.target.value) } })} /></label>
     <label className={labelClass}>Section heading size · {design.typography.sectionHeadingSize}px<input className={fieldClass} type="range" min={14} max={40} value={design.typography.sectionHeadingSize} onChange={(event) => update({ typography: { ...design.typography, sectionHeadingSize: Number(event.target.value) } })} /></label>
     <label className={labelClass}>Product title size · {design.typography.productNameSize}px<input className={fieldClass} type="range" min={12} max={24} value={design.typography.productNameSize} onChange={(event) => update({ typography: { ...design.typography, productNameSize: Number(event.target.value) } })} /></label>
@@ -411,7 +458,7 @@ function VisualEditor({ design, updateColors, updateAppearance, theme, themeOpti
     <label className={labelClass}>Corner radius · {design.appearance.borderRadius}px<input className={fieldClass} type="range" min={8} max={36} value={design.appearance.borderRadius} onChange={(event) => updateAppearance({ borderRadius: Number(event.target.value) })} /></label>
     <label className={`${labelClass} flex min-h-10 items-center gap-2`}><input type="checkbox" checked={design.appearance.animationEnabled} onChange={(event) => updateAppearance({ animationEnabled: event.target.checked })} />Enable subtle motion</label>
     <label className={labelClass}>Motion style<select className={fieldClass} value={design.appearance.animationStyle} onChange={(event) => updateAppearance({ animationStyle: event.target.value as GuestMenuDesignConfig["appearance"]["animationStyle"] })}><option value="lift">Lift</option><option value="fade">Fade</option><option value="none">None</option></select></label>
-    <div className="space-y-2 sm:col-span-2"><p className="text-xs font-bold">Section visibility and spacing</p>{(["hero", "categories", "search", "products"] as const).map((sectionId) => { const section = design.sections[sectionId]; return <div key={sectionId} className="grid grid-cols-[minmax(0,1fr)_minmax(8rem,1fr)] items-center gap-3 rounded-lg border border-[var(--theme-border)] p-2"><label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={section.enabled} onChange={(event) => update({ sections: { ...design.sections, [sectionId]: { ...section, enabled: event.target.checked } } })} />Show {sectionId === "hero" ? "banners" : sectionId}</label><label className="text-[10px] text-[var(--muted)]">Spacing · {section.spacing}px<input className="w-full" type="range" min={0} max={48} value={section.spacing} onChange={(event) => update({ sections: { ...design.sections, [sectionId]: { ...section, spacing: Number(event.target.value) } } })} /></label></div>; })}</div>
+    <div className="space-y-2 sm:col-span-2"><p className="text-xs font-bold">Section visibility and spacing</p>{(["hero", "categories", "search", "products"] as const).map((sectionId) => { const section = design.sections[sectionId]; const label = sectionId === "hero" ? "hero heading" : sectionId; return <div key={sectionId} className="grid grid-cols-[minmax(0,1fr)_minmax(8rem,1fr)] items-center gap-3 rounded-lg border border-[var(--theme-border)] p-2"><label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={section.enabled} onChange={(event) => update({ sections: { ...design.sections, [sectionId]: { ...section, enabled: event.target.checked } } })} />Show {label}</label><label className="text-[10px] text-[var(--muted)]">Spacing · {section.spacing}px<input className="w-full" type="range" min={0} max={48} value={section.spacing} onChange={(event) => update({ sections: { ...design.sections, [sectionId]: { ...section, spacing: Number(event.target.value) } } })} /></label></div>; })}</div>
   </div></details>;
 }
 

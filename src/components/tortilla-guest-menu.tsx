@@ -31,7 +31,7 @@ const ASSET = "/guest-menu/tortilla/assets/";
 const money = (value: number) => `Rs ${Number(value || 0).toLocaleString("en-PK")}`;
 
 export default function TortillaGuestMenu({
-  items, design, theme, restaurantName, restaurantLogoUrl = "", tableName, search, onSearchChange, headerActions,
+  items, design, theme, restaurantName, restaurantLogoUrl = "", tableName, search, onSearchChange, headerActions, helpButton,
   onOpenItem, onQuickAdd, onSelectCategory, previewMode = false,
 }: {
   items: TortillaMenuItem[];
@@ -43,6 +43,7 @@ export default function TortillaGuestMenu({
   search: string;
   onSearchChange: (value: string) => void;
   headerActions: ReactNode;
+  helpButton?: ReactNode;
   onOpenItem: (item: TortillaMenuItem) => void;
   onQuickAdd: (item: TortillaMenuItem, source: HTMLElement) => void;
   onSelectCategory?: (category: string) => void;
@@ -172,7 +173,7 @@ export default function TortillaGuestMenu({
       <div className="location-search-wrap" style={{ marginBlock: `${design.sections.search.spacing}px` }}>
         <div className="search-table-row">
           {design.sections.search.enabled && <label className="search-box-inline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg><span className="sr-only">Search menu</span><input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search menu..." autoComplete="off" /></label>}
-          <div className="table-heading-box" aria-label="Table Number"><h2 className="table-number-heading">{tableName || "Your Table"}</h2></div>
+          <div className="search-context-actions"><div className="table-heading-box" aria-label="Table Number"><h2 className="table-number-heading">{tableName || "Your Table"}</h2></div>{helpButton}</div>
         </div>
       </div>
 

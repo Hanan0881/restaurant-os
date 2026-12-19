@@ -37,7 +37,7 @@
   margin: 0;
   padding: 0;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: var(--bg-canvas);
+  background-color: transparent;
   color: var(--text-dark);
   min-height: 100%;
   -webkit-font-smoothing: antialiased;
@@ -67,14 +67,14 @@
   min-height: 100vh;
   display: flex;
   justify-content: center;
-  background: var(--bg-canvas);
+  background: transparent;
 }
 
 .next-age-agency-menu .app-shell {
   width: 100%;
   max-width: 440px;
   min-height: 100vh;
-  background: var(--bg-canvas);
+  background: transparent;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -83,7 +83,7 @@
 
 @media (min-width: 560px) {
   .next-age-agency-menu .page-backdrop {
-    background: linear-gradient(180deg, #ececf0 0%, #f5f5f7 100%);
+    background: transparent;
     padding: 18px 16px;
   }
 
@@ -120,7 +120,8 @@
   background: #f7f7f8;
   border: 1px solid rgba(17, 17, 19, 0.08);
   border-radius: 16px;
-  padding: 9px 14px 8px;
+  min-height: 56px;
+  padding: 11px 16px 10px;
   box-shadow: 0 4px 12px rgba(17, 17, 19, 0.035);
   display: flex;
   flex-direction: column;
@@ -129,6 +130,7 @@
   cursor: pointer;
   user-select: none;
   transition: transform 0.15s ease, background-color 0.15s ease;
+  background-repeat: no-repeat;
 }
 
 .next-age-agency-menu .brand-box:active {
@@ -158,6 +160,22 @@
   letter-spacing: 0.15px;
   margin-top: 2px;
   opacity: 0.85;
+}
+
+.next-age-agency-menu .naa-table-context {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 110px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--text-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .next-age-agency-menu .header-actions {
@@ -268,7 +286,8 @@
 }
 
 .next-age-agency-menu .search-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(84px, 1fr);
   align-items: center;
   gap: 11px;
 }
@@ -339,6 +358,37 @@
   box-shadow: 0 8px 18px rgba(15, 15, 16, 0.2);
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
+
+.next-age-agency-menu .search-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.next-age-agency-menu .search-actions .filter-circle-btn,
+.next-age-agency-menu .search-actions .guest-help-button {
+  width: min(100%, 44px);
+  height: 44px;
+}
+
+.next-age-agency-menu .search-actions .guest-help-button {
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-dark);
+  box-shadow: var(--shadow-soft);
+}
+
+.next-age-agency-menu .search-actions .guest-help-button svg { width: 15px; height: 15px; }
+.next-age-agency-menu .search-actions .guest-help-button span { font-size: 8px; font-weight: 800; line-height: 1; }
 
 .next-age-agency-menu .filter-circle-btn:active {
   transform: scale(0.92);
@@ -746,10 +796,10 @@
    Live Order Pill (only visible after placing an order)
    ========================================================================== */
 .next-age-agency-menu .live-order-pill {
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  transform: none;
   background: #0f0f10;
   color: #fff;
   border-radius: var(--radius-pill);
@@ -760,7 +810,7 @@
   align-items: center;
   gap: 9px;
   box-shadow: var(--shadow-float);
-  z-index: 35;
+  z-index: 1;
   white-space: nowrap;
 }
 
@@ -1436,6 +1486,9 @@
 .next-age-agency-menu .filter-circle-btn svg { width: 20px; height: 20px; }
 .next-age-agency-menu .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .naa-filter-backdrop { position: fixed; inset: 0; z-index: 110; display: flex; justify-content: center; align-items: flex-end; padding: 0; background: rgba(17,17,19,.44); backdrop-filter: blur(4px); }
+.naa-preview-filter-backdrop { position: fixed; z-index: 1100; overflow: hidden; }
+.naa-preview-filter-backdrop .naa-filter-sheet { max-height: min(88%, 560px); }
+.naa-preview-filter-backdrop .btn-primary { background: var(--naa-button-bg, #0f0f10); color: var(--naa-button-text, #fff); }
 .naa-filter-sheet { width: min(100%, 440px); max-height: 88dvh; overflow-y: auto; border-radius: 28px 28px 0 0; background: #fff; padding: 10px 20px max(24px, env(safe-area-inset-bottom)); color: #111113; box-shadow: var(--shadow-float); animation: sheetUp .24s cubic-bezier(.22,1,.36,1); }
 .naa-filter-sheet .sheet-top-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 14px; }
 .naa-filter-sheet .sheet-top-bar h3 { margin: 0; font-size: 18px; font-weight: 800; }
@@ -1452,8 +1505,89 @@
 .naa-filter-sheet .btn-secondary { background: var(--bg-surface); color: var(--text-dark); }
 @media (max-width: 559px) {
   .next-age-agency-menu .search-pill input { font-size: 16px; }
-  .next-age-agency-menu .brand-box { padding-inline: 10px; }
-  .next-age-agency-menu .brand-box-name { font-size: clamp(13px, 4vw, 16.5px); }
+  .next-age-agency-menu .top-header { flex-wrap: wrap; gap: 7px; padding: 10px 12px 8px; }
+  .next-age-agency-menu .brand-box { flex: 1 1 100%; min-height: 52px; padding-inline: 12px; }
+  .next-age-agency-menu .brand-box-name { font-size: clamp(12.5px, 3.7vw, 15px); }
+  .next-age-agency-menu .brand-box-tagline { font-size: 8px; }
+  .next-age-agency-menu .naa-table-context { max-width: 90px; padding: 0; font-size: 10px; }
+  .next-age-agency-menu .top-header .live-order-pill { max-width: min(220px, calc(100% - 95px)); padding: 8px 11px; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+  .next-age-agency-menu .top-header .header-actions { margin-left: auto; }
+  .next-age-agency-menu .search-row { grid-template-columns: minmax(0, 3fr) minmax(78px, 1fr); gap: 7px; }
+  .next-age-agency-menu .search-section { padding-inline: 14px; }
+  .next-age-agency-menu .search-actions { gap: 3px; }
+  .next-age-agency-menu .search-actions .filter-circle-btn,
+  .next-age-agency-menu .search-actions .guest-help-button { width: 38px; height: 38px; }
+  .next-age-agency-menu .search-actions .filter-circle-btn svg { width: 18px; height: 18px; }
+  .next-age-agency-menu .hero-headline { font-size: clamp(20px, 5.5vw, 24px); }
+}
+
+/* Existing Guest Menu Design Studio config, adapted to the Antigravity layout. */
+.next-age-agency-menu { font-family: var(--naa-body-font, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif); }
+.next-age-agency-menu .app-shell { z-index: 1; }
+.next-age-agency-menu .top-header { background-color: var(--naa-header-bg, rgba(255, 255, 255, 0.94)); background-repeat: no-repeat; }
+.next-age-agency-menu .brand-box { background-color: var(--naa-header-bg, #f7f7f8); }
+.next-age-agency-menu.has-header-background .brand-box { background-color: transparent; }
+.next-age-agency-menu .brand-box-name { font-family: var(--naa-heading-font, 'Oswald', 'Plus Jakarta Sans', sans-serif); }
+.next-age-agency-menu .hero-headline { font-family: var(--naa-heading-font, inherit); }
+.next-age-agency-menu .brand-box-name { font-size: var(--naa-brand-size, 16.5px); font-weight: var(--naa-font-weight, 700); }
+.next-age-agency-menu .brand-box.is-centered { align-items: center; text-align: center; }
+.next-age-agency-menu .brand-box.is-centered .naa-brand-copy { align-items: center; }
+.next-age-agency-menu .naa-brand-logo { width: var(--naa-logo-width, 38px); height: var(--naa-logo-width, 38px); flex-basis: var(--naa-logo-width, 38px); }
+.next-age-agency-menu .hero-headline { font-size: var(--naa-heading-size, 27px); font-weight: var(--naa-font-weight, 800); line-height: var(--naa-line-height, 1.15); text-align: var(--naa-text-align, left); }
+.next-age-agency-menu .hero-headline { letter-spacing: var(--naa-letter-spacing, -0.55px); }
+.next-age-agency-menu .food-title, .next-age-agency-menu .food-subtitle { letter-spacing: var(--naa-letter-spacing, normal); }
+.next-age-agency-menu .headline-bold { color: var(--naa-hero-highlight, var(--text-dark)); }
+.next-age-agency-menu .search-pill { background-color: var(--naa-input-bg, var(--bg-canvas)); }
+.next-age-agency-menu .arc-dome-bg { background: var(--naa-section-bg, linear-gradient(180deg, #f1f1f3 0%, #f5f5f7 32%, #f4f4f6 100%)); }
+.next-age-agency-menu .arc-cat-ring { background-color: var(--naa-nav-bg, #fff); }
+.next-age-agency-menu .arc-cat-label { font-size: var(--naa-section-size, 11.5px); }
+.next-age-agency-menu[data-category-style="tabs"] .arc-cat-ring { border-radius: 14px; box-shadow: none; }
+.next-age-agency-menu[data-category-style="tabs"] .arc-cat-label { font-weight: 700; }
+.next-age-agency-menu[data-category-style="chips"] .arc-cat-ring { width: 48px; height: 48px; border-radius: 15px; }
+.next-age-agency-menu[data-category-style="chips"] .arc-cat-label { max-width: 92px; font-size: 10px; }
+.next-age-agency-menu .products-surface { background: var(--naa-section-bg, linear-gradient(180deg, #f4f4f6 0%, #f6f6f8 60%, #ffffff 100%)); }
+.next-age-agency-menu .hero-heading-section,
+.next-age-agency-menu .search-section,
+.next-age-agency-menu .arc-dome-wrap,
+.next-age-agency-menu .products-surface { margin-bottom: var(--naa-section-gap, 0px); }
+.next-age-agency-menu .menu-grid { gap: var(--naa-product-gap, 14px); }
+.next-age-agency-menu .food-card { border-radius: var(--naa-product-radius, var(--radius-card)); box-shadow: var(--naa-product-shadow, var(--shadow-card)); }
+.next-age-agency-menu .food-img-wrap { aspect-ratio: var(--naa-product-image-ratio, 1.18 / 1); }
+.next-age-agency-menu .food-img-wrap img { object-fit: var(--naa-image-fit, cover); object-position: var(--naa-image-position, center); }
+.next-age-agency-menu[data-image-treatment="rounded"] .food-img-wrap { border-radius: 24px; }
+.next-age-agency-menu[data-image-treatment="floating"] .food-img-wrap { overflow: visible; }
+.next-age-agency-menu[data-image-treatment="floating"] .food-img-wrap img { filter: drop-shadow(0 8px 12px rgba(17,17,19,.18)); }
+.next-age-agency-menu .food-title { color: var(--naa-product-text, var(--text-dark)); font-size: var(--naa-product-size, 13px); font-weight: var(--naa-font-weight, 700); line-height: var(--naa-line-height, 1.24); }
+.next-age-agency-menu .food-subtitle { color: var(--text-body); font-size: var(--naa-description-size, 10.5px); line-height: var(--naa-line-height, 1.25); }
+.next-age-agency-menu .food-price { color: var(--naa-price-text, var(--accent-orange)); }
+.next-age-agency-menu .food-price .amount { color: var(--naa-price-text, var(--text-dark)); font-size: var(--naa-price-size, 18px); }
+.next-age-agency-menu .card-action-btn.is-add,
+.next-age-agency-menu .filter-circle-btn,
+.next-age-agency-menu .filter-chip.active,
+.next-age-agency-menu .btn-primary { background-color: var(--naa-button-bg, #0f0f10); color: var(--naa-button-text, #fff); }
+.next-age-agency-menu .naa-custom-promo { min-height: 150px; margin: 0 18px 18px; padding: 20px; border-radius: 20px; background-size: cover; background-repeat: no-repeat; display: flex; align-items: center; overflow: hidden; }
+.next-age-agency-menu .naa-custom-promo-copy { max-width: 74%; }
+.next-age-agency-menu .naa-custom-promo h2 { margin: 0; font-size: clamp(18px, 5vw, 25px); font-weight: 800; line-height: 1.1; }
+.next-age-agency-menu .naa-custom-promo p { margin: 8px 0 14px; font-size: 13px; }
+.next-age-agency-menu .naa-custom-promo button { min-height: 38px; border-radius: 999px; background: var(--naa-button-bg, #fff); padding: 0 15px; color: var(--naa-button-text, #111113); font-weight: 700; }
+.next-age-agency-menu[data-motion="none"] *,
+.next-age-agency-menu[data-motion="none"] *::before,
+.next-age-agency-menu[data-motion="none"] *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+.next-age-agency-menu[data-motion="fade"] .food-card:active { transform: none; opacity: .8; }
+.next-age-agency-menu.has-page-background .products-surface { background: color-mix(in srgb, var(--naa-section-bg, #f4f4f6) 30%, transparent); }
+.next-age-agency-menu.has-page-background .arc-dome-bg { background: color-mix(in srgb, var(--naa-section-bg, #f4f4f6) 28%, transparent); }
+.next-age-agency-menu.has-page-background .arc-dome-bg::after { background: rgba(255,255,255,.12); }
+.next-age-agency-menu.naa-preview { position: relative; isolation: isolate; background: transparent; }
+.next-age-agency-menu .page-backdrop { position: relative; z-index: 1; background: transparent; }
+.next-age-agency-menu.naa-preview .page-backdrop { min-height: 0; padding: 0; background: transparent; }
+.next-age-agency-menu.naa-preview .app-shell { min-height: 0; max-width: 440px; border-radius: 0; box-shadow: none; }
+.next-age-agency-menu .naa-page-background { position: fixed; z-index: 0; }
+.next-age-agency-menu .naa-preview-background { position: absolute; }
+.next-age-agency-menu .top-header { background: transparent; }
+.guest-menu-studio-preview-frame .guest-menu-studio-preview-cart { position: absolute; right: 14px; bottom: 14px; left: auto; top: auto; cursor: pointer; touch-action: auto; }
+body:has(.next-age-agency-menu:not(.naa-preview)) > .ros-global-background { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .next-age-agency-menu *, .next-age-agency-menu *::before, .next-age-agency-menu *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .naa-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: flex-end; background: rgba(17,17,19,.44); backdrop-filter: blur(4px); }
 .naa-modal-backdrop[hidden] { display: none; }
@@ -1498,3 +1632,8 @@
 .naa-item-sheet .qty-stepper button { display: grid; width: 24px; height: 24px; min-width: 24px; min-height: 24px; place-items: center; border-radius: 50%; background: #fff; font-size: 16px; }
 .naa-item-sheet .add-to-cart-cta { display: flex; min-height: 46px; flex: 1; align-items: center; justify-content: center; border-radius: 14px; background: #0f0f10; color: #fff; font-size: 12.5px; font-weight: 800; }
 .naa-item-sheet .add-to-cart-cta:disabled { cursor: not-allowed; opacity: .4; }
+
+@media (max-width: 559px) {
+  .next-age-agency-menu .brand-box-name { font-size: min(var(--naa-brand-size, 16.5px), clamp(12.5px, 3.7vw, 15px)); }
+  .next-age-agency-menu .hero-headline { font-size: min(var(--naa-heading-size, 27px), clamp(20px, 5.5vw, 24px)); }
+}

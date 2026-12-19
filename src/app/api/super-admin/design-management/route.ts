@@ -1,5 +1,5 @@
 import { GUEST_MENU_LAYOUTS, isGuestMenuLayoutId, normalizeGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
-import { isCustomRestaurantTheme as isCustomTheme, resolveRestaurantTheme } from "@/lib/restaurant-themes";
+import { DEFAULT_THEME_ID, isCustomRestaurantTheme as isCustomTheme, resolveRestaurantTheme } from "@/lib/restaurant-themes";
 import { getLegacyGuestMenuTheme, isRestaurantOriginalPath, isValidGuestMenuDesignConfig, normalizeGuestMenuDesignConfig, normalizeSingleGuestMenuDesignConfig } from "@/lib/guest-menu-design";
 import { authorizeSuperAdminApi, designManagementError, isResponse } from "@/lib/super-admin-design-server";
 
@@ -7,15 +7,16 @@ const RESTAURANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][
 
 function normalizeRestaurantDesign(value: unknown, restaurantId: string, layoutId?: string | null) {
   const design = normalizeSingleGuestMenuDesignConfig(value, layoutId);
-  const assets = [
-    design.brand,
-    design.brand.headerBackground,
-    design.pageBackground,
-    ...design.floatingFoods,
-    ...Object.values(design.productOverrides),
-    ...design.banners,
-    ...design.categories.mappings,
-  ];
+  const surfaces = [design, ...Object.values(design.layoutOverrides)];
+  const assets = surfaces.flatMap((surface) => [
+    surface.brand,
+    surface.brand.headerBackground,
+    surface.pageBackground,
+    ...surface.floatingFoods,
+    ...Object.values(surface.productOverrides),
+    ...surface.banners,
+    ...surface.categories.mappings,
+  ]);
   const displayPathPattern = new RegExp(`^${restaurantId}/guest-design/[0-9a-f-]{36}\\.(png|jpg|webp)$`, "i");
   const invalidAsset = assets.some((asset) =>
     asset.originalPath !== undefined && !isRestaurantOriginalPath(asset.originalPath, restaurantId)
@@ -237,7 +238,14 @@ export async function POST(request: Request) {
       const { data: current, error: currentError } = await auth.service.from("restaurant_guest_themes")
         .select("theme_id, custom_theme, layout_id, design_config").eq("restaurant_id", restaurantId).maybeSingle();
       if (currentError) return designManagementError("Could not load the current Guest Menu assignment.", 500);
-      const nextTheme = theme || { theme_id: current?.theme_id || "minimal-ivory", custom_theme: current?.custom_theme ?? null };
+      const selectedLayoutTheme = hasLayout && normalizedDesign && typeof body.layoutId === "string" && isGuestMenuLayoutId(body.layoutId)
+        ? normalizedDesign.layoutThemes[body.layoutId]
+        : null;
+      const layoutTheme = selectedLayoutTheme ? cleanTheme(selectedLayoutTheme.themeId, selectedLayoutTheme.customTheme) : null;
+      const switchingLayoutWithoutTheme = hasLayout && current?.layout_id && current.layout_id !== body.layoutId && !selectedLayoutTheme;
+      const nextTheme = theme || layoutTheme || (switchingLayoutWithoutTheme
+        ? { theme_id: DEFAULT_THEME_ID, custom_theme: null }
+        : { theme_id: current?.theme_id || DEFAULT_THEME_ID, custom_theme: current?.custom_theme ?? null });
       const { error } = await auth.service.from("restaurant_guest_themes").upsert({
         restaurant_id: restaurantId,
         ...nextTheme,

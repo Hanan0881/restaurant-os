@@ -1,5 +1,5 @@
 import { CSS_FONT_NAMES, isSupportedThemeColor, resolveRestaurantTheme, type RestaurantTheme } from "@/lib/restaurant-themes";
-import { GUEST_MENU_LAYOUTS, getGuestMenuAssetPlacement, TORTILLA_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { ANTIGRAVITY_GUEST_MENU_LAYOUT_ID, GUEST_MENU_LAYOUTS, getGuestMenuAssetPlacement, TORTILLA_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 
 export const GUEST_MENU_SECTIONS = ["hero", "categories", "search", "products"] as const;
 export type GuestMenuSectionId = (typeof GUEST_MENU_SECTIONS)[number];
@@ -28,7 +28,7 @@ export type GuestMenuDesignSurface = {
   sections: Record<GuestMenuSectionId, { enabled: boolean; title: string; description: string; background: string; spacing: number; alignment: "left" | "center" }>;
   sectionOrder: GuestMenuSectionId[];
   categories: { style: "pills" | "tabs" | "chips"; hidden: string[]; order: string[]; mappings: Array<{ id: string; name: string; icon: string; imageUrl: string; originalPath?: string; displayPath?: string; sourceCategories: string[]; enabled: boolean }> };
-  banners: Array<{ id: string; enabled: boolean; heading: string; description: string; buttonText: string; action: "category" | "menu" | "none"; category: string; imageUrl: string; originalPath?: string; displayPath?: string; imagePosition: string; background: string; textColor: string }>;
+  banners: Array<{ id: string; enabled: boolean; heading: string; description: string; buttonText: string; action: "category" | "menu" | "none"; category: string; imageUrl: string; originalPath?: string; displayPath?: string; imagePosition: string; background: string; textColor: string; height: number }>;
   /** Restaurant-scoped presentation overrides keyed by the real menu item id. Prices and order data remain server-owned. */
   productOverrides: Record<string, { name?: string; description?: string; category?: string; imageUrl?: string; originalPath?: string; displayPath?: string }>;
   productOrder: string[];
@@ -60,9 +60,9 @@ export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
   sectionOrder: ["hero", "categories", "search", "products"],
   categories: { style: "pills", hidden: [], order: [], mappings: [] },
   banners: [
-    { id: "tortilla-banner-1", enabled: true, heading: "FRESH. CALIFORNIAN. FEARLESS.", description: "Burritos, tacos and bowls made your way.", buttonText: "Order Now", action: "category", category: "Burritos", imageUrl: "/guest-menu/tortilla/assets/hero-burrito.jpg", imagePosition: "center", background: "#bd4b22", textColor: "#ffffff" },
-    { id: "tortilla-banner-2", enabled: true, heading: "SMOKY. TENDER. LOADED.", description: "Bowls and street tacos hot off the grill.", buttonText: "Explore Bowls", action: "category", category: "Bowls", imageUrl: "/guest-menu/tortilla/assets/bowl.jpg", imagePosition: "center", background: "#7d3922", textColor: "#ffffff" },
-    { id: "tortilla-banner-3", enabled: true, heading: "SCAN. CUSTOMIZE. ENJOY.", description: "Freshly prepared for your table.", buttonText: "See Menu", action: "menu", category: "", imageUrl: "/guest-menu/tortilla/assets/tacos.jpg", imagePosition: "center", background: "#5b1914", textColor: "#ffffff" },
+    { id: "tortilla-banner-1", enabled: true, heading: "FRESH. CALIFORNIAN. FEARLESS.", description: "Burritos, tacos and bowls made your way.", buttonText: "Order Now", action: "category", category: "Burritos", imageUrl: "/guest-menu/tortilla/assets/hero-burrito.jpg", imagePosition: "center", background: "#bd4b22", textColor: "#ffffff", height: 180 },
+    { id: "tortilla-banner-2", enabled: true, heading: "SMOKY. TENDER. LOADED.", description: "Bowls and street tacos hot off the grill.", buttonText: "Explore Bowls", action: "category", category: "Bowls", imageUrl: "/guest-menu/tortilla/assets/bowl.jpg", imagePosition: "center", background: "#7d3922", textColor: "#ffffff", height: 180 },
+    { id: "tortilla-banner-3", enabled: true, heading: "SCAN. CUSTOMIZE. ENJOY.", description: "Freshly prepared for your table.", buttonText: "See Menu", action: "menu", category: "", imageUrl: "/guest-menu/tortilla/assets/tacos.jpg", imagePosition: "center", background: "#5b1914", textColor: "#ffffff", height: 180 },
   ],
   productOverrides: {},
   productOrder: [],
@@ -73,6 +73,35 @@ export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
   layoutOverrides: {},
   layoutThemes: {},
 };
+
+/** Antigravity's own baseline keeps its studio values aligned with its original QR menu design. */
+export const DEFAULT_ANTIGRAVITY_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
+  ...structuredClone(DEFAULT_GUEST_MENU_DESIGN),
+  brand: {
+    ...DEFAULT_GUEST_MENU_DESIGN.brand,
+    tagline: "",
+    heroHeading: "Hungry?",
+    heroDescription: "Order & Eat.",
+    logoVisible: false,
+  },
+  typography: {
+    ...DEFAULT_GUEST_MENU_DESIGN.typography,
+    headingSize: 27,
+    sectionHeadingSize: 12,
+    productNameSize: 13,
+    descriptionSize: 11,
+    priceSize: 18,
+    lineHeight: 1.15,
+    letterSpacing: -0.55,
+  },
+  sections: Object.fromEntries(Object.entries(DEFAULT_GUEST_MENU_DESIGN.sections).map(([id, section]) => [id, { ...section, spacing: 0 }])) as GuestMenuDesignConfig["sections"],
+  products: { ...DEFAULT_GUEST_MENU_DESIGN.products, radius: 22, spacing: 14 },
+  appearance: { ...DEFAULT_GUEST_MENU_DESIGN.appearance, sectionGap: 0 },
+};
+
+export function getGuestMenuLayoutDefaultDesign(layoutId: GuestMenuLayoutId): GuestMenuDesignConfig {
+  return layoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? DEFAULT_ANTIGRAVITY_GUEST_MENU_DESIGN : DEFAULT_GUEST_MENU_DESIGN;
+}
 
 export function getAutoFoodPlacement(layoutId: GuestMenuLayoutId) {
   const placement = getGuestMenuAssetPlacement(layoutId);
@@ -182,6 +211,7 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
       ...(typeof banner.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(banner.displayPath) ? { displayPath: banner.displayPath } : {}),
       imagePosition: safeChoice(banner.imagePosition, ["center", "top", "bottom", "left", "right"] as const, "center"),
       background: safeBackground(banner.background, "#bd4b22"), textColor: safeColor(banner.textColor, "#ffffff"),
+      height: safeNumber(banner.height, 180, 100, 360),
     }];
   });
   const normalized: GuestMenuDesignSurface = {
@@ -272,7 +302,7 @@ export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
     },
     pageBackground: { imageUrl: surface.pageBackground.imageUrl },
     categories: { ...surface.categories, mappings: surface.categories.mappings.map(({ id, name, icon, imageUrl, sourceCategories, enabled }) => ({ id, name, icon, imageUrl, sourceCategories, enabled })) },
-    banners: surface.banners.map(({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor }) => ({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor })),
+    banners: surface.banners.map(({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor, height }) => ({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor, height })),
     productOverrides: Object.fromEntries(Object.entries(surface.productOverrides).map(([id, item]) => [id, {
       ...(item.name !== undefined ? { name: item.name } : {}),
       ...(item.description !== undefined ? { description: item.description } : {}),
@@ -285,30 +315,13 @@ export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
       opacity: food.opacity, shadow: food.shadow, zIndex: food.zIndex,
     })),
   });
-  return {
-    ...publicSurface(config),
-    layoutOverrides: {},
-    layoutThemes: config.layoutThemes,
-  };
+  return { ...publicSurface(config), layoutOverrides: {}, layoutThemes: {} };
 }
 
-/** Convert a saved single-layout surface into the single Tortilla design in memory. */
+/** Normalize a restaurant's complete multi-layout design configuration without collapsing assignments. */
 export function normalizeSingleGuestMenuDesignConfig(value: unknown, storedLayoutId?: string | null): GuestMenuDesignConfig {
-  const source = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  const overrides = source.layoutOverrides && typeof source.layoutOverrides === "object" && !Array.isArray(source.layoutOverrides)
-    ? source.layoutOverrides as Record<string, unknown>
-    : {};
-  const themes = source.layoutThemes && typeof source.layoutThemes === "object" && !Array.isArray(source.layoutThemes)
-    ? source.layoutThemes as Record<string, unknown>
-    : {};
-  const selected = storedLayoutId ? overrides[storedLayoutId] : undefined;
-  const selectedTheme = (storedLayoutId && themes[storedLayoutId]) || themes[TORTILLA_GUEST_MENU_LAYOUT_ID];
-  const merged = selected && typeof selected === "object" && !Array.isArray(selected)
-    ? { ...source, ...(selected as Record<string, unknown>) }
-    : { ...source };
-  merged.layoutOverrides = {};
-  merged.layoutThemes = selectedTheme ? { [TORTILLA_GUEST_MENU_LAYOUT_ID]: selectedTheme } : {};
-  return normalizeGuestMenuDesignConfig(merged);
+  void storedLayoutId;
+  return normalizeGuestMenuDesignConfig(value);
 }
 
 /** Keep a legacy per-layout theme effective until the restaurant publishes the single design. */
@@ -325,24 +338,31 @@ export function getLegacyGuestMenuTheme(value: unknown, storedLayoutId: string |
 }
 
 export function resolveGuestMenuLayoutDesign(config: GuestMenuDesignConfig, layoutId: GuestMenuLayoutId): GuestMenuDesignConfig {
-  const override = config.layoutOverrides[layoutId];
-  return override ? { ...config, ...override, layoutOverrides: config.layoutOverrides, layoutThemes: config.layoutThemes } : config;
+  const surface = config.layoutOverrides[layoutId]
+    || (layoutId === TORTILLA_GUEST_MENU_LAYOUT_ID ? config : structuredClone(getGuestMenuLayoutDefaultDesign(layoutId)));
+  return { ...surface, layoutOverrides: config.layoutOverrides, layoutThemes: config.layoutThemes };
 }
 
 export function setGuestMenuLayoutDesign(config: GuestMenuDesignConfig, layoutId: GuestMenuLayoutId, surface: GuestMenuDesignSurface): GuestMenuDesignConfig {
   const { layoutOverrides: nestedOverrides, layoutThemes: nestedThemes, ...safeSurface } = surface as GuestMenuDesignSurface & Partial<Pick<GuestMenuDesignConfig, "layoutOverrides" | "layoutThemes">>;
+  const layoutOverrides = { ...config.layoutOverrides };
+  const normalizedSurface = normalizeGuestMenuDesignConfig(safeSurface);
+  const { layoutOverrides: ignoredOverrides, layoutThemes: ignoredThemes, ...override } = normalizedSurface;
   void nestedOverrides;
   void nestedThemes;
-  void layoutId;
-  return { ...config, ...safeSurface, layoutOverrides: {}, layoutThemes: config.layoutThemes };
+  void ignoredOverrides;
+  void ignoredThemes;
+  if (layoutId === TORTILLA_GUEST_MENU_LAYOUT_ID && !layoutOverrides[layoutId]) return { ...config, ...safeSurface, layoutOverrides, layoutThemes: config.layoutThemes };
+  layoutOverrides[layoutId] = override;
+  return { ...config, layoutOverrides, layoutThemes: config.layoutThemes };
 }
 
 export function setGuestMenuLayoutTheme(config: GuestMenuDesignConfig, layoutId: GuestMenuLayoutId, theme: RestaurantTheme): GuestMenuDesignConfig {
-  void layoutId;
   return {
     ...config,
     layoutThemes: {
-      [TORTILLA_GUEST_MENU_LAYOUT_ID]: { themeId: theme.id, ...(theme.custom ? { customTheme: theme } : {}) },
+      ...config.layoutThemes,
+      [layoutId]: { themeId: theme.id, ...(theme.custom ? { customTheme: theme } : {}) },
     },
   };
 }

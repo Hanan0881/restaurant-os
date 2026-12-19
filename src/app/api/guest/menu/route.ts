@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_THEME_ID, resolveRestaurantTheme } from "@/lib/restaurant-themes";
 import { normalizeGuestMenuLayoutId } from "@/lib/guest-menu-layouts";
-import { getLegacyGuestMenuTheme, normalizeSingleGuestMenuDesignConfig, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
+import { getLegacyGuestMenuTheme, normalizeSingleGuestMenuDesignConfig, resolveGuestMenuLayoutDesign, toPublicGuestMenuDesignConfig } from "@/lib/guest-menu-design";
 
 type GuestMenuItem = {
   id: number;
@@ -102,11 +102,11 @@ export async function GET(request: Request) {
     const publishedLayout = normalizeGuestMenuLayoutId(themeRow?.layout_id);
     const fallbackTheme = assignedGuestTheme || resolveRestaurantTheme(DEFAULT_THEME_ID)!;
     const normalizedDesign = normalizeSingleGuestMenuDesignConfig(themeRow?.design_config, themeRow?.layout_id);
+    const publishedSurface = resolveGuestMenuLayoutDesign(normalizedDesign, publishedLayout);
     const guestTheme = themeRow?.layout_id
       ? getLegacyGuestMenuTheme(themeRow.design_config, themeRow.layout_id, fallbackTheme)
       : assignedGuestTheme;
-    const guestDesign = toPublicGuestMenuDesignConfig(normalizedDesign);
-    const publishedSurface = normalizedDesign;
+    const guestDesign = toPublicGuestMenuDesignConfig(publishedSurface);
     const menuItemsWithPresentation = [...menuItems, ...deals].map((item) => {
       const override = publishedSurface.productOverrides[String(item.id)];
       if (!override) return item;
