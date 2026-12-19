@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "../../lib/supabase-browser";
 import PageHeading from "../../components/page-heading";
 import { priceAfterDiscount } from "@/lib/menu-pricing";
@@ -696,28 +697,28 @@ export default function MenuPage() {
           </div>
         </div>
 
-        {showManageCategories && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="manage-categories-title" className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#FCFAF2] p-5 text-[#292b22] shadow-xl">
+        {showManageCategories && createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 sm:p-6">
+          <section role="dialog" aria-modal="true" aria-labelledby="manage-categories-title" className="max-h-[min(85dvh,45rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--theme-border)] bg-[var(--surface-raised)] p-4 text-[var(--foreground)] shadow-2xl sm:p-5">
             <div className="flex items-center justify-between gap-3"><h2 id="manage-categories-title" className="text-xl font-bold">Manage Categories</h2><button type="button" onClick={() => setShowManageCategories(false)} className="rounded-lg border px-3 py-2">Close</button></div>
-            <p className="mt-2 text-sm">Renaming updates the category on all its menu items. Move items before deleting a category.</p>
-            {categoryActionError && <p role="alert" className="mt-3 text-sm text-red-700">{categoryActionError}</p>}
+            <p className="mt-2 text-sm text-[var(--muted)]">Renaming updates the category on all its menu items. Move items before deleting a category.</p>
+            {categoryActionError && <p role="alert" className="mt-3 text-sm text-[var(--foreground)]">{categoryActionError}</p>}
             {!itemCategories.length && <p className="mt-4">No categories yet.</p>}
             <div className="mt-4 space-y-3">{itemCategories.map((name) => {
               const count = items.filter((item) => item.category.trim().toLowerCase() === name.trim().toLowerCase()).length;
               return <div key={name} className="rounded-xl border border-[#596333]/25 p-3">
                 {editingCategory === name ? <form onSubmit={(event) => { event.preventDefault(); void renameCategory(name); }} className="flex flex-wrap gap-2">
-                  <input aria-label="Category name" required maxLength={80} value={renamedCategory} onChange={(event) => setRenamedCategory(event.target.value)} className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
+                  <input aria-label="Category name" required maxLength={80} value={renamedCategory} onChange={(event) => setRenamedCategory(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-input-surface)] px-3 py-2 text-[var(--foreground)]" />
                   <button disabled={categorySaving} className="rounded-lg bg-[#596333] px-3 py-2 text-white">Save</button>
                   <button type="button" onClick={() => setEditingCategory(null)} className="px-2">Cancel</button>
                 </form> : <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 flex-1"><p className="break-words font-semibold">{name}</p><p className="text-xs">{count} menu item{count === 1 ? "" : "s"}</p></div>
+                  <div className="min-w-0 flex-1"><p className="break-words font-semibold">{name}</p><p className="text-xs text-[var(--muted)]">{count} menu item{count === 1 ? "" : "s"}</p></div>
                   <button type="button" onClick={() => { setEditingCategory(name); setRenamedCategory(name); setCategoryActionError(""); }} className="rounded-lg border px-3 py-2">Edit</button>
-                  <button type="button" disabled={categorySaving} onClick={() => void deleteCategory(name)} className="rounded-lg border border-red-700/30 px-3 py-2 text-red-700">Delete</button>
+                  <button type="button" disabled={categorySaving} onClick={() => void deleteCategory(name)} className="rounded-lg border border-red-500/50 px-3 py-2 text-red-500">Delete</button>
                 </div>}
               </div>;
             })}</div>
           </section>
-        </div>}
+        </div>, document.body)}
         {showCategoryForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><form role="dialog" aria-modal="true" aria-labelledby="category-form-title" onSubmit={saveCategory} className="w-full max-w-sm rounded-2xl bg-[#FCFAF2] p-5 shadow-xl"><h2 id="category-form-title" className="text-xl font-bold">Add Category</h2><label className="mt-4 block text-sm">Category name<input autoFocus required maxLength={80} value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="e.g. Sandwich" className="mt-1 w-full rounded-xl border px-3 py-3" /></label>{error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}<div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => { setShowCategoryForm(false); setCategoryName(""); setError(""); }} className="px-3 py-2">Cancel</button><button type="submit" disabled={categorySaving} className="rounded-lg bg-[#596333] px-4 py-2 text-white disabled:opacity-50">{categorySaving ? "Saving…" : "Save category"}</button></div></form></div>}
 
         {showForm && (
