@@ -13,7 +13,12 @@ export async function POST(request: Request) {
     const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) return Response.json({ error: "Ordering is not configured yet." }, { status: 503 });
     const supabase = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data, error } = await supabase.rpc("place_guest_qr_order_for_session", {
+    if (items.some((line: unknown) => !line || typeof line !== "object" ||
+      ("guest_description" in line && (typeof line.guest_description !== "string" || line.guest_description.length > 250)))) {
+      return Response.json({ error: "Descriptions must be text of at most 250 characters." }, { status: 400 });
+    }
+    const hasDescriptions = items.some((line: { guest_description?: string }) => Boolean(line.guest_description?.trim()));
+    const { data, error } = await supabase.rpc(hasDescriptions ? "place_guest_qr_order_with_descriptions" : "place_guest_qr_order_for_session", {
       p_qr_token: token,
       p_session_token: sessionToken,
       p_items: items,

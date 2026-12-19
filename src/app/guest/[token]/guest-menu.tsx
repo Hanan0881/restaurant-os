@@ -39,6 +39,7 @@ type CartLine = {
   quantity: number;
   modifier_option_ids?: number[];
   modifier_summary?: string;
+  description?: string;
 };
 
 type GuestOrder = {
@@ -95,6 +96,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
   const [size, setSize] = useState("");
   const [modalQty, setModalQty] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<Record<number, number[]>>({});
+  const [itemDescription, setItemDescription] = useState("");
 
   // Order & Timer States
   const [order, setOrder] = useState<GuestOrder | null>(null);
@@ -457,29 +459,30 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
     setSelected(item);
     setModalQty(1);
     setSelectedModifiers({});
+    setItemDescription("");
     setSize(itemSizes.length === 1 ? "" : itemSizes[0]?.name || "");
   }
 
-  function add(item: Item, chosenSize: string, price: number, qty = 1, modifierIds: number[] = [], modifierSummary = "", sourceElement?: HTMLElement) {
+  function add(item: Item, chosenSize: string, price: number, qty = 1, modifierIds: number[] = [], modifierSummary = "", sourceElement?: HTMLElement, description = "") {
     flyToCart(sourceElement || selectedImageRef.current, item.image_url, item.name);
     setCart((old) => {
       const key = [...modifierIds].sort((a,b) => a-b).join(",");
-      const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === key);
+      const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize && (line.description || "") === description && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === key);
       return existing
         ? old.map((line) => (line === existing ? { ...line, quantity: line.quantity + qty } : line))
-        : [...old, { item, size: chosenSize, price, quantity: qty, modifier_option_ids: modifierIds, modifier_summary: modifierSummary }];
+        : [...old, { item, size: chosenSize, price, quantity: qty, modifier_option_ids: modifierIds, modifier_summary: modifierSummary, description }];
     });
     setSelected(null);
     setCartAnnouncement(`${item.name} (${qty}) added to your order.`);
     window.setTimeout(() => setCartAnnouncement(""), 2200);
   }
 
-  function changeQuantity(itemId: number, itemSize: string, change: number, modifierIds: number[] = []) {
+  function changeQuantity(itemId: number, itemSize: string, change: number, modifierIds: number[] = [], description = "") {
     const selectionKey = [...modifierIds].sort((a,b) => a-b).join(",");
     setCart((current) =>
       current
         .map((line) =>
-          line.item.id === itemId && line.size === itemSize && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === selectionKey
+          line.item.id === itemId && line.size === itemSize && (line.description || "") === description && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === selectionKey
             ? { ...line, quantity: line.quantity + change }
             : line
         )
@@ -524,8 +527,8 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
           latitude,
           longitude,
           items: cart.map((line) => line.item.deal_id
-            ? { deal_id: line.item.deal_id, quantity: line.quantity }
-            : { menu_item_id: line.item.id, quantity: line.quantity, size: line.size, modifier_option_ids: line.modifier_option_ids || [] }),
+            ? { deal_id: line.item.deal_id, quantity: line.quantity, guest_description: line.description || "" }
+            : { menu_item_id: line.item.id, quantity: line.quantity, size: line.size, modifier_option_ids: line.modifier_option_ids || [], guest_description: line.description || "" }),
         }),
       });
       const data = await response.json();
@@ -540,7 +543,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
           name: line.item.name,
           quantity: line.quantity,
           size: line.size,
-          modifier_summary: line.modifier_summary || "",
+          modifier_summary: [line.modifier_summary, line.description ? `Description: ${line.description}` : ""].filter(Boolean).join(" · "),
           unit_price: line.price,
         }));
         const priorItems = data.order.merged && order?.order_number === data.order.order_number
@@ -711,7 +714,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
           onQuickAdd={(item, source) => quickAdd(item as Item, source)}
           onQuickRemove={(item) => {
             const line = [...cart].reverse().find((entry) => entry.item.id === item.id);
-            if (line) changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || []);
+            if (line) changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [], line.description || "");
           }}
           getCartQuantity={(item) => cart.filter((line) => line.item.id === item.id).reduce((sum, line) => sum + line.quantity, 0)}
           headerActions={guestMenuHeaderActions}
@@ -746,8 +749,8 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
                 <div className="naa-ordering-for">Ordering for <strong>{tableName || "your table"}</strong></div>
                 {cart.map((line) => <div key={`${line.item.id}-${line.size}-${(line.modifier_option_ids || []).join("-")}`} className="cart-item-row">
                   {line.item.image_url ? <img src={line.item.image_url} alt="" /> : <span className="naa-cart-placeholder">🍽️</span>}
-                  <div className="cart-item-details"><div className="cart-item-name">{line.item.name}{line.size ? ` · ${line.size}` : ""}</div>{line.modifier_summary && <div className="cart-item-meta">{line.modifier_summary}</div>}<div className="cart-item-price">{money(line.price * line.quantity)}</div></div>
-                  <div className="qty-stepper"><button type="button" onClick={() => changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [])} aria-label={`Remove one ${line.item.name}`}>−</button><span>{line.quantity}</span><button type="button" onClick={() => changeQuantity(line.item.id, line.size, 1, line.modifier_option_ids || [])} aria-label={`Add one ${line.item.name}`}>+</button></div>
+                  <div className="cart-item-details"><div className="cart-item-name">{line.item.name}{line.size ? ` · ${line.size}` : ""}</div>{line.modifier_summary && <div className="cart-item-meta">{line.modifier_summary}</div>}{line.description && <div className="cart-item-meta">Description: {line.description}</div>}<div className="cart-item-price">{money(line.price * line.quantity)}</div></div>
+                  <div className="qty-stepper"><button type="button" onClick={() => changeQuantity(line.item.id, line.size, -1, line.modifier_option_ids || [], line.description || "")} aria-label={`Remove one ${line.item.name}`}>−</button><span>{line.quantity}</span><button type="button" onClick={() => changeQuantity(line.item.id, line.size, 1, line.modifier_option_ids || [], line.description || "")} aria-label={`Add one ${line.item.name}`}>+</button></div>
                 </div>)}
               </>}
               {locationRequired && cart.length > 0 && <p className="naa-location-note">Your location is checked when you place this table order.</p>}
@@ -826,6 +829,9 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
 
               <div className="mt-4 space-y-3">{(selected.modifier_groups || []).map((group) => <fieldset key={group.id} className="custom-group rounded-xl border border-[var(--theme-border)]/20 bg-[var(--theme-page-background)] p-3"><legend className="custom-group-title px-1 text-sm font-bold">{group.name} · {group.required ? "Required" : "Optional"}</legend><div className="extras-list space-y-2">{group.options.map((option) => { const checked = (selectedModifiers[group.id] || []).includes(option.id); return <label key={option.id} className="extra-row ros-touch-target flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-[var(--theme-nested-surface)] px-3 py-2 text-sm"><span className="flex items-center gap-2"><input type={group.selection_mode === "single" ? "radio" : "checkbox"} name={`guest-modifier-${group.id}`} checked={checked} onChange={(event) => setSelectedModifiers((current) => ({ ...current, [group.id]: group.selection_mode === "single" ? (event.target.checked ? [option.id] : []) : checked ? (current[group.id] || []).filter((id) => id !== option.id) : [...(current[group.id] || []), option.id] }))} />{option.name}</span><span className="font-semibold">{option.price_delta > 0 ? `+ ${money(option.price_delta)}` : "No extra charge"}</span></label>; })}</div></fieldset>)}</div></div>
 
+              <label className="mt-4 block text-sm font-bold">Description
+                <textarea value={itemDescription} maxLength={250} onChange={(event) => setItemDescription(event.target.value)} placeholder="Add a note for this item" rows={3} className="mt-2 w-full resize-y rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-surface)] p-3 text-sm font-normal text-[var(--foreground)]" />
+              </label>
               {/* Quantity Selector */}
               <div className="modal-item-footer"><div className="qty-stepper">
                   <button
@@ -864,7 +870,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
                   <button
                     type="button"
                     disabled={isDisabled}
-                    onClick={() => add(selected, itemSizes.length > 1 ? size : activeSize?.name === "Small" ? "" : activeSize?.name || "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary)}
+                    onClick={() => add(selected, itemSizes.length > 1 ? size : activeSize?.name === "Small" ? "" : activeSize?.name || "", finalPrice, modalQty, selectedModifierIds, selectedModifierSummary, undefined, itemDescription.trim())}
                     className="add-to-cart-cta disabled:opacity-40"
                   >
                     {buttonLabel}
