@@ -712,7 +712,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
       )}
       {!preview && <FloatingGuestCartButton count={count} targetRef={cartTargetRef} onOpen={() => setCartExpanded(true)} />}
       {createPortal(
-        <div className="naa-modal-backdrop" hidden={!cartExpanded} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartExpanded(false); }}>
+        <div className="naa-modal-backdrop viewport-modal-backdrop" hidden={!cartExpanded} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartExpanded(false); }}>
           <section className="naa-bottom-sheet naa-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-cart-title">
             <div className="sheet-handle" />
             <div className="sheet-top-bar"><h3 id="naa-cart-title">Your Cart <span className="naa-cart-item-count">{count} {count === 1 ? "item" : "items"}</span></h3><button className="sheet-close-btn inline" type="button" onClick={() => setCartExpanded(false)} aria-label="Close cart">×</button></div>

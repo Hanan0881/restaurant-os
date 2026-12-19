@@ -152,7 +152,7 @@ export default function NextAgeAgencyGuestMenu({
     ...(changed(activeDesign.typography.alignment, designDefaults.typography.alignment) ? { "--naa-text-align": activeDesign.typography.alignment } : {}),
     ...(changed(activeDesign.appearance.sectionGap, designDefaults.appearance.sectionGap) ? { "--naa-section-gap": `${activeDesign.appearance.sectionGap}px` } : {}),
     ...(changed(activeDesign.appearance.animationStyle, designDefaults.appearance.animationStyle) ? { "--naa-motion-style": activeDesign.appearance.animationStyle } : {}),
-  } as CSSProperties;
+  } as unknown as CSSProperties;
   const headerBackground = activeDesign.brand.headerBackground;
   const headerStyle: CSSProperties = headerBackground.imageUrl ? { backgroundImage: `linear-gradient(${hexWithAlpha(headerBackground.overlayColor, headerBackground.overlayMode === "none" ? 0 : headerBackground.overlayOpacity)}, ${hexWithAlpha(headerBackground.overlayColor, headerBackground.overlayMode === "none" ? 0 : headerBackground.overlayOpacity)}), url("${headerBackground.imageUrl}")`, backgroundSize: headerBackground.size, backgroundPosition: `${headerBackground.alignment} ${headerBackground.position}` } : {};
   const brandStyle: CSSProperties = { justifyContent: activeDesign.brand.logoAlignment === "center" ? "center" : undefined, ...(visibleLogo ? { "--naa-logo-width": `${Math.max(24, Math.round(38 * activeDesign.brand.logoWidth / designDefaults.brand.logoWidth))}px` } as CSSProperties : {}) };
@@ -204,24 +204,26 @@ export default function NextAgeAgencyGuestMenu({
     setFilterOpen(false);
     setPreviewFilterBounds(null);
   };
-  const previewFilterStyle = previewFilterBounds ? {
+  const filterOverlayStyle = {
     position: "fixed" as const,
-    inset: "auto",
-    left: previewFilterBounds.left,
-    top: previewFilterBounds.top,
-    width: previewFilterBounds.width,
-    height: previewFilterBounds.height,
-    right: "auto",
-    bottom: "auto",
-    "--bg-surface": activeDesign.colors.section || "#f4f4f6",
-    "--text-body": activeDesign.colors.body || "#55555b",
-    "--text-dark": activeDesign.colors.heading || "#111113",
-    "--naa-button-bg": activeDesign.colors.button || "#0f0f10",
-    "--naa-button-text": activeDesign.colors.buttonText || "#fff",
+    ...(previewMode && previewFilterBounds ? {
+      inset: "auto",
+      left: previewFilterBounds.left,
+      top: previewFilterBounds.top,
+      width: previewFilterBounds.width,
+      height: previewFilterBounds.height,
+      right: "auto",
+      bottom: "auto",
+    } : { inset: 0 }),
+    "--bg-surface": activeDesign.colors.section || theme?.surfaceRaised || "#f4f4f6",
+    "--text-body": activeDesign.colors.body || theme?.text || "#55555b",
+    "--text-dark": activeDesign.colors.heading || theme?.text || "#111113",
+    "--naa-button-bg": activeDesign.colors.button || theme?.button || "#0f0f10",
+    "--naa-button-text": activeDesign.colors.buttonText || theme?.buttonText || "#fff",
     "--shadow-float": "0 12px 30px rgba(17,17,19,.16)",
-  } as CSSProperties : undefined;
+  } as unknown as CSSProperties;
   const filterDialog = filterOpen && (!previewMode || previewFilterBounds) ? (
-    <div className={`naa-filter-backdrop${previewMode ? " naa-preview-filter-backdrop" : ""}`} style={previewMode ? previewFilterStyle : undefined} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeFilter(); }}>
+    <div className="naa-filter-backdrop naa-filter-portal-backdrop" style={filterOverlayStyle} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeFilter(); }}>
       <section className="naa-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-filter-title">
         <div className="sheet-handle" />
         <div className="sheet-top-bar"><h3 id="naa-filter-title">Filter &amp; Sort</h3><button className="sheet-close-btn inline" type="button" onClick={closeFilter} aria-label="Close">×</button></div>
@@ -318,7 +320,7 @@ export default function NextAgeAgencyGuestMenu({
           </div>}
         </section>
       </main>
-      {previewMode && filterDialog && typeof document !== "undefined" ? createPortal(filterDialog, document.body) : filterDialog}
+      {filterDialog && typeof document !== "undefined" ? createPortal(filterDialog, document.body) : filterDialog}
     </div></div>
   </div>;
 }
