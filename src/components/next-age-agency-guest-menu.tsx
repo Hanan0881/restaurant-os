@@ -341,48 +341,15 @@ function AgencyProductCard({ item, quantity, onOpen, onAdd, onRemove }: { item: 
 }
 
 function ProductCardImage({ src, alt }: { src: string; alt: string }) {
-  const frameRef = useRef<HTMLSpanElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const [alphaBounds, setAlphaBounds] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [trimmedStyle, setTrimmedStyle] = useState<CSSProperties>();
+  const [transparent, setTransparent] = useState(false);
   const [corsFallback, setCorsFallback] = useState(false);
 
-  useEffect(() => {
-    const image = imageRef.current;
-    const frame = frameRef.current;
-    if (!image || !frame || !alphaBounds || !image.naturalWidth || !image.naturalHeight) {
-      setTrimmedStyle(undefined);
-      return;
-    }
-
-    const fitTransparentBounds = () => {
-      const { width, height } = frame.getBoundingClientRect();
-      if (!width || !height) return;
-      const scale = Math.max(width / (image.naturalWidth * alphaBounds.width), height / (image.naturalHeight * alphaBounds.height));
-      setTrimmedStyle({
-        position: "absolute",
-        width: image.naturalWidth * scale,
-        height: image.naturalHeight * scale,
-        maxWidth: "none",
-        left: -alphaBounds.left * image.naturalWidth * scale,
-        top: -alphaBounds.top * image.naturalHeight * scale,
-        objectFit: "fill",
-        objectPosition: "center",
-        borderRadius: 0,
-      });
-    };
-
-    fitTransparentBounds();
-    const observer = new ResizeObserver(fitTransparentBounds);
-    observer.observe(frame);
-    return () => observer.disconnect();
-  }, [alphaBounds]);
-
-  const detectTransparentPadding = () => {
+  const detectTransparency = () => {
     const image = imageRef.current;
     if (!image?.naturalWidth || !image.naturalHeight) return;
     try {
-      // Sample a tiny bitmap only after lazy image load; no source pixels are changed or uploaded.
+      // Check actual alpha data on a tiny sample; file extensions do not determine cutout treatment.
       const canvas = document.createElement("canvas");
       canvas.width = 48;
       canvas.height = 48;
@@ -390,31 +357,18 @@ function ProductCardImage({ src, alt }: { src: string; alt: string }) {
       if (!context) return;
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      let left = canvas.width;
-      let top = canvas.height;
-      let right = -1;
-      let bottom = -1;
-      for (let y = 0; y < canvas.height; y++) {
-        for (let x = 0; x < canvas.width; x++) {
-          if (pixels[(y * canvas.width + x) * 4 + 3] > 12) {
-            left = Math.min(left, x);
-            top = Math.min(top, y);
-            right = Math.max(right, x);
-            bottom = Math.max(bottom, y);
-          }
-        }
+      let transparentPixels = 0;
+      for (let index = 3; index < pixels.length; index += 4) {
+        if (pixels[index] < 245) transparentPixels++;
       }
-      if (right < left || bottom < top) return;
-      const bounds = { left: left / canvas.width, top: top / canvas.height, width: (right - left + 1) / canvas.width, height: (bottom - top + 1) / canvas.height };
-      const hasUsefulTransparentMargin = bounds.left > 0.06 || bounds.top > 0.06 || bounds.left + bounds.width < 0.94 || bounds.top + bounds.height < 0.94;
-      setAlphaBounds(hasUsefulTransparentMargin ? bounds : null);
+      setTransparent(transparentPixels / (canvas.width * canvas.height) > 0.03);
     } catch {
       // Cross-origin assets without canvas read permission keep their normal photo crop.
-      setAlphaBounds(null);
+      setTransparent(false);
     }
   };
 
-  return <span ref={frameRef} className="food-img-wrap"><img key={corsFallback ? "no-cors" : "cors"} ref={imageRef} src={src} crossOrigin={corsFallback ? undefined : "anonymous"} alt={alt} loading="lazy" onLoad={detectTransparentPadding} onError={() => { if (!corsFallback) setCorsFallback(true); }} style={trimmedStyle} /></span>;
+  return <span className="food-img-wrap"><img key={corsFallback ? "no-cors" : "cors"} ref={imageRef} src={src} crossOrigin={corsFallback ? undefined : "anonymous"} alt={alt} loading="lazy" onLoad={detectTransparency} onError={() => { if (!corsFallback) setCorsFallback(true); }} className={transparent ? "is-cutout" : undefined} /></span>;
 }
 
 function hexWithAlpha(color: string, opacity: number) {
