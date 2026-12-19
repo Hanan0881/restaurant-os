@@ -368,7 +368,7 @@ function ProductCardImage({ src, alt }: { src: string; alt: string }) {
     }
   };
 
-  return <span className="food-img-wrap"><img key={corsFallback ? "no-cors" : "cors"} ref={imageRef} src={src} crossOrigin={corsFallback ? undefined : "anonymous"} alt={alt} loading="lazy" onLoad={detectTransparency} onError={() => { if (!corsFallback) setCorsFallback(true); }} className={transparent ? "is-cutout" : undefined} /></span>;
+  return <span className="food-img-wrap"><img key={corsFallback ? "no-cors" : "cors"} ref={imageRef} crossOrigin={corsFallback ? undefined : "anonymous"} src={src} alt={alt} loading="lazy" onLoad={detectTransparency} onError={() => { if (!corsFallback) setCorsFallback(true); }} className={transparent ? "is-cutout" : undefined} /></span>;
 }
 
 function hexWithAlpha(color: string, opacity: number) {
