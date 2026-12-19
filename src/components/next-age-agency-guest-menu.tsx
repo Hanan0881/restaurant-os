@@ -47,18 +47,12 @@ export default function NextAgeAgencyGuestMenu({
   const categories = useMemo<AgencyCategory[]>(() => {
     const defaults = design?.categories.mappings || [];
     const sourceNames = [...new Set(items.filter((item) => !item.deal_id).map((item) => (item.guest_menu_source_category || item.category)?.trim()).filter(Boolean))];
-    const mappedNames = new Set(defaults.flatMap((mapping) => mapping.sourceCategories.map((name) => name.toLocaleLowerCase())));
-    const mapped = defaults.filter((mapping) => mapping.enabled).flatMap((mapping) => {
-      const matches = sourceNames.filter((name) => mapping.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
-      if (!matches.length || design?.categories.hidden.some((hidden) => hidden.toLocaleLowerCase() === mapping.id.toLocaleLowerCase() || hidden.toLocaleLowerCase() === mapping.name.toLocaleLowerCase() || matches.some((name) => hidden.toLocaleLowerCase() === name.toLocaleLowerCase()))) return [];
-      return [{ id: mapping.id, name: mapping.name, image: mapping.imageUrl || categoryImage(matches[0]), icon: mapping.icon, mapped: true, sourceCategories: matches }];
+    const dynamic = sourceNames.map((name) => {
+      const mapping = defaults.find((entry) => entry.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
+      return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, mapped: Boolean(mapping), sourceCategories: [name] };
     });
-    const unmappedNames = [...new Set(items.filter((item) => !item.deal_id).map((item) => item.category?.trim()).filter(Boolean))];
-    const mappedLabels = new Set(mapped.map((category) => category.name.toLocaleLowerCase()));
-    const unmapped = unmappedNames.filter((name) => !mappedNames.has(name.toLocaleLowerCase()) && !mappedLabels.has(name.toLocaleLowerCase()) && !design?.categories.hidden.some((hidden) => hidden.toLocaleLowerCase() === name.toLocaleLowerCase()))
-      .map((name) => ({ id: name.toLocaleLowerCase(), name, image: categoryImage(name), icon: "", mapped: false }));
     let result: AgencyCategory[] = [
-      { id: "all", name: "All", image: `${assetRoot}noodles.jpg` }, ...mapped, ...unmapped,
+      { id: "all", name: "All", image: `${assetRoot}noodles.jpg` }, ...dynamic,
     ];
     if (design?.categories.order.length) {
       const order = design.categories.order.map((entry) => entry.toLocaleLowerCase());

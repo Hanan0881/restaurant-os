@@ -57,18 +57,15 @@ export default function TortillaGuestMenu({
   const displayName = design.brand.displayName.trim() || restaurantName || "TORTILLA";
   const displayLogo = restaurantLogoUrl || design.brand.logoUrl;
   const headerBackground = design.brand.headerBackground;
-  const sourceCategories = useMemo(() => [...new Set(items.filter((item) => !item.deal_id).map((item) => item.category?.trim()).filter((category): category is string => Boolean(category)))], [items]);
+  const sourceCategories = useMemo(() => [...new Set(items.filter((item) => !item.deal_id).map((item) => (item.guest_menu_source_category || item.category)?.trim()).filter((category): category is string => Boolean(category)))], [items]);
   const categories = useMemo<CategoryTab[]>(() => {
-    const mappedSources = new Set(design.categories.mappings.flatMap((mapping) => mapping.sourceCategories.map((name) => name.toLocaleLowerCase())));
-    const custom = design.categories.mappings.filter((mapping) => mapping.enabled && !design.categories.hidden.includes(mapping.name))
-      .map((mapping) => ({ ...mapping, sourceCategories: mapping.sourceCategories.filter((category) => sourceCategories.some((source) => source.toLocaleLowerCase() === category.toLocaleLowerCase())) }))
-      .filter((mapping) => mapping.sourceCategories.length);
-    const dynamic = [...custom, ...sourceCategories
-      .filter((category) => !mappedSources.has(category.toLocaleLowerCase()) && !design.categories.hidden.includes(category))
-      .map((name) => ({ id: name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-"), name, icon: "🌮", imageUrl: "", sourceCategories: [name], enabled: true }))];
+    const dynamic = sourceCategories.map((name) => {
+      const mapping = design.categories.mappings.find((entry) => entry.sourceCategories.some((source) => source.toLocaleLowerCase() === name.toLocaleLowerCase()));
+      return { id: `category:${name}`, name, icon: mapping?.icon || "🌮", imageUrl: mapping?.imageUrl || "", sourceCategories: [name], orderId: mapping?.id || name };
+    });
     const order = design.categories.order;
     const ordered = [...dynamic].sort((a, b) => {
-      const left = order.indexOf(a.id), right = order.indexOf(b.id);
+      const left = order.indexOf(a.orderId), right = order.indexOf(b.orderId);
       return (left < 0 ? 999 : left) - (right < 0 ? 999 : right);
     });
     return [

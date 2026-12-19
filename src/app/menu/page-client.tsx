@@ -72,6 +72,10 @@ export default function MenuPage() {
   const [categoryName, setCategoryName] = useState("");
   const [savedCategories, setSavedCategories] = useState<string[]>([]);
   const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [showManageCategories, setShowManageCategories] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [renamedCategory, setRenamedCategory] = useState("");
+  const [categoryActionError, setCategoryActionError] = useState("");
   const [categorySaving, setCategorySaving] = useState(false);
   const [showDealForm, setShowDealForm] = useState(false);
   const [editingDealId, setEditingDealId] = useState<number | null>(null);
@@ -187,6 +191,35 @@ export default function MenuPage() {
     setCategorySaving(false);
     if (error) { setError(`Could not save category: ${error.message}`); return; }
     setSavedCategories((current) => [...current, name]); setCategoryName(""); setShowCategoryForm(false);
+  }
+
+  async function renameCategory(oldName: string) {
+    const name = renamedCategory.trim().replace(/\s+/g, " ");
+    if (!name || name.length > 80) { setCategoryActionError("Enter a category name of up to 80 characters."); return; }
+    setCategorySaving(true);
+    setCategoryActionError("");
+    const { error } = await supabase.rpc("rename_restaurant_menu_category", { p_old_name: oldName, p_new_name: name });
+    setCategorySaving(false);
+    if (error) { setCategoryActionError(error.message); return; }
+    if (category === oldName) setCategory(name);
+    setEditingCategory(null);
+    await loadItems();
+  }
+
+  async function deleteCategory(name: string) {
+    if (items.some((item) => item.category.trim().toLowerCase() === name.trim().toLowerCase())) {
+      setCategoryActionError("Move the items to another category before deleting this category.");
+      return;
+    }
+    if (!window.confirm(`Delete the category "${name}"?`)) return;
+    setCategorySaving(true);
+    setCategoryActionError("");
+    const { error } = await supabase.rpc("delete_restaurant_menu_category", { p_name: name });
+    setCategorySaving(false);
+    if (error) { setCategoryActionError(error.message); return; }
+    if (category === name) setCategory("All");
+    setEditingCategory(null);
+    await loadItems();
   }
 
   const filteredItems = items.filter((item) => {
@@ -540,6 +573,7 @@ export default function MenuPage() {
             <div className="flex flex-col gap-2 sm:flex-row">
               <button type="button" onClick={openAddForm} className="rounded-xl bg-[#99A269] px-5 py-3 text-sm font-semibold hover:bg-[#596333]">+ Add New Item</button>
               <button type="button" onClick={() => { setError(""); setShowCategoryForm(true); }} className="rounded-xl border border-[#596333]/30 px-5 py-3 text-sm font-semibold">+ Add Category</button>
+              <button type="button" onClick={() => { setCategoryActionError(""); setEditingCategory(null); setShowManageCategories(true); }} className="rounded-xl border border-[#596333]/30 px-5 py-3 text-sm font-semibold">Manage Categories</button>
               <button type="button" onClick={openAddDealForm} className="rounded-xl border border-[#9f1d48]/25 bg-[#F5DDE6] px-5 py-3 text-sm font-semibold text-[#5e0d28] transition hover:-translate-y-0.5 hover:bg-[#f0c6d6]">+ Add New Deal</button>
             </div>
           </div>
@@ -662,6 +696,28 @@ export default function MenuPage() {
           </div>
         </div>
 
+        {showManageCategories && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="manage-categories-title" className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#FCFAF2] p-5 text-[#292b22] shadow-xl">
+            <div className="flex items-center justify-between gap-3"><h2 id="manage-categories-title" className="text-xl font-bold">Manage Categories</h2><button type="button" onClick={() => setShowManageCategories(false)} className="rounded-lg border px-3 py-2">Close</button></div>
+            <p className="mt-2 text-sm">Renaming updates the category on all its menu items. Move items before deleting a category.</p>
+            {categoryActionError && <p role="alert" className="mt-3 text-sm text-red-700">{categoryActionError}</p>}
+            {!itemCategories.length && <p className="mt-4">No categories yet.</p>}
+            <div className="mt-4 space-y-3">{itemCategories.map((name) => {
+              const count = items.filter((item) => item.category.trim().toLowerCase() === name.trim().toLowerCase()).length;
+              return <div key={name} className="rounded-xl border border-[#596333]/25 p-3">
+                {editingCategory === name ? <form onSubmit={(event) => { event.preventDefault(); void renameCategory(name); }} className="flex flex-wrap gap-2">
+                  <input aria-label="Category name" required maxLength={80} value={renamedCategory} onChange={(event) => setRenamedCategory(event.target.value)} className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
+                  <button disabled={categorySaving} className="rounded-lg bg-[#596333] px-3 py-2 text-white">Save</button>
+                  <button type="button" onClick={() => setEditingCategory(null)} className="px-2">Cancel</button>
+                </form> : <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 flex-1"><p className="break-words font-semibold">{name}</p><p className="text-xs">{count} menu item{count === 1 ? "" : "s"}</p></div>
+                  <button type="button" onClick={() => { setEditingCategory(name); setRenamedCategory(name); setCategoryActionError(""); }} className="rounded-lg border px-3 py-2">Edit</button>
+                  <button type="button" disabled={categorySaving} onClick={() => void deleteCategory(name)} className="rounded-lg border border-red-700/30 px-3 py-2 text-red-700">Delete</button>
+                </div>}
+              </div>;
+            })}</div>
+          </section>
+        </div>}
         {showCategoryForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><form role="dialog" aria-modal="true" aria-labelledby="category-form-title" onSubmit={saveCategory} className="w-full max-w-sm rounded-2xl bg-[#FCFAF2] p-5 shadow-xl"><h2 id="category-form-title" className="text-xl font-bold">Add Category</h2><label className="mt-4 block text-sm">Category name<input autoFocus required maxLength={80} value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="e.g. Sandwich" className="mt-1 w-full rounded-xl border px-3 py-3" /></label>{error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}<div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => { setShowCategoryForm(false); setCategoryName(""); setError(""); }} className="px-3 py-2">Cancel</button><button type="submit" disabled={categorySaving} className="rounded-lg bg-[#596333] px-4 py-2 text-white disabled:opacity-50">{categorySaving ? "Saving…" : "Save category"}</button></div></form></div>}
 
         {showForm && (
