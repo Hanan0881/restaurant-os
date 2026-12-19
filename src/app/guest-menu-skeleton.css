@@ -34,4 +34,3 @@
 @media (min-width: 768px) { .gs-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media (prefers-reduced-motion: reduce) { .gs-shape::after { animation: none; } }
 .guest-neutral-loading { min-height: 100vh; display: grid; place-items: center; background: var(--theme-page-background, #f1efeb); }
-.guest-neutral-indicator { width: 36px; height: 8px; border-radius: 999px !important; }

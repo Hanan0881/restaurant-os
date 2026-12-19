@@ -79,6 +79,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
   const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const menuRequestRef = useRef<AbortController | null>(null);
   const [error, setError] = useState(sessionError);
   const [visitEnded, setVisitEnded] = useState(false);
   const [locationPermissionBlocked, setLocationPermissionBlocked] = useState(false);
@@ -124,12 +125,6 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
   }, [orderStorageKey, setCancelConfirm, setHelpOpen, setMyOrderOpen]);
 
   useEffect(() => {
-    if (sessionToken || sessionError) return;
-    const previewQuery = preview ? "&preview=1" : "";
-    window.location.replace(`/api/guest/start?token=${encodeURIComponent(token)}${previewQuery}`);
-  }, [preview, sessionError, sessionToken, token]);
-
-  useEffect(() => {
     if (!sessionToken || visitEnded) return;
     void (async () => {
       try {
@@ -150,11 +145,14 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
     if (!sessionToken || visitEnded) return;
     setLoading(true);
     setError("");
+    menuRequestRef.current?.abort();
     const controller = new AbortController();
+    menuRequestRef.current = controller;
     const timeout = window.setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch(`/api/guest/menu?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store", signal: controller.signal });
       const data = await response.json();
+      if (menuRequestRef.current !== controller) return;
       if (response.status === 410) {
         markVisitEnded();
         return;
@@ -172,10 +170,11 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
       setItems(data.items || []);
       setLocationRequired(Boolean(data.location_required));
     } catch (e) {
+      if (menuRequestRef.current !== controller) return;
       setError(controller.signal.aborted ? "The menu took too long to load. Please try again." : e instanceof Error ? e.message : "Could not load the menu.");
     } finally {
       window.clearTimeout(timeout);
-      setLoading(false);
+      if (menuRequestRef.current === controller) setLoading(false);
     }
   }, [markVisitEnded, sessionToken, token, visitEnded]);
 
@@ -184,6 +183,11 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
     void (async () => {
       await loadMenu();
     })();
+    return () => {
+      const controller = menuRequestRef.current;
+      menuRequestRef.current = null;
+      controller?.abort();
+    };
   }, [loadMenu, retryCount]);
 
   useEffect(() => {
@@ -665,6 +669,19 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
     );
   }
 
+  // Keep the same full-page placeholder mounted until the menu is ready.
+  // The route fallback is neutral while the server resolves the layout.
+  if (loading) return <GuestMenuSkeleton layout={publishedLayoutId} />;
+  if (error && !items.length) return (
+    <main className="guest-neutral-loading px-5 text-[var(--foreground)]">
+      <section role="alert" className="max-w-md text-center">
+        <h1 className="text-xl font-bold">Could not load the menu</h1>
+        <p className="mt-3">{error}</p>
+        <button type="button" className="mt-4 rounded-full bg-[var(--theme-button)] px-5 py-3 font-semibold text-[var(--theme-button-text)]" onClick={() => setRetryCount((count) => count + 1)}>Retry loading menu</button>
+      </section>
+    </main>
+  );
+
   return (
     <main className="guest-menu min-h-screen bg-white px-0 text-[#111113]">
       {cartFlyLayer}
@@ -679,7 +696,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
         </div>
       ) : error ? <p role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p> : null}
       {notice && <p role="status" className="mx-auto my-3 max-w-xl rounded-xl border border-green-400/30 bg-green-500/10 p-3 text-sm text-green-800">{notice}</p>}
-      {loading ? <GuestMenuSkeleton layout={publishedLayoutId} /> : error && !items.length ? <div className="mx-auto max-w-md p-5 text-center"><button type="button" className="rounded-full bg-[var(--theme-button)] px-5 py-3 font-semibold text-[var(--theme-button-text)]" onClick={() => { setLoading(true); setRetryCount((count) => count + 1); }}>Retry loading menu</button></div> : publishedLayoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? (
+      {publishedLayoutId === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID ? (
         <NextAgeAgencyGuestMenu
           items={items.filter((item) => !guestDesign.hiddenProductIds.includes(String(item.id)))}
           restaurantName={guestDesign.brand.displayName || guestRestaurantName || restaurantName}

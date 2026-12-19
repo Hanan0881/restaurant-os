@@ -1,5 +1,3 @@
-import GuestMenuSkeleton from "@/components/guest-menu-skeleton";
-
 export default function Loading() {
-  return <GuestMenuSkeleton />;
+  return <div className="guest-neutral-loading" aria-busy="true"><span role="status" className="sr-only">Loading restaurant menu…</span></div>;
 }
