@@ -70,11 +70,11 @@ export default function TortillaGuestMenu({
       return (left < 0 ? 999 : left) - (right < 0 ? 999 : right);
     });
     return [
-      { id: "all", name: "All", icon: "✦", imageUrl: "", sourceCategories: [] },
+      { id: "all", name: design.categories.all.name, icon: design.categories.all.icon, imageUrl: design.categories.all.imageUrl, sourceCategories: [] },
       ...ordered,
       ...(items.some((item) => item.deal_id) ? [{ id: "deals", name: "Deals", icon: "★", imageUrl: `${ASSET}sides.jpg`, sourceCategories: [], isDeal: true }] : []),
     ];
-  }, [design.categories.hidden, design.categories.mappings, design.categories.order, items, sourceCategories]);
+  }, [design.categories.all, design.categories.mappings, design.categories.order, items, sourceCategories]);
   const banners = design.banners.filter((banner) => banner.enabled);
   const selectedCategory = categories.find((category) => category.id === activeCategory) || categories[0];
   const normalizedSearch = search.trim().toLocaleLowerCase();

@@ -53,7 +53,7 @@ export default function NextAgeAgencyGuestMenu({
       return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, customImage: Boolean(mapping?.imageUrl), mapped: Boolean(mapping), sourceCategories: [name] };
     });
     let result: AgencyCategory[] = [
-      { id: "all", name: "All", image: `${assetRoot}noodles.jpg` }, ...dynamic,
+      { id: "all", name: design?.categories.all.name || "All", image: design?.categories.all.imageUrl || `${assetRoot}noodles.jpg`, icon: design?.categories.all.icon, mapped: Boolean(design?.categories.all.icon && design.categories.all.icon !== "✦"), customImage: Boolean(design?.categories.all.imageUrl) }, ...dynamic,
     ];
     if (design?.categories.order.length) {
       const order = design.categories.order.map((entry) => entry.toLocaleLowerCase());

@@ -132,8 +132,8 @@ export async function DELETE(request: Request) {
       floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>;
       productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }>;
       banners?: Array<{ originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }>;
-      categories?: { mappings?: Array<{ originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> };
-      layoutOverrides?: Record<string, { brand?: { headerBackground?: { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown } }; floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>; productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> }>;
+      categories?: { all?: { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }; mappings?: Array<{ originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> };
+      layoutOverrides?: Record<string, { categories?: { all?: { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }; mappings?: Array<{ originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> }; brand?: { headerBackground?: { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown } }; floatingFoods?: Array<{ originalPath?: unknown; displayPath?: unknown; cutoutPath?: unknown; url?: unknown }>; productOverrides?: Record<string, { originalPath?: unknown; displayPath?: unknown; imageUrl?: unknown }> }>;
     };
     const foods = [
       ...(Array.isArray(design.floatingFoods) ? design.floatingFoods : []),
@@ -144,6 +144,11 @@ export async function DELETE(request: Request) {
       ...(design.brand?.headerBackground ? [design.brand.headerBackground] : []),
       ...(Array.isArray(design.banners) ? design.banners : []),
       ...(Array.isArray(design.categories?.mappings) ? design.categories.mappings : []),
+      ...(design.categories?.all ? [design.categories.all] : []),
+      ...Object.values(design.layoutOverrides || {}).flatMap((override) => [
+        ...(override?.categories?.all ? [override.categories.all] : []),
+        ...(override?.categories?.mappings || []),
+      ]),
       ...Object.values(design.productOverrides || {}),
       ...Object.values(design.layoutOverrides || {}).flatMap((override) => override?.brand?.headerBackground ? [override.brand.headerBackground] : []),
       ...Object.values(design.layoutOverrides || {}).flatMap((override) => Object.values(override?.productOverrides || {})),

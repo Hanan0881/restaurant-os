@@ -403,7 +403,23 @@ function CategoryEditor({ design, update, categories, uploadImage, uploading }: 
       current.update({ categories: { ...current.design.categories, mappings: current.mappings.map((mapping) => mapping.id === id ? { ...mapping, ...asset } : mapping) } });
     } catch { /* The upload handler reports the error in the Studio. */ }
   };
+  const allCategory = design.categories.all;
+  const updateAll = (patch: Partial<typeof allCategory>) => update({ categories: { ...design.categories, all: { ...allCategory, ...patch } } });
+  const uploadAll = async (file: File) => {
+    try {
+      const asset = await uploadImage(file, "all-category");
+      const current = latest.current;
+      current.update({ categories: { ...current.design.categories, all: { ...current.design.categories.all, ...asset } } });
+    } catch { /* The upload handler reports the error. */ }
+  };
   return <details className="rounded-xl border border-[var(--theme-border)] p-4"><summary className="cursor-pointer font-bold">Categories &amp; product mapping</summary><p className="mt-2 text-xs text-[var(--muted)]">Categories map to actual Restaurant OS menu categories. Products and their prices remain the saved restaurant records.</p><label className={`${labelClass} mt-3 block max-w-sm`}>Category appearance<select className={fieldClass} value={design.categories.style} onChange={(event) => update({ categories: { ...design.categories, style: event.target.value as GuestMenuDesignConfig["categories"]["style"] } })}><option value="pills">Original category cards</option><option value="tabs">Soft tabs</option><option value="chips">Compact chips</option></select></label><div className="mt-3 space-y-3">
+    <fieldset className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:grid-cols-2">
+      <legend className="px-1 text-xs font-bold">All categories tab</legend>
+      <label className={labelClass}>Display name<input className={fieldClass} maxLength={60} value={allCategory.name} onChange={(event) => updateAll({ name: event.target.value })} /></label>
+      <label className={labelClass}>Icon or emoji<input className={fieldClass} maxLength={8} value={allCategory.icon} onChange={(event) => updateAll({ icon: event.target.value })} /></label>
+      <label className={labelClass}>All category image<input className={fieldClass} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "all-category"} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadAll(file); }} /></label>
+      {allCategory.imageUrl && <div className="flex items-center gap-3"><span className="relative h-16 w-16 overflow-hidden rounded-full"><Image src={allCategory.imageUrl} alt="All category image" fill unoptimized sizes="64px" className="object-cover" /></span><button type="button" className="rounded-lg border px-3 py-2 text-xs" onClick={() => updateAll({ imageUrl: "", originalPath: "", displayPath: "" })}>Remove image</button></div>}
+    </fieldset>
     {mappings.map((mapping, index) => <fieldset key={mapping.id} className="grid min-w-0 gap-3 rounded-lg border border-[var(--theme-border)] p-3 sm:grid-cols-2"><legend className="px-1 text-xs font-bold">Category {index + 1}</legend>
       <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={mapping.enabled} onChange={(event) => change(index, { enabled: event.target.checked })} />Visible</label>
       <div className="flex gap-2"><button type="button" aria-label="Move category earlier" disabled={index === 0} className="min-h-9 rounded border px-3 disabled:opacity-40" onClick={() => { const next = [...mappings]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; update({ categories: { ...design.categories, mappings: next, order: next.map((entry) => entry.id) } }); }}>↑</button><button type="button" aria-label="Move category later" disabled={index >= mappings.length - 1} className="min-h-9 rounded border px-3 disabled:opacity-40" onClick={() => { const next = [...mappings]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; update({ categories: { ...design.categories, mappings: next, order: next.map((entry) => entry.id) } }); }}>↓</button><button type="button" className="min-h-9 rounded border px-3 text-xs text-red-700" onClick={() => { if (window.confirm(`Delete the “${mapping.name}” category mapping from this draft?`)) update({ categories: { ...design.categories, mappings: mappings.filter((entry) => entry.id !== mapping.id) } }); }}>Delete</button></div>

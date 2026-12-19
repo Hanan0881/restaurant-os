@@ -27,7 +27,7 @@ export type GuestMenuDesignSurface = {
   colors: { page: string; header: string; hero: string; section: string; card: string; input: string; heading: string; body: string; muted: string; product: string; price: string; button: string; buttonText: string; border: string; navigation: string; accent: string };
   sections: Record<GuestMenuSectionId, { enabled: boolean; title: string; description: string; background: string; spacing: number; alignment: "left" | "center" }>;
   sectionOrder: GuestMenuSectionId[];
-  categories: { style: "pills" | "tabs" | "chips"; hidden: string[]; order: string[]; mappings: Array<{ id: string; name: string; icon: string; imageUrl: string; originalPath?: string; displayPath?: string; sourceCategories: string[]; enabled: boolean }> };
+  categories: { all: { name: string; icon: string; imageUrl: string; originalPath?: string; displayPath?: string }; style: "pills" | "tabs" | "chips"; hidden: string[]; order: string[]; mappings: Array<{ id: string; name: string; icon: string; imageUrl: string; originalPath?: string; displayPath?: string; sourceCategories: string[]; enabled: boolean }> };
   banners: Array<{ id: string; enabled: boolean; heading: string; description: string; buttonText: string; action: "category" | "menu" | "none"; category: string; imageUrl: string; originalPath?: string; displayPath?: string; imagePosition: string; background: string; textColor: string; height: number }>;
   /** Restaurant-scoped presentation overrides keyed by the real menu item id. Prices and order data remain server-owned. */
   productOverrides: Record<string, { name?: string; description?: string; category?: string; imageUrl?: string; originalPath?: string; displayPath?: string }>;
@@ -58,7 +58,7 @@ export const DEFAULT_GUEST_MENU_DESIGN: GuestMenuDesignConfig = {
     products: { enabled: true, title: "Our menu", description: "Prepared fresh for your table", background: "", spacing: 24, alignment: "left" },
   },
   sectionOrder: ["hero", "categories", "search", "products"],
-  categories: { style: "pills", hidden: [], order: [], mappings: [] },
+  categories: { all: { name: "All", icon: "✦", imageUrl: "" }, style: "pills", hidden: [], order: [], mappings: [] },
   banners: [
     { id: "tortilla-banner-1", enabled: true, heading: "FRESH. CALIFORNIAN. FEARLESS.", description: "Burritos, tacos and bowls made your way.", buttonText: "Order Now", action: "category", category: "Burritos", imageUrl: "/guest-menu/tortilla/assets/hero-burrito.jpg", imagePosition: "center", background: "#bd4b22", textColor: "#ffffff", height: 180 },
     { id: "tortilla-banner-2", enabled: true, heading: "SMOKY. TENDER. LOADED.", description: "Bowls and street tacos hot off the grill.", buttonText: "Explore Bowls", action: "category", category: "Bowls", imageUrl: "/guest-menu/tortilla/assets/bowl.jpg", imagePosition: "center", background: "#7d3922", textColor: "#ffffff", height: 180 },
@@ -135,6 +135,7 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
   const colors = record(input.colors);
   const sections = record(input.sections);
   const categories = record(input.categories);
+  const allCategory = record(categories.all);
   const rawProductOverrides = record(input.productOverrides);
   const productOrder = Array.isArray(input.productOrder) ? [...new Set(input.productOrder.filter((id): id is string => typeof id === "string" && /^\d{1,12}$/.test(id)))].slice(0, 120) : [];
   const hiddenProductIds = Array.isArray(input.hiddenProductIds) ? [...new Set(input.hiddenProductIds.filter((id): id is string => typeof id === "string" && /^\d{1,12}$/.test(id)))].slice(0, 120) : [];
@@ -251,7 +252,10 @@ export function normalizeGuestMenuDesignConfig(value: unknown): GuestMenuDesignC
     colors: allowedColors,
     sections: normalizedSections,
     sectionOrder: normalizedOrder.length ? normalizedOrder : [...GUEST_MENU_SECTIONS],
-    categories: { style: safeChoice(categories.style, ["pills", "tabs", "chips"] as const, "pills"), hidden, order: categoryOrder, mappings },
+    categories: { all: { name: safeText(allCategory.name, "All", 60) || "All", icon: safeText(allCategory.icon, "✦", 8), imageUrl: safeAssetUrl(allCategory.imageUrl),
+      ...(typeof allCategory.originalPath === "string" && /^guest-design-originals\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(allCategory.originalPath) ? { originalPath: allCategory.originalPath } : {}),
+      ...(typeof allCategory.displayPath === "string" && /^[0-9a-f-]{36}\/guest-design\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(allCategory.displayPath) ? { displayPath: allCategory.displayPath } : {}) },
+      style: safeChoice(categories.style, ["pills", "tabs", "chips"] as const, "pills"), hidden, order: categoryOrder, mappings },
     banners,
     productOverrides,
     productOrder,
@@ -302,7 +306,7 @@ export function toPublicGuestMenuDesignConfig(config: GuestMenuDesignConfig) {
       headerBackground: { ...surface.brand.headerBackground, originalPath: undefined, displayPath: undefined },
     },
     pageBackground: { imageUrl: surface.pageBackground.imageUrl },
-    categories: { ...surface.categories, mappings: surface.categories.mappings.map(({ id, name, icon, imageUrl, sourceCategories, enabled }) => ({ id, name, icon, imageUrl, sourceCategories, enabled })) },
+    categories: { ...surface.categories, all: { name: surface.categories.all.name, icon: surface.categories.all.icon, imageUrl: surface.categories.all.imageUrl }, mappings: surface.categories.mappings.map(({ id, name, icon, imageUrl, sourceCategories, enabled }) => ({ id, name, icon, imageUrl, sourceCategories, enabled })) },
     banners: surface.banners.map(({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor, height }) => ({ id, enabled, heading, description, buttonText, action, category, imageUrl, imagePosition, background, textColor, height })),
     productOverrides: Object.fromEntries(Object.entries(surface.productOverrides).map(([id, item]) => [id, {
       ...(item.name !== undefined ? { name: item.name } : {}),
