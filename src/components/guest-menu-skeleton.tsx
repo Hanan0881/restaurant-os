@@ -2,6 +2,7 @@ import { ANTIGRAVITY_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/
 import "@/app/guest-menu-skeleton.css";
 
 export default function GuestMenuSkeleton({ layout }: { layout?: GuestMenuLayoutId }) {
+  if (!layout) return <div className="guest-neutral-loading" aria-busy="true"><span role="status" className="sr-only">Loading restaurant menu…</span><span className="gs-shape guest-neutral-indicator" aria-hidden="true" /></div>;
   const agency = layout === ANTIGRAVITY_GUEST_MENU_LAYOUT_ID;
   return <div className={`guest-skeleton ${agency ? "is-agency" : "is-tortilla"}`} aria-busy="true" aria-label="Loading restaurant menu">
     <span className="sr-only" role="status">Loading restaurant menu…</span>

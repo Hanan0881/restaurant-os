@@ -12,7 +12,7 @@ import NextAgeAgencyGuestMenu from "@/components/next-age-agency-guest-menu";
 import TortillaGuestMenu from "@/components/tortilla-guest-menu";
 import { resolveRestaurantTheme, themeVariables, type RestaurantTheme } from "@/lib/restaurant-themes";
 import { DEFAULT_GUEST_MENU_DESIGN, normalizeGuestMenuDesignConfig, type GuestMenuDesignConfig } from "@/lib/guest-menu-design";
-import { ANTIGRAVITY_GUEST_MENU_LAYOUT_ID, normalizeGuestMenuLayoutId, TORTILLA_GUEST_MENU_LAYOUT_ID, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
+import { ANTIGRAVITY_GUEST_MENU_LAYOUT_ID, normalizeGuestMenuLayoutId, type GuestMenuLayoutId } from "@/lib/guest-menu-layouts";
 
 type Item = {
   id: number;
@@ -61,9 +61,9 @@ type GuestOrderLine = {
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
-export default function GuestMenu({ token, sessionToken, sessionError = "", preview = false }: { token: string; sessionToken: string; sessionError?: string; preview?: boolean }) {
+export default function GuestMenu({ token, sessionToken, initialLayout, sessionError = "", preview = false }: { token: string; sessionToken: string; initialLayout?: GuestMenuLayoutId; sessionError?: string; preview?: boolean }) {
   const [guestDesign, setGuestDesign] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
-  const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId>(TORTILLA_GUEST_MENU_LAYOUT_ID);
+  const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId | undefined>(initialLayout);
   const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const { restaurantName } = useRestaurantBranding();
   const [retryCount, setRetryCount] = useState(0);
@@ -651,7 +651,7 @@ export default function GuestMenu({ token, sessionToken, sessionError = "", prev
     );
   }
 
-  if (!sessionToken && !sessionError) return <GuestMenuSkeleton />;
+  if (!sessionToken && !sessionError) return <GuestMenuSkeleton layout={publishedLayoutId} />;
   if (!sessionToken) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
