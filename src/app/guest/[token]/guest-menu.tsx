@@ -61,9 +61,9 @@ type GuestOrderLine = {
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
-export default function GuestMenu({ token, sessionToken, initialLayout, sessionError = "", preview = false }: { token: string; sessionToken: string; initialLayout?: GuestMenuLayoutId; sessionError?: string; preview?: boolean }) {
+export default function GuestMenu({ token, sessionToken, initialLayout, sessionError = "", preview = false }: { token: string; sessionToken: string; initialLayout?: { layout: GuestMenuLayoutId; columns: 2 | 3 | 4 }; sessionError?: string; preview?: boolean }) {
   const [guestDesign, setGuestDesign] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
-  const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId | undefined>(initialLayout);
+  const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId | undefined>(initialLayout?.layout);
   const [guestTheme, setGuestTheme] = useState<RestaurantTheme | null>(null);
   const { restaurantName } = useRestaurantBranding();
   const [retryCount, setRetryCount] = useState(0);
@@ -655,7 +655,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
     );
   }
 
-  if (!sessionToken && !sessionError) return <GuestMenuSkeleton layout={publishedLayoutId} />;
+  if (!sessionToken && !sessionError) return <GuestMenuSkeleton layout={publishedLayoutId} columns={initialLayout?.columns} />;
   if (!sessionToken) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
@@ -671,7 +671,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
 
   // Keep the same full-page placeholder mounted until the menu is ready.
   // The route fallback is neutral while the server resolves the layout.
-  if (loading) return <GuestMenuSkeleton layout={publishedLayoutId} />;
+  if (loading) return <GuestMenuSkeleton layout={publishedLayoutId} columns={initialLayout?.columns} />;
   if (error && !items.length) return (
     <main className="guest-neutral-loading px-5 text-[var(--foreground)]">
       <section role="alert" className="max-w-md text-center">
