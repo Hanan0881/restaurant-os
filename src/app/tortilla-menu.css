@@ -108,8 +108,8 @@
   margin: clamp(1rem, 2.2vw, 2rem) max(var(--layout-gutter, 0.75rem), 20px) 0;
   backdrop-filter: blur(26px) saturate(1.85);
   -webkit-backdrop-filter: blur(26px) saturate(1.85);
-  position: sticky;
-  top: 0;
+  position: relative;
+  top: auto;
   z-index: 20;
 }
 

@@ -108,8 +108,8 @@
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  position: sticky;
-  top: 0;
+  position: relative;
+  top: auto;
   z-index: 30;
 }
 
@@ -1590,6 +1590,7 @@ body:has(.next-age-agency-menu:not(.naa-preview)) > .ros-global-background { dis
   .next-age-agency-menu *, .next-age-agency-menu *::before, .next-age-agency-menu *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .naa-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: flex-end; background: rgba(17,17,19,.44); backdrop-filter: blur(4px); }
+.naa-modal-backdrop.viewport-modal-backdrop { align-items: center; justify-content: center; }
 .naa-modal-backdrop[hidden] { display: none; }
 .naa-bottom-sheet { display: flex; width: 100%; max-width: 440px; max-height: 88dvh; flex-direction: column; position: relative; overflow: hidden; border-radius: 28px 28px 0 0; background: #fff; color: #111113; box-shadow: 0 12px 30px rgba(17,17,19,.16); animation: sheetUp .24s cubic-bezier(.22,1,.36,1); }
 .naa-cart-sheet .sheet-handle { width: 42px; height: 4px; flex: 0 0 auto; margin: 10px auto 6px; border-radius: 99px; background: rgba(17,17,19,.14); }
@@ -1619,6 +1620,8 @@ body:has(.next-age-agency-menu:not(.naa-preview)) > .ros-global-background { dis
 .naa-cart-sheet .empty-state-box p { margin: 0 0 14px; color: #98989e; font-size: 13px; }
 .naa-location-note { margin-top: 10px; color: #77777e; font-size: 11px; }
 .naa-item-sheet { overflow: hidden; }
+.naa-item-sheet { animation: naa-item-modal-fade .16s ease-out both; }
+@keyframes naa-item-modal-fade { from { opacity: 0; } to { opacity: 1; } }
 .naa-item-sheet .modal-item-hero { position: relative; display: grid; height: 205px; flex: 0 0 205px; place-items: center; overflow: hidden; background: #f8f8fa; }
 .naa-item-sheet .modal-item-hero > img { width: 100%; height: 100%; object-fit: cover; }
 .naa-item-sheet .sheet-close-btn { position: absolute; z-index: 4; top: 14px; right: 16px; display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: rgba(255,255,255,.94); color: #111113; font-size: 22px; box-shadow: 0 4px 14px rgba(17,17,19,.05); }
