@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 
@@ -27,6 +27,7 @@ const RestaurantBrandingContext = createContext<RestaurantBranding>(defaultBrand
 export function RestaurantBrandingProvider({ children }: { children: ReactNode }) {
   const guestRoute = usePathname().startsWith("/guest/");
   const supabase = useMemo(() => createClient(), []);
+  const loadVersion = useRef(0);
   const [restaurantName, setRestaurantName] = useState(defaultBranding.restaurantName);
   const [restaurantLogoUrl, setRestaurantLogoUrl] = useState("");
   const [headingImageUrl, setHeadingImageUrl] = useState("");
@@ -34,7 +35,9 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
 
   const refreshBranding = useCallback(async () => {
     if (guestRoute) return;
+    const version = ++loadVersion.current;
     const { data, error } = await supabase.rpc("restaurant_branding_for_app");
+    if (version !== loadVersion.current) return;
     const row = !error && data ? (Array.isArray(data) ? data[0] : data) : null;
     if (row) {
       setRestaurantName(typeof row.restaurant_name === "string" && row.restaurant_name.trim() ? row.restaurant_name.trim() : "Restaurant OS");
@@ -47,11 +50,14 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
     // Older deployed RPC definitions may not yet return receipt_logo_url.
     // The settings page already has access to this row, so use it as a fallback.
     if (!row || typeof row.receipt_logo_url !== "string" || !row.receipt_logo_url) {
+      const { data: restaurantId } = await supabase.rpc("current_restaurant_id");
+      if (version !== loadVersion.current || typeof restaurantId !== "string" || !restaurantId) return;
       const { data: settings } = await supabase
         .from("restaurant_settings")
         .select("restaurant_name, receipt_logo_url, heading_background_image_url, heading_background_opacity")
+        .eq("restaurant_id", restaurantId)
         .maybeSingle();
-      if (!settings) return;
+      if (version !== loadVersion.current || !settings) return;
       setRestaurantName(typeof settings.restaurant_name === "string" && settings.restaurant_name.trim() ? settings.restaurant_name.trim() : "Restaurant OS");
       setRestaurantLogoUrl(settings.receipt_logo_url || "");
       setHeadingImageUrl(settings.heading_background_image_url || "");
@@ -61,22 +67,36 @@ export function RestaurantBrandingProvider({ children }: { children: ReactNode }
   }, [guestRoute, supabase]);
 
   useEffect(() => {
-    void (async () => {
-      await refreshBranding();
-    })();
-  }, [refreshBranding]);
-
-  useEffect(() => {
-    const refreshForWorkspaceChange = () => {
+    let timer: number | undefined;
+    const scheduleRefresh = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void refreshBranding(); }, 0);
+    };
+    const resetBranding = () => {
+      ++loadVersion.current;
       setRestaurantName(defaultBranding.restaurantName);
       setRestaurantLogoUrl("");
       setHeadingImageUrl("");
       setHeadingImageOpacity(defaultBranding.headingImageOpacity);
-      void refreshBranding();
     };
+    const refreshForWorkspaceChange = () => { resetBranding(); scheduleRefresh(); };
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        window.clearTimeout(timer);
+        resetBranding();
+      } else if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+        scheduleRefresh();
+      }
+    });
+    scheduleRefresh();
     window.addEventListener(RESTAURANT_WORKSPACE_CHANGED_EVENT, refreshForWorkspaceChange);
-    return () => window.removeEventListener(RESTAURANT_WORKSPACE_CHANGED_EVENT, refreshForWorkspaceChange);
-  }, [refreshBranding]);
+    return () => {
+      ++loadVersion.current;
+      window.clearTimeout(timer);
+      listener.subscription.unsubscribe();
+      window.removeEventListener(RESTAURANT_WORKSPACE_CHANGED_EVENT, refreshForWorkspaceChange);
+    };
+  }, [refreshBranding, supabase]);
 
   useEffect(() => {
     document.title = `${restaurantName} · Management System`;
