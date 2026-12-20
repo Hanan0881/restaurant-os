@@ -21,7 +21,7 @@ const staffRoleLabels: Record<AssignableRole, string> = { ...roleLabels, owner: 
 
 const supabase = createClient();
 
-export default function StaffAccessClient() {
+export default function StaffAccessClient({ section = "management" }: { section?: "management" | "attendance" | "shifts" }) {
   const [members, setMembers] = useState<StaffMember[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [email, setEmail] = useState("");
@@ -213,6 +213,17 @@ export default function StaffAccessClient() {
     setSaving(false);
   }
 
+  if (section !== "management") {
+    return <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
+      <div className="mx-auto max-w-6xl">
+        <PageHeading title={section === "attendance" ? "Attendance" : "Shifts"} subtitle={section === "attendance" ? "Record daily attendance and review past records." : "Manage shift templates and staff schedules."} />
+        {loading && <p role="status">Loading staff…</p>}
+        {error && <p role="alert" className="mb-5 rounded-xl bg-red-100 p-4 text-red-800">{error}</p>}
+        {!loading && <AttendanceShifts key={section} members={members} section={section} />}
+      </div>
+    </main>;
+  }
+
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
       <div className="mx-auto max-w-6xl">
@@ -220,9 +231,6 @@ export default function StaffAccessClient() {
           title="Staff Access"
           subtitle="Create a login or assign a role to an existing account."
         />
-
-        <a href="#attendance-shifts" className="mb-4 inline-block rounded-xl border border-[#596333]/30 px-4 py-2 text-sm font-bold">Attendance &amp; Shifts</a>
-        <div id="attendance-shifts"><AttendanceShifts members={members} /></div>
 
 
         <div className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-[#E7D8C1]">

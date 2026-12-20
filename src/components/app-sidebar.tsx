@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
@@ -22,6 +22,8 @@ import {
   faGear,
   faCashRegister,
   faChevronDown,
+  faCalendarCheck,
+  faCalendarDays,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
@@ -44,6 +46,8 @@ export type IconName =
   | "archives"
   | "staff"
   | "activity"
+  | "attendance"
+  | "shifts"
   | "settings";
 
 type NavigationItem = { name: string; path: string; icon: IconName };
@@ -70,6 +74,8 @@ const navigation: NavigationEntry[] = [
   { name: "Staff Access", path: "/staff", icon: "staff", children: [
     { name: "Staff Management", path: "/staff", icon: "staff" },
     { name: "Staff Activity", path: "/activity", icon: "activity" },
+    { name: "Attendance", path: "/staff?section=attendance", icon: "attendance" },
+    { name: "Shifts", path: "/staff?section=shifts", icon: "shifts" },
   ] },
   { name: "Settings", path: "/settings", icon: "settings", children: [
     { name: "Archived Orders", path: "/archived-orders", icon: "archives" },
@@ -93,6 +99,8 @@ const navigationIcons: Record<IconName, IconDefinition> = {
   archives: faClockRotateLeft,
   staff: faUserGear,
   activity: faClockRotateLeft,
+  attendance: faCalendarCheck,
+  shifts: faCalendarDays,
   settings: faGear,
 };
 
@@ -102,25 +110,34 @@ export function NavIcon({ name }: { name: IconName }) {
   </span>;
 }
 
-export default function AppSidebar({ role, email, displayName, canManageAdmins, isRestaurantOwner, isSuperAdmin }: { role: AppRole; email: string; displayName: string | null; canManageAdmins: boolean; isRestaurantOwner: boolean; isSuperAdmin: boolean }) {
+type SidebarProps = { role: AppRole; email: string; displayName: string | null; canManageAdmins: boolean; isRestaurantOwner: boolean; isSuperAdmin: boolean };
+
+export default function AppSidebar(props: SidebarProps) {
+  return <Suspense fallback={null}><SidebarContent {...props} /></Suspense>;
+}
+
+function SidebarContent({ role, email, displayName, canManageAdmins, isRestaurantOwner, isSuperAdmin }: SidebarProps) {
   const pathname = usePathname();
+  const section = useSearchParams().get("section");
+  const currentPath = pathname === "/staff" && (section === "attendance" || section === "shifts")
+    ? `/staff?section=${section}` : pathname;
   const { restaurantName, restaurantLogoUrl } = useRestaurantBranding();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => Object.fromEntries(
-    navigation.filter((item) => item.children?.some((child) => child.path === pathname)).map((item) => [item.path, true]),
+    navigation.filter((item) => item.children?.some((child) => child.path === currentPath)).map((item) => [item.path, true]),
   ));
   const accountTitle = displayName?.trim() || (role === "admin" ? (isRestaurantOwner ? "Restaurant Owner" : "Administrator") : email);
   const accountRole = role === "admin" ? (isRestaurantOwner ? "Restaurant Owner" : canManageAdmins ? "First Administrator" : "Second Administrator") : roleLabels[role];
 
   useEffect(() => {
-    const activeGroup = navigation.find((item) => item.children?.some((child) => child.path === pathname));
+    const activeGroup = navigation.find((item) => item.children?.some((child) => child.path === currentPath));
     if (activeGroup) setExpandedGroups((current) => ({ ...current, [activeGroup.path]: true }));
-  }, [pathname]);
+  }, [currentPath]);
 
   function canSeePath(path: string) {
     if (path === "/archived-orders") return isRestaurantOwner || isSuperAdmin;
-    return canAccessPath(role, path);
+    return canAccessPath(role, path.split("?")[0]);
   }
 
   function renderNavigation(isMobile: boolean) {
@@ -135,12 +152,12 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
     return <>
       {visibleItems.map((item) => {
         const children = item.children?.filter((child) => canSeePath(child.path)) || [];
-        const active = pathname === item.path || children.some((child) => pathname === child.path);
+        const active = pathname === item.path || children.some((child) => currentPath === child.path);
         const selectedClass = active ? "active-nav-item font-semibold" : "text-[#240c16]/70 hover:bg-white/50 hover:text-[#9f1d48]";
         const parentLink = `${linkBase} ${selectedClass} ${children.length > 0 ? (isMobile ? "pr-10" : "group-hover/sidebar:pr-10") : ""}`;
         return <div key={item.path} className="space-y-0.5">
           <div className="relative min-w-0">
-            <Link href={item.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} className={parentLink} aria-current={pathname === item.path ? "page" : undefined}>
+            <Link href={item.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} className={parentLink} aria-current={currentPath === item.path ? "page" : undefined}>
               <NavIcon name={item.icon} />
               <span className={linkText}>{item.name}</span>
             </Link>
@@ -149,7 +166,7 @@ export default function AppSidebar({ role, email, displayName, canManageAdmins, 
             </button>}
           </div>
           {children.length > 0 && expandedGroups[item.path] && <div className={isMobile ? "ml-4 space-y-0.5 border-l border-[#9f1d48]/15 pl-2" : "ml-2 space-y-0.5 border-l border-[#9f1d48]/15 pl-1"}>
-            {children.map((child) => <Link key={child.path} href={child.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} aria-current={pathname === child.path ? "page" : undefined} className={`${linkBase} ${pathname === child.path ? "active-nav-item font-semibold" : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"}`}>
+            {children.map((child) => <Link key={child.path} href={child.path} onClick={isMobile ? () => setMobileMenuOpen(false) : undefined} aria-current={currentPath === child.path ? "page" : undefined} className={`${linkBase} ${currentPath === child.path ? "active-nav-item font-semibold" : "text-[#240c16]/65 hover:bg-white/50 hover:text-[#9f1d48]"}`}>
               <NavIcon name={child.icon} /><span className={linkText}>{child.name}</span>
             </Link>)}
           </div>}

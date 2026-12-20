@@ -17,7 +17,7 @@ const button = "rounded-xl bg-[#596333] px-4 py-3 text-sm font-bold text-white d
 const secondary = "rounded-lg border border-[#596333]/30 px-3 py-2 text-sm font-semibold";
 const supabase = createClient();
 
-export default function AttendanceShifts({ members }: { members: Member[] }) {
+export default function AttendanceShifts({ members, section }: { members: Member[]; section: "attendance" | "shifts" }) {
   const [restaurant, setRestaurant] = useState("");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -119,25 +119,31 @@ export default function AttendanceShifts({ members }: { members: Member[] }) {
   const form = "mt-3 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3";
   const label = "grid min-w-0 gap-1 text-sm font-semibold";
   return <section className="mb-8 space-y-5 rounded-2xl border border-[#596333]/25 bg-[#EEE8D8] p-4 text-[#28291F] sm:p-5">
-    <h2 className="text-xl font-black">Attendance &amp; Shifts</h2>
-    {loading && <p role="status">Loading attendance and shifts…</p>}
+    {loading && <p role="status">Loading {section === "attendance" ? "attendance" : "shifts"}…</p>}
     {error && <p role="alert" className="rounded-xl bg-red-100 p-3 text-red-900">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-100 p-3 text-emerald-900">{notice.split(". ")[0]}.</p>}
     {!loading && restaurant && <>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{statuses.map((s) => <div key={s} className="rounded-xl bg-[#FCFAF2] p-3"><p className="text-xs">Today · {s}</p><strong className="text-xl">{attendance.filter((a) => a.attendance_date === localDate() && a.status === s).length}</strong></div>)}</div>
-      <form onSubmit={saveAttendance}><h3 className="font-black">{editingAttendance ? "Edit attendance" : "Record attendance"}</h3><div className={form}>
+      {section === "attendance" && <>
+      <section className="space-y-3">
+        <h2 className="text-lg font-black">Today’s attendance</h2>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{statuses.map((s) => <div key={s} className="rounded-xl bg-[#FCFAF2] p-3"><p className="text-xs">Today · {s}</p><strong className="text-xl">{attendance.filter((a) => a.attendance_date === localDate() && a.status === s).length}</strong></div>)}</div>
+      </section>
+      <form onSubmit={saveAttendance} className="rounded-xl bg-[#FCFAF2] p-4"><h2 className="text-lg font-black">{editingAttendance ? "Edit attendance" : "Record attendance"}</h2><div className={form}>
         <label className={label}>Staff{memberSelect(staff, setStaff)}</label><label className={label}>Date<input required type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className={label}>Status<select className={field} value={status} onChange={(e) => { const s = e.target.value as AttendanceStatus; setStatus(s); if (s !== "Present" && s !== "Late") { setCheckIn(""); setCheckOut(""); } }}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
         {(status === "Present" || status === "Late") && <><label className={label}>Check-in<input type="datetime-local" className={field} value={checkIn} onChange={(e) => setCheckIn(e.target.value)} /></label><label className={label}>Check-out<input type="datetime-local" className={field} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} /></label></>}
         <label className={label}>Notes<input className={field} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button disabled={busy} className={button}>Save attendance</button>{editingAttendance && <button type="button" className={secondary} onClick={() => { setEditingAttendance(""); setCheckIn(""); setCheckOut(""); setNotes(""); }}>Cancel edit</button>}
       </div></form>
-      <div><h3 className="font-black">Attendance history</h3><div className={form}>
+      <section className="rounded-xl border border-[#596333]/25 p-4"><h2 className="text-lg font-black">Attendance history</h2><p className="mt-1 text-sm">Search and review recorded attendance.</p><div className={form}>
         <input className={field} placeholder="Search staff" aria-label="Search staff" value={search} onChange={(e) => setSearch(e.target.value)} />
         <input type="date" className={field} aria-label="Filter attendance date" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} />
         <select className={field} aria-label="Filter status" value={filter} onChange={(e) => setFilter(e.target.value)}>{["All", ...statuses].map((s) => <option key={s}>{s}</option>)}</select>
-      </div>{visible.length ? visible.map((a) => <article key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFAF2] p-3 text-sm"><div><strong>{memberName(a.staff_user_id)}</strong> · {a.attendance_date} · {a.status}<p>{a.checked_in_at && new Date(a.checked_in_at).toLocaleString()} {a.checked_out_at && `– ${new Date(a.checked_out_at).toLocaleString()}`} {a.notes}</p></div><div className="flex gap-2"><button className={secondary} onClick={() => { setEditingAttendance(a.id); setStaff(a.staff_user_id); setDate(a.attendance_date); setStatus(a.status); setCheckIn(localStamp(a.checked_in_at)); setCheckOut(localStamp(a.checked_out_at)); setNotes(a.notes || ""); }}>Edit</button><button disabled={busy} className={secondary} onClick={() => { if (window.confirm("Delete this attendance record?")) void write(() => supabase.from("staff_attendance").delete().eq("restaurant_id", restaurant).eq("id", a.id), "Attendance deleted."); }}>Delete</button></div></article>) : <p className="mt-2 text-sm">No matching attendance records.</p>}</div>
-      <form onSubmit={saveTemplate}><h3 className="font-black">Shift templates</h3><div className={form}>
+      </div>{visible.length ? visible.map((a) => <article key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFAF2] p-3 text-sm"><div><strong>{memberName(a.staff_user_id)}</strong> · {a.attendance_date} · {a.status}<p>{a.checked_in_at && new Date(a.checked_in_at).toLocaleString()} {a.checked_out_at && `– ${new Date(a.checked_out_at).toLocaleString()}`} {a.notes}</p></div><div className="flex gap-2"><button className={secondary} onClick={() => { setEditingAttendance(a.id); setStaff(a.staff_user_id); setDate(a.attendance_date); setStatus(a.status); setCheckIn(localStamp(a.checked_in_at)); setCheckOut(localStamp(a.checked_out_at)); setNotes(a.notes || ""); }}>Edit</button><button disabled={busy} className={secondary} onClick={() => { if (window.confirm("Delete this attendance record?")) void write(() => supabase.from("staff_attendance").delete().eq("restaurant_id", restaurant).eq("id", a.id), "Attendance deleted."); }}>Delete</button></div></article>) : <p className="mt-2 text-sm">No matching attendance records.</p>}</section>
+      </>}
+      {section === "shifts" && <>
+      <section className="space-y-3 rounded-xl border border-[#596333]/25 p-4">
+      <form onSubmit={saveTemplate}><h2 className="text-lg font-black">Shift templates</h2><div className={form}>
         <label className={label}>Name<input required maxLength={40} className={field} value={templateName} onChange={(e) => setTemplateName(e.target.value)} /></label>
         <label className={label}>Start<input required type="time" className={field} value={start} onChange={(e) => setStart(e.target.value)} /></label>
         <label className={label}>End<input required type="time" className={field} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
@@ -145,6 +151,9 @@ export default function AttendanceShifts({ members }: { members: Member[] }) {
         <button disabled={busy} className={button}>Save template</button>{editingTemplate && <button type="button" className={secondary} onClick={() => { setEditingTemplate(""); setTemplateName(""); }}>Cancel edit</button>}
       </div></form>
       {templates.length ? templates.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFAF2] p-3 text-sm"><span>{t.name} · {t.start_time.slice(0,5)}–{t.end_time.slice(0,5)}{t.end_time < t.start_time && " (+1 day)"} · {t.is_active ? "Active" : "Inactive"}</span><button className={secondary} onClick={() => { setEditingTemplate(t.id); setTemplateName(t.name); setStart(t.start_time.slice(0,5)); setEnd(t.end_time.slice(0,5)); setActive(t.is_active); }}>Edit</button></div>) : <p className="text-sm">No shift templates yet.</p>}
+      </section>
+      <section className="space-y-3 rounded-xl border border-[#596333]/25 p-4">
+      <h2 className="text-lg font-black">Staff shift assignments</h2>
       <form onSubmit={saveShift}><h3 className="font-black">Schedule a shift</h3><div className={form}>
         <label className={label}>Staff{memberSelect(shiftStaff, setShiftStaff)}</label><label className={label}>Date<input required type="date" className={field} value={shiftDate} onChange={(e) => setShiftDate(e.target.value)} /></label>
         <label className={label}>Template<select required className={field} value={shiftTemplate} onChange={(e) => setShiftTemplate(e.target.value)}><option value="">Select shift</option>{templates.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -153,6 +162,8 @@ export default function AttendanceShifts({ members }: { members: Member[] }) {
       <div><h3 className="font-black">Schedule</h3><div className="mt-2 flex flex-wrap gap-2"><input type="date" aria-label="Schedule start date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /><select className={field} value={view} aria-label="Schedule view" onChange={(e) => setView(e.target.value as "daily" | "weekly")}><option value="daily">Daily</option><option value="weekly">Weekly</option></select></div>
         {schedule.length ? schedule.map((s) => <article key={s.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFAF2] p-3 text-sm"><span>{s.shift_date} · {memberName(s.staff_user_id)} · {s.start_time.slice(0,5)}–{s.end_time.slice(0,5)}{s.end_time < s.start_time && " (+1 day)"}</span><div className="flex gap-2"><button className={secondary} onClick={() => { setEditingShift(s.id); setShiftStaff(s.staff_user_id); setShiftDate(s.shift_date); setShiftTemplate(s.shift_template_id); }}>Edit</button><button className={secondary} disabled={busy} onClick={() => { if (window.confirm("Remove this shift assignment?")) void write(() => supabase.from("staff_shifts").delete().eq("restaurant_id", restaurant).eq("id", s.id), "Shift removed."); }}>Remove</button></div></article>) : <p className="mt-2 text-sm">No scheduled shifts in this range.</p>}
       </div>
+      </section>
+      </>}
     </>}
   </section>;
 }
