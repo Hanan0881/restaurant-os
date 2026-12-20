@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PageHeading from "../../components/page-heading";
 import { createClient } from "../../lib/supabase-browser";
 import { roleLabels, type AppRole } from "../../lib/app-roles";
+import AttendanceShifts from "./attendance-shifts";
 
 type StaffMember = {
   user_id: string;
@@ -219,6 +220,10 @@ export default function StaffAccessClient() {
           title="Staff Access"
           subtitle="Create a login or assign a role to an existing account."
         />
+
+        <a href="#attendance-shifts" className="mb-4 inline-block rounded-xl border border-[#596333]/30 px-4 py-2 text-sm font-bold">Attendance &amp; Shifts</a>
+        <div id="attendance-shifts"><AttendanceShifts members={members} /></div>
+
 
         <div className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-[#E7D8C1]">
           The First Administrator can create Restaurant Owner logins. Restaurant Owners have full restaurant access and can create Kitchen &amp; Inventory, Waiter, and Cashier logins, but cannot create or change Administrator or Restaurant Owner accounts. New staff choose their own password after their first sign-in.
