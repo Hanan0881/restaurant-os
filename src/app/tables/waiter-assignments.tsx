@@ -118,29 +118,15 @@ export default function WaiterAssignments({ tables }: { tables: Table[] }) {
 
   async function saveWaiter() {
     if (!waiterId || busy) return;
-    const current = assignments.filter((a) => a.waiter_id === waiterId);
-    const currentIds = new Set(current.map((a) => a.table_id));
-    const toAdd = selected.filter((id) => !currentIds.has(id));
-    const toRemove = current.filter((a) => !selected.includes(a.table_id));
-    if (!toAdd.length && !toRemove.length) { setMessage("No changes to save."); return; }
+    const currentIds = new Set(assignments.filter((a) => a.waiter_id === waiterId).map((a) => a.table_id));
+    const unchanged = selected.length === currentIds.size && selected.every((id) => currentIds.has(id));
+    if (unchanged) { setMessage("No changes to save."); return; }
     const previous = assignments;
     setBusy(true); setError(""); setMessage("");
-    setAssignments([...assignments.filter((a) => !toRemove.includes(a)), ...toAdd.map((id) => ({ id: `pending-${id}`, table_id: id, waiter_id: waiterId }))]);
+    setAssignments([...assignments.filter((a) => a.waiter_id !== waiterId), ...selected.map((id) => ({ id: `pending-${id}`, table_id: id, waiter_id: waiterId }))]);
     try {
-      if (toAdd.length) {
-        const found = await supabase.from("restaurant_tables").select("id, restaurant_id").in("id", toAdd);
-        if (found.error) throw found.error;
-        const rows = found.data || [];
-        if (rows.length !== toAdd.length) throw new Error("Some selected tables were not found.");
-        const inserted = await supabase.from("waiter_table_assignments").insert(rows.map((r) => ({ restaurant_id: r.restaurant_id, table_id: r.id, waiter_id: waiterId })));
-        if (inserted.error) throw inserted.error;
-      }
-      if (toRemove.length) {
-        const removed = await supabase.from("waiter_table_assignments")
-          .update({ removed_at: new Date().toISOString(), removal_reason: "manual" })
-          .in("id", toRemove.map((a) => a.id));
-        if (removed.error) throw removed.error;
-      }
+      const saved = await supabase.rpc("save_waiter_assignments", { p_waiter_id: waiterId, p_table_ids: selected });
+      if (saved.error) throw saved.error;
       setMessage("Assignments saved.");
     } catch (e) {
       setAssignments(previous);
