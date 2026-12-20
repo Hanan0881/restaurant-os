@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase-browser";
 import { shiftMinutes, shiftPresets, type AttendanceStatus } from "@/lib/staff-attendance";
 
@@ -31,6 +31,8 @@ export default function AttendanceShifts({ members, section }: { members: Member
   const [status, setStatus] = useState<AttendanceStatus>("Present");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
+  const [checkInChanged, setCheckInChanged] = useState(false);
+  const [checkOutChanged, setCheckOutChanged] = useState(false);
   const [notes, setNotes] = useState("");
   const [editingAttendance, setEditingAttendance] = useState("");
   const [editingTemplate, setEditingTemplate] = useState("");
@@ -44,6 +46,7 @@ export default function AttendanceShifts({ members, section }: { members: Member
   const [editingShift, setEditingShift] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -77,25 +80,34 @@ export default function AttendanceShifts({ members, section }: { members: Member
     return () => { cancelled = true; };
   }, [restaurant, notice]);
 
-  async function write(operation: () => PromiseLike<{ error: { message: string } | null }>, success: string) {
-    if (!restaurant || busy) return false;
+  async function write(operation: () => PromiseLike<{ error: { message: string } | null }>, success: string, errorPrefix = "") {
+    if (!restaurant || savingRef.current) return false;
+    savingRef.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await operation();
-      if (result.error) { setError(result.error.message); return false; }
+      if (result.error) { setError(`${errorPrefix}${result.error.message}`); return false; }
       setNotice(`${success} ${new Date().toISOString()}`); return true;
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not save changes."); return false; }
-    finally { setBusy(false); }
+    } catch (e) { setError(`${errorPrefix}${e instanceof Error ? e.message : "Could not save changes."}`); return false; }
+    finally { savingRef.current = false; setBusy(false); }
   }
   async function saveAttendance(e: FormEvent) {
     e.preventDefault();
-    if (checkOut && (!checkIn || new Date(checkOut) <= new Date(checkIn))) { setError("Check-out must follow check-in."); return; }
+    if (savingRef.current) return;
+    if (checkIn && checkOut && new Date(checkOut) <= new Date(checkIn)) { setError("Check-out must follow check-in."); return; }
     const values = { staff_user_id: staff, attendance_date: date, status, notes: notes.trim() || null,
-      checked_in_at: checkIn ? new Date(checkIn).toISOString() : null, checked_out_at: checkOut ? new Date(checkOut).toISOString() : null, updated_at: new Date().toISOString() };
+      ...(checkInChanged && checkIn ? { checked_in_at: new Date(checkIn).toISOString() } : {}),
+      ...(checkOutChanged && checkOut ? { checked_out_at: new Date(checkOut).toISOString() } : {}),
+      updated_at: new Date().toISOString() };
     const ok = await write(() => editingAttendance
       ? supabase.from("staff_attendance").update(values).eq("restaurant_id", restaurant).eq("id", editingAttendance)
-      : supabase.from("staff_attendance").insert({ ...values, restaurant_id: restaurant }), "Attendance saved.");
-    if (ok) { setEditingAttendance(""); setCheckIn(""); setCheckOut(""); setNotes(""); }
+      : supabase.from("staff_attendance").upsert({ ...values, restaurant_id: restaurant }, {
+        onConflict: "restaurant_id,staff_user_id,attendance_date",
+      }), "Attendance saved successfully.", "Could not save attendance. ");
+    if (ok) {
+      setEditingAttendance(""); setCheckIn(""); setCheckOut(""); setNotes("");
+      setCheckInChanged(false); setCheckOutChanged(false);
+    }
   }
   async function saveTemplate(e: FormEvent) {
     e.preventDefault();
@@ -131,15 +143,15 @@ export default function AttendanceShifts({ members, section }: { members: Member
       <form onSubmit={saveAttendance} className="rounded-xl bg-[#FCFAF2] p-4"><h2 className="text-lg font-black">{editingAttendance ? "Edit attendance" : "Record attendance"}</h2><div className={form}>
         <label className={label}>Staff{memberSelect(staff, setStaff)}</label><label className={label}>Date<input required type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className={label}>Status<select className={field} value={status} onChange={(e) => { const s = e.target.value as AttendanceStatus; setStatus(s); if (s !== "Present" && s !== "Late") { setCheckIn(""); setCheckOut(""); } }}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
-        {(status === "Present" || status === "Late") && <><label className={label}>Check-in<input type="datetime-local" className={field} value={checkIn} onChange={(e) => setCheckIn(e.target.value)} /></label><label className={label}>Check-out<input type="datetime-local" className={field} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} /></label></>}
+        {(status === "Present" || status === "Late") && <><label className={label}>Check-in<input type="datetime-local" className={field} value={checkIn} onChange={(e) => { setCheckIn(e.target.value); setCheckInChanged(true); }} /></label><label className={label}>Check-out<input type="datetime-local" className={field} value={checkOut} onChange={(e) => { setCheckOut(e.target.value); setCheckOutChanged(true); }} /></label></>}
         <label className={label}>Notes<input className={field} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-        <button disabled={busy} className={button}>Save attendance</button>{editingAttendance && <button type="button" className={secondary} onClick={() => { setEditingAttendance(""); setCheckIn(""); setCheckOut(""); setNotes(""); }}>Cancel edit</button>}
+        <button disabled={busy} className={button}>Save attendance</button>{editingAttendance && <button type="button" className={secondary} onClick={() => { setEditingAttendance(""); setCheckIn(""); setCheckOut(""); setCheckInChanged(false); setCheckOutChanged(false); setNotes(""); }}>Cancel edit</button>}
       </div></form>
       <section className="rounded-xl border border-[#596333]/25 p-4"><h2 className="text-lg font-black">Attendance history</h2><p className="mt-1 text-sm">Search and review recorded attendance.</p><div className={form}>
         <input className={field} placeholder="Search staff" aria-label="Search staff" value={search} onChange={(e) => setSearch(e.target.value)} />
         <input type="date" className={field} aria-label="Filter attendance date" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} />
         <select className={field} aria-label="Filter status" value={filter} onChange={(e) => setFilter(e.target.value)}>{["All", ...statuses].map((s) => <option key={s}>{s}</option>)}</select>
-      </div>{visible.length ? visible.map((a) => <article key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFAF2] p-3 text-sm"><div><strong>{memberName(a.staff_user_id)}</strong> · {a.attendance_date} · {a.status}<p>{a.checked_in_at && new Date(a.checked_in_at).toLocaleString()} {a.checked_out_at && `– ${new Date(a.checked_out_at).toLocaleString()}`} {a.notes}</p></div><div className="flex gap-2"><button className={secondary} onClick={() => { setEditingAttendance(a.id); setStaff(a.staff_user_id); setDate(a.attendance_date); setStatus(a.status); setCheckIn(localStamp(a.checked_in_at)); setCheckOut(localStamp(a.checked_out_at)); setNotes(a.notes || ""); }}>Edit</button><button disabled={busy} className={secondary} onClick={() => { if (window.confirm("Delete this attendance record?")) void write(() => supabase.from("staff_attendance").delete().eq("restaurant_id", restaurant).eq("id", a.id), "Attendance deleted."); }}>Delete</button></div></article>) : <p className="mt-2 text-sm">No matching attendance records.</p>}</section>
+      </div>{visible.length ? visible.map((a) => <article key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FCFAF2] p-3 text-sm"><div><strong>{memberName(a.staff_user_id)}</strong> · {a.attendance_date} · {a.status}<p>{a.checked_in_at && new Date(a.checked_in_at).toLocaleString()} {a.checked_out_at && `– ${new Date(a.checked_out_at).toLocaleString()}`} {a.notes}</p></div><div className="flex gap-2"><button className={secondary} onClick={() => { setEditingAttendance(a.id); setCheckInChanged(false); setCheckOutChanged(false); setStaff(a.staff_user_id); setDate(a.attendance_date); setStatus(a.status); setCheckIn(localStamp(a.checked_in_at)); setCheckOut(localStamp(a.checked_out_at)); setNotes(a.notes || ""); }}>Edit</button><button disabled={busy} className={secondary} onClick={() => { if (window.confirm("Delete this attendance record?")) void write(() => supabase.from("staff_attendance").delete().eq("restaurant_id", restaurant).eq("id", a.id), "Attendance deleted."); }}>Delete</button></div></article>) : <p className="mt-2 text-sm">No matching attendance records.</p>}</section>
       </>}
       {section === "shifts" && <>
       <section className="space-y-3 rounded-xl border border-[#596333]/25 p-4">
