@@ -57,7 +57,7 @@ function Preview({ theme }: { theme: RestaurantTheme }) {
 }
 
 export default function RestaurantThemeStudio() {
-  const { activeTheme, themes, tenantReady, setActiveTheme, saveCustomTheme } = useRestaurantTheme();
+  const { activeTheme, themes, tenantReady, scope, setActiveTheme, saveCustomTheme } = useRestaurantTheme();
   const [name, setName] = useState("");
   const [font, setFont] = useState<ThemeFont>("system");
   const [colors, setColors] = useState<Record<(typeof COLOR_FIELDS)[number], string>>({ primary: "#44413A", secondary: "#A8A398", background: "#F4F3EF", surface: "#FFFFFF", surfaceRaised: "#FFFFFF", text: "#24231F", muted: "#65635D", accent: "#626A62", border: "#D8D6CF", button: "#44413A", buttonText: "#FFFFFF", hover: "#302F2A", focus: "#626A62" });
@@ -74,13 +74,13 @@ export default function RestaurantThemeStudio() {
     setName("");
   }
 
-  return <SettingsAccordion title="Theme Studio" description="Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser." icon={<FontAwesomeIcon icon={faPalette} />} watermark={<FontAwesomeIcon icon={faPalette} className="h-full w-full" />}>
+  return <SettingsAccordion title="Theme Studio" description={scope?.kind === "platform" ? "Choose a standalone Super Admin dashboard theme. Your preference is saved in this browser." : "Choose a dashboard theme or create a safe custom palette. Themes are saved per restaurant in this browser."} icon={<FontAwesomeIcon icon={faPalette} />} watermark={<FontAwesomeIcon icon={faPalette} className="h-full w-full" />}>
     <label className="mb-3 block text-sm font-medium">Dashboard theme
       <select value={activeTheme.id} onChange={(event) => setActiveTheme(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--theme-border)] bg-[var(--surface-raised)] px-3 py-2.5 sm:max-w-sm" disabled={!tenantReady}>
         {themes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </label>
-    {!tenantReady && <p className="mb-3 text-xs text-[var(--muted)]">Loading restaurant theme…</p>}
+    {!tenantReady && <p className="mb-3 text-xs text-[var(--muted)]">Loading dashboard theme…</p>}
     <Preview theme={activeTheme} />
     <form onSubmit={createTheme} className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <h3 className="font-semibold sm:col-span-2 lg:col-span-3">Create custom theme</h3>
@@ -89,7 +89,7 @@ export default function RestaurantThemeStudio() {
       {COLOR_FIELDS.map((field) => <label key={field} className="text-sm">{fieldLabels[field]} color<input value={colors[field]} onChange={(event) => setColors((current) => ({ ...current, [field]: event.target.value }))} placeholder="#RRGGBB or CSS color name" className="mt-1 w-full rounded-lg border border-[var(--theme-border)] bg-[var(--surface-raised)] px-3 py-2" aria-invalid={!isSupportedThemeColor(colors[field])} /></label>)}
       <p className="text-xs text-[var(--muted)] sm:col-span-2 lg:col-span-3">Minimum text contrast: {Number.isFinite(paletteContrast) ? `${paletteContrast.toFixed(2)}:1` : "checking"} (4.5:1 required).</p>
       {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2 lg:col-span-3">{error}</p>}
-      <button className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:brightness-110 sm:col-span-2 lg:col-span-3" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>Save and preview custom theme</button>
+      <button disabled={!tenantReady} className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:brightness-110 disabled:opacity-50 sm:col-span-2 lg:col-span-3" style={{ background: "var(--theme-button)", color: "var(--theme-button-text)" }}>Save and preview custom theme</button>
     </form>
   </SettingsAccordion>;
 }

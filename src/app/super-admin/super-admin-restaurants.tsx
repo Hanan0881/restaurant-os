@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import PageHeading from "@/components/page-heading";
 import { RESTAURANT_WORKSPACE_CHANGED_EVENT } from "@/components/restaurant-branding-context";
 import { createClient } from "@/lib/supabase-browser";
+import RestaurantThemeStudio from "@/components/restaurant-theme-studio";
+import { useRestaurantTheme } from "@/components/restaurant-theme-context";
 
 type Restaurant = {
   id: string;
@@ -19,6 +21,7 @@ const supabase = createClient();
 
 export default function SuperAdminRestaurants() {
   const router = useRouter();
+  const { scope } = useRestaurantTheme();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -142,6 +145,8 @@ export default function SuperAdminRestaurants() {
   return (
     <main className="min-h-screen px-4 py-5 text-[#240c16] sm:px-7 lg:px-10">
       <PageHeading title="Super Admin" subtitle="Create and manage independent restaurant workspaces." />
+
+      {scope?.kind === "platform" && <div className="mt-5"><RestaurantThemeStudio /></div>}
 
       {error && <p role="alert" className="mt-5 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">{error}</p>}
       {notice && <p role="status" className="mt-5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice}</p>}
