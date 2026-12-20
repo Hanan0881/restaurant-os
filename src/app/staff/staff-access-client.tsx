@@ -234,7 +234,7 @@ export default function StaffAccessClient({ section = "management" }: { section?
 
 
         <div className="mb-6 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5 text-sm leading-6 text-[#E7D8C1]">
-          The First Administrator can create Restaurant Owner logins. Restaurant Owners have full restaurant access and can create Kitchen &amp; Inventory, Waiter, and Cashier logins, but cannot create or change Administrator or Restaurant Owner accounts. New staff choose their own password after their first sign-in.
+          New staff choose their own password after their first sign-in.
         </div>
 
         {error && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800">{error}</p>}
