@@ -176,7 +176,7 @@ export default function NextAgeAgencyGuestMenu({
   const filtered = useMemo(() => {
     let result = items.filter((item) => {
       const selectedCategory = categories.find((category) => category.id === activeCategory);
-      if (categoriesEnabled && activeCategory !== "all" && selectedCategory) {
+      if (activeCategory !== "all" && selectedCategory) {
         if (selectedCategory.sourceCategories) {
           if (!selectedCategory.sourceCategories.some((source) => source.toLocaleLowerCase() === (item.guest_menu_source_category || item.category).toLocaleLowerCase())) return false;
         } else if (item.category.toLocaleLowerCase() !== activeCategory) return false;
@@ -222,9 +222,10 @@ export default function NextAgeAgencyGuestMenu({
       <section className="naa-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="naa-filter-title">
         <div className="sheet-handle" />
         <div className="sheet-top-bar"><h3 id="naa-filter-title">Filter &amp; Sort</h3><button className="sheet-close-btn inline" type="button" onClick={closeFilter} aria-label="Close">×</button></div>
+        <div className="filter-group"><div className="filter-group-label">Category</div><div className="filter-chips-grid">{categories.map((category, index) => <button key={category.id} type="button" className={`filter-chip${activeCategory === category.id ? " active" : ""}`} onClick={() => chooseCategory(category, index)}>{category.name}</button>)}</div></div>
         <div className="filter-group"><div className="filter-group-label">Menu preference</div><div className="filter-chips-grid">{[["all", "All dishes"], ["offers", "Offers"], ["customizable", "Customizable"], ["available", "Available"]].map(([value, label]) => <button key={value} type="button" className={`filter-chip${activeFilter === value ? " active" : ""}`} onClick={() => setActiveFilter(value)}>{label}</button>)}</div></div>
         <div className="filter-group"><div className="filter-group-label">Sort by</div><div className="filter-chips-grid">{[["featured", "Featured"], ["price-asc", "Price: Low to High"], ["price-desc", "Price: High to Low"]].map(([value, label]) => <button key={value} type="button" className={`filter-chip${sort === value ? " active" : ""}`} onClick={() => setSort(value)}>{label}</button>)}</div></div>
-        <div className="filter-modal-actions"><button className="btn-secondary" type="button" onClick={() => { setActiveFilter("all"); setSort("featured"); }}>Reset</button><button className="btn-primary flex-1" type="button" onClick={closeFilter}>Show dishes</button></div>
+        <div className="filter-modal-actions"><button className="btn-secondary" type="button" onClick={() => { setActiveFilter("all"); setSort("featured"); setActiveCategory("all"); setArcPosition(0); }}>Reset</button><button className="btn-primary flex-1" type="button" onClick={closeFilter}>Show dishes</button></div>
       </section>
     </div>
   ) : null;
@@ -295,7 +296,7 @@ export default function NextAgeAgencyGuestMenu({
         {searchEnabled && <section className="search-section" style={sectionStyle("search")}><div className="search-row">
           <label className="search-pill"><svg className="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><line x1="20.5" y1="20.5" x2="16.5" y2="16.5"/></svg><span className="sr-only">Search menu</span><input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search for fast food.." autoComplete="off" /></label>
           <div className="search-actions">
-            <button className="filter-circle-btn" type="button" onClick={() => { setPreviewFilterBounds(null); setFilterOpen(true); }} aria-label="Filter and sort menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="4" y1="8" x2="20" y2="8"/><circle cx="9" cy="8" r="2" fill="currentColor"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="15" cy="16" r="2" fill="currentColor"/></svg>{(activeFilter !== "all" || sort !== "featured") && <span className="filter-active-dot" />}</button>
+            <button className="filter-circle-btn" type="button" onClick={() => { setPreviewFilterBounds(null); setFilterOpen(true); }} aria-label="Filter and sort menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="4" y1="8" x2="20" y2="8"/><circle cx="9" cy="8" r="2" fill="currentColor"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="15" cy="16" r="2" fill="currentColor"/></svg>{(activeFilter !== "all" || sort !== "featured" || activeCategory !== "all") && <span className="filter-active-dot" />}</button>
             {helpButton}
           </div>
         </div></section>}
