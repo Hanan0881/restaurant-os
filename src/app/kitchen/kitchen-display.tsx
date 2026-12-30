@@ -19,7 +19,8 @@ type RowOrder = {
   estimated_minutes: number | null;
   ready_at: string | null;
 };
-type RowItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
+type RowItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number; created_at?: string };
+type RoundGroup = { label: string | null; lines: RowItem[] };
 type Station = { name: string; matcher: RegExp };
 const supabase = createClient();
 
@@ -27,6 +28,31 @@ function tableLabel(tableNumber: string | null | undefined) {
   const value = tableNumber?.trim();
   if (!value) return "Takeaway / counter";
   return /^table(?:\s|#|$)/i.test(value) ? value : `Table ${value}`;
+}
+
+// Rounds = distinct item created_at values within one order. A line is "done" when the order
+// was marked Ready/Completed at or after the line was created. Strikethrough only applies when
+// an order has 2+ rounds, so single-round orders look exactly as before.
+function groupRounds(lines: RowItem[], markedAt: string | undefined): { groups: RoundGroup[]; isDone: (line: RowItem) => boolean } {
+  const timeOf = (line: RowItem) => (line.created_at ? Date.parse(line.created_at) || 0 : 0);
+  const byTime = new Map<number, RowItem[]>();
+  for (const line of lines) {
+    const key = timeOf(line);
+    byTime.set(key, [...(byTime.get(key) || []), line]);
+  }
+  const keys = [...byTime.keys()].sort((a, b) => a - b);
+  const multi = keys.length > 1;
+  const groups: RoundGroup[] = keys.map((key, index) => ({
+    label: multi ? (index === 0 ? "Original order" : `Additional ${index}`) : null,
+    lines: byTime.get(key) || [],
+  }));
+  const markedMs = markedAt ? Date.parse(markedAt) : NaN;
+  const isDone = (line: RowItem) => multi && Number.isFinite(markedMs) && markedMs >= timeOf(line);
+  return { groups, isDone };
+}
+
+function DoneTag() {
+  return <span className="ml-1 rounded bg-red-100 px-1 py-0.5 align-middle text-[8px] font-extrabold uppercase tracking-wide text-red-700 sm:text-[9px]">Done</span>;
 }
 
 function speakAnnouncement(text: string) {
@@ -49,6 +75,7 @@ export default function KitchenDisplay() {
   const role = useAppRole();
   const [orders, setOrders] = useState<RowOrder[]>([]);
   const [items, setItems] = useState<RowItem[]>([]);
+  const [readyMarks, setReadyMarks] = useState<Record<number, string>>({});
   const [tables, setTables] = useState<Record<number, string>>({});
   const [categories, setCategories] = useState<Record<number, string>>({});
   const [images, setImages] = useState<Record<number, string>>({});
@@ -173,14 +200,46 @@ export default function KitchenDisplay() {
       const initialLoad = !hasLoadedOrdersRef.current;
       const currentIds = new Set(visible.map((order) => order.id));
       const [itemRes, tableRes, menuRes] = await withTimeout(Promise.all([
-        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [] as RowItem[], error: null }),
+        role === "kitchen" ? supabase.rpc("kitchen_order_items_for_app") : visible.length ? supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity, created_at").in("order_id", visible.map((o) => o.id)) : Promise.resolve({ data: [] as RowItem[], error: null }),
         supabase.from("restaurant_tables").select("id, table_number"),
         supabase.from("menu_items").select("id, category, image_url"),
       ]), 15000, "Supabase is taking too long to load kitchen details. Check your connection and retry.");
       if (itemRes.error || tableRes.error || menuRes.error) { setError(itemRes.error?.message || tableRes.error?.message || menuRes.error?.message || "Could not load the kitchen board."); return; }
       const visibleOrderIds = new Set(visible.map((order) => order.id));
       if (requestRevision !== statusRevisionRef.current) return;
-      const loadedItems = (itemRes.data || []) as RowItem[];
+      let loadedItems = (itemRes.data || []) as RowItem[];
+      // Extra lookups for rounds / done lines. If any of them fails the board still renders exactly as before.
+      const nextReadyMarks: Record<number, string> = {};
+      try {
+        if (role === "kitchen") {
+          const [timesRes, marksRes] = await withTimeout(Promise.all([
+            supabase.rpc("kitchen_order_item_times_for_app"),
+            supabase.rpc("kitchen_order_ready_marks_for_app"),
+          ]), 15000, "Could not load kitchen round details.");
+          if (!timesRes.error) {
+            const createdById = new Map<number, string>(((timesRes.data || []) as { id: number; created_at: string }[]).map((row) => [Number(row.id), row.created_at]));
+            loadedItems = loadedItems.map((item) => item.id !== undefined && createdById.has(Number(item.id)) ? { ...item, created_at: createdById.get(Number(item.id)) } : item);
+          }
+          if (!marksRes.error) {
+            for (const row of (marksRes.data || []) as { order_id: number; marked_at: string }[]) nextReadyMarks[Number(row.order_id)] = row.marked_at;
+          }
+        } else if (visible.length) {
+          const marksRes = await withTimeout(
+            supabase.from("order_ready_marks").select("order_id, marked_at").in("order_id", visible.map((o) => o.id)),
+            15000,
+            "Could not load kitchen round details."
+          );
+          if (!marksRes.error) {
+            for (const row of (marksRes.data || []) as { order_id: number; marked_at: string }[]) {
+              const current = nextReadyMarks[Number(row.order_id)];
+              if (!current || Date.parse(row.marked_at) > Date.parse(current)) nextReadyMarks[Number(row.order_id)] = row.marked_at;
+            }
+          }
+        }
+      } catch {
+        // ignore: rounds are an optional enhancement
+      }
+      if (requestRevision !== statusRevisionRef.current) return;
       let newOrderCount = 0;
       const nextItemCountsByOrder = new Map<number, Map<string, number>>();
       const nextOrderStatuses = new Map<number, string>();
@@ -213,7 +272,7 @@ export default function KitchenDisplay() {
       if (newOrderCount > 0) {
         setNewOrderCount((count) => count + newOrderCount);
       }
-      setError(""); setOrders(visible); setItems(loadedItems.filter((item) => visibleOrderIds.has(item.order_id)));
+      setError(""); setOrders(visible); setItems(loadedItems.filter((item) => visibleOrderIds.has(item.order_id))); setReadyMarks(nextReadyMarks);
       setTables(Object.fromEntries((tableRes.data || []).map((t) => [t.id, t.table_number])));
       setCategories(Object.fromEntries((menuRes.data || []).map((m) => [m.id, m.category || "Kitchen"])));
       setImages(Object.fromEntries((menuRes.data || []).filter((m) => m.image_url).map((m) => [m.id, m.image_url as string])));
@@ -294,9 +353,11 @@ export default function KitchenDisplay() {
   };
   const compactOrderCard = (order: RowOrder, kind: "Pending" | "Completed") => {
     const lines = items.filter((item) => item.order_id === order.id);
+    const { groups, isDone } = groupRounds(lines, readyMarks[order.id]);
+    const multiRound = groups.length > 1;
     return <article key={order.id} className={`min-w-0 rounded-xl border p-2 shadow-sm sm:rounded-2xl sm:p-4 ${kind === "Pending" ? "border-amber-300 bg-amber-50" : "border-emerald-300 bg-emerald-50"}`}>
       <div className="flex min-w-0 items-start justify-between gap-1.5"><div className="min-w-0"><p className="truncate text-[8px] font-bold uppercase tracking-wider text-[#6E6B58] sm:text-[10px]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><p className="mt-0.5 truncate text-[10px] font-black sm:mt-1 sm:text-sm">{order.order_number}</p></div><span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-extrabold sm:px-2.5 sm:py-1 sm:text-[10px] ${kind === "Pending" ? "bg-amber-200 text-amber-950" : "bg-emerald-200 text-emerald-950"}`}>{kind}</span></div>
-      <div className="mt-2 space-y-1 sm:mt-3 sm:space-y-1.5">{lines.slice(0, 4).map((line, index) => <p key={`${line.item_name}-${index}`} className="truncate text-[10px] font-medium sm:text-xs">{line.quantity}× {line.item_name}</p>)}{lines.length > 4 && <p className="text-[9px] text-[#6E6B58] sm:text-[10px]">+{lines.length - 4} more items</p>}</div>
+      {multiRound ? <div className="mt-2 space-y-1 sm:mt-3 sm:space-y-1.5">{groups.map((group, gi) => <div key={gi} className="space-y-1"><p className="text-[8px] font-extrabold uppercase tracking-wide text-[#6E6B58] sm:text-[10px]">{group.label}</p>{group.lines.map((line, index) => <p key={`${line.item_name}-${gi}-${index}`} className={`truncate text-[10px] font-medium sm:text-xs ${isDone(line) ? "text-red-700 line-through decoration-red-600" : ""}`}>{line.quantity}× {line.item_name}{isDone(line) && <DoneTag />}</p>)}</div>)}</div> : <div className="mt-2 space-y-1 sm:mt-3 sm:space-y-1.5">{lines.slice(0, 4).map((line, index) => <p key={`${line.item_name}-${index}`} className="truncate text-[10px] font-medium sm:text-xs">{line.quantity}× {line.item_name}</p>)}{lines.length > 4 && <p className="text-[9px] text-[#6E6B58] sm:text-[10px]">+{lines.length - 4} more items</p>}</div>}
       {kind === "Pending" && <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1.5 text-[9px] font-semibold text-amber-950 sm:mt-3 sm:px-2.5 sm:py-2 sm:text-[10px]">Waiting for waiter or administrator approval.</p>}
     </article>;
   };
@@ -312,13 +373,15 @@ export default function KitchenDisplay() {
     {orders.length === 0 ? <div className="rounded-3xl border border-[#596333]/25 bg-[#FCFAF2] py-20 text-center"><p className="text-3xl">✓</p><h2 className="mt-3 text-xl font-black">No kitchen orders yet</h2><p className="mt-1 text-sm text-[#6E6B58]">Orders appear here after a waiter or administrator approves them.</p></div> : <div className="grid min-w-0 grid-cols-2 items-start gap-2 sm:gap-4">
       <section className="min-w-0 rounded-2xl border border-[#596333]/25 bg-[#EEE8D8] p-2 sm:rounded-3xl sm:p-4"><header className="mb-2 flex min-w-0 items-center justify-between gap-1 sm:mb-4"><div className="min-w-0"><h2 className="text-xs font-black sm:text-base">Preparing</h2><p className="truncate text-[8px] text-[#6E6B58] sm:text-[10px]">Timers and ready orders</p></div><span className="shrink-0 rounded-full bg-[#596333]/15 px-1.5 py-0.5 text-[9px] font-black text-[#414923] sm:px-2.5 sm:py-1 sm:text-xs">{activeOrders.length}</span></header>{activeOrders.length ? <div className="space-y-2 sm:space-y-3">{activeOrders.map((order) => {
       const lines = items.filter((i) => i.order_id === order.id);
+      const { groups, isDone } = groupRounds(lines, readyMarks[order.id]);
+      const multiRound = groups.length > 1;
       const next = order.status === "Preparing" ? "Mark ready" : "Complete order";
       const timeLeft = remaining(order.ready_at);
       const selectedMinutes = prepMinutes[order.id] || order.estimated_minutes || 15;
       if (order.ready_at || order.status === "Ready") {
         return <article key={order.id} className={`min-w-0 rounded-xl border p-2 shadow-sm sm:rounded-2xl sm:p-3 ${order.status === "Ready" ? "border-emerald-300/60 bg-emerald-50" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
           <header className="flex min-w-0 items-start justify-between gap-1.5 sm:gap-3">
-            <div className="min-w-0"><p className="truncate text-[8px] uppercase tracking-wide text-[#6E6B58] sm:text-[10px] sm:tracking-wider">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h3 className="mt-0.5 truncate text-[11px] font-black sm:text-sm" title={order.order_number}>{order.order_number}</h3><p className="mt-1 line-clamp-1 text-[9px] text-[#514F42] sm:line-clamp-2 sm:text-xs">{lines.slice(0, 3).map((line) => `${line.quantity}× ${line.item_name}`).join(" · ")}{lines.length > 3 ? ` · +${lines.length - 3} more` : ""}</p></div>
+            <div className="min-w-0"><p className="truncate text-[8px] uppercase tracking-wide text-[#6E6B58] sm:text-[10px] sm:tracking-wider">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h3 className="mt-0.5 truncate text-[11px] font-black sm:text-sm" title={order.order_number}>{order.order_number}</h3>{multiRound ? <div className="mt-1 space-y-0.5 text-[9px] text-[#514F42] sm:text-xs">{groups.map((group, gi) => <div key={gi}><p className="text-[8px] font-extrabold uppercase tracking-wide text-[#6E6B58] sm:text-[10px]">{group.label}</p>{group.lines.map((line, index) => <p key={`${line.item_name}-${gi}-${index}`} className={isDone(line) ? "text-red-700 line-through decoration-red-600" : ""}>{line.quantity}× {line.item_name}{isDone(line) && <DoneTag />}</p>)}</div>)}</div> : <p className="mt-1 line-clamp-1 text-[9px] text-[#514F42] sm:line-clamp-2 sm:text-xs">{lines.slice(0, 3).map((line) => `${line.quantity}× ${line.item_name}`).join(" · ")}{lines.length > 3 ? ` · +${lines.length - 3} more` : ""}</p>}</div>
             <div className="shrink-0 text-right"><span className="rounded-full bg-[#596333]/15 px-1.5 py-0.5 text-[8px] font-bold sm:px-2.5 sm:py-1 sm:text-[10px]">{order.status}</span>{order.status === "Preparing" && <p className="mt-1 font-mono text-xs font-black text-emerald-800 sm:text-sm">{timeLeft ?? "--:--"}</p>}</div>
           </header>
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1 sm:mt-3 sm:gap-2">
@@ -334,7 +397,7 @@ export default function KitchenDisplay() {
             {order.status === "Ready" ? <p className="mt-1 text-[10px] font-bold text-emerald-800 sm:mt-2 sm:text-sm">Ready</p> : timeLeft !== null ? <p className="mt-1 font-mono text-sm font-black text-emerald-800 sm:mt-2 sm:text-lg">{timeLeft}</p> : <p className="mt-1 text-[9px] font-semibold text-[#6E6B58] sm:mt-2 sm:text-xs">Timer not started</p>}
           </div>
         </header>
-        <ul className="my-2 space-y-1 border-y border-white/10 py-2 sm:my-5 sm:space-y-2 sm:py-4">{lines.map((line, i) => <li key={`${line.order_id}-${i}`} className="flex min-w-0 items-center gap-1.5 sm:gap-3"><div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#F7F3E8] sm:h-14 sm:w-14 sm:rounded-xl">{images[line.menu_item_id || 0] ? <img src={images[line.menu_item_id || 0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm sm:text-xl">🍽️</div>}</div><div className="min-w-0 flex-1"><p className="break-words text-[10px] font-bold leading-tight sm:text-sm">{line.quantity}× {line.item_name}</p><p className="mt-0.5 truncate text-[9px] text-[#6E6B58] sm:text-xs">{categories[line.menu_item_id || 0] || "Kitchen"}</p></div></li>)}</ul>
+        <ul className="my-2 space-y-1 border-y border-white/10 py-2 sm:my-5 sm:space-y-2 sm:py-4">{groups.map((group, gi) => [group.label && <li key={`round-${gi}`} className="pt-1 text-[9px] font-extrabold uppercase tracking-wide text-[#6E6B58] sm:text-xs">{group.label}</li>, ...group.lines.map((line, i) => <li key={`${line.order_id}-${gi}-${i}`} className="flex min-w-0 items-center gap-1.5 sm:gap-3"><div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#F7F3E8] sm:h-14 sm:w-14 sm:rounded-xl">{images[line.menu_item_id || 0] ? <img src={images[line.menu_item_id || 0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm sm:text-xl">🍽️</div>}</div><div className="min-w-0 flex-1"><p className={`break-words text-[10px] font-bold leading-tight sm:text-sm ${isDone(line) ? "text-red-700 line-through decoration-red-600" : ""}`}>{line.quantity}× {line.item_name}{isDone(line) && <DoneTag />}</p><p className="mt-0.5 truncate text-[9px] text-[#6E6B58] sm:text-xs">{categories[line.menu_item_id || 0] || "Kitchen"}</p></div></li>)])}</ul>
         {order.status === "Preparing" && <div className="mb-2 rounded-xl border border-[#748044]/20 bg-[#F7F3E8] p-1.5 sm:mb-4 sm:rounded-2xl sm:p-3">
           <label htmlFor={`prep-time-${order.id}`} className="mb-1 block text-[9px] font-bold text-[#6E6B58] sm:mb-2 sm:text-xs">Prep time for guest</label>
           <div className="flex min-w-0 flex-col gap-1.5 min-[380px]:flex-row sm:gap-2"><select id={`prep-time-${order.id}`} value={selectedMinutes} onChange={(event) => setPrepMinutes((current) => ({ ...current, [order.id]: Number(event.target.value) }))} className="min-w-0 flex-1 rounded-lg border border-[#748044]/30 bg-[#FCFAF2] px-1.5 py-1.5 text-[10px] font-bold text-[#28291F] sm:rounded-xl sm:px-3 sm:py-2 sm:text-sm">

@@ -61,8 +61,88 @@ type RecipeTarget = {
   hasRecipe: boolean;
 };
 
-type ReceiptLine = { item_name: string; quantity: number; unit_price: number; total_price: number };
+type ReceiptLine = { item_name: string; quantity: number; unit_price: number; total_price: number; round?: number; done?: boolean };
 type ReceiptSettings = { restaurant_name: string; receipt_logo_url: string | null; receipt_address: string | null; receipt_phone: string | null; receipt_footer: string };
+
+type RoundItem = { order_id: number; created_at?: string | null };
+
+// Rounds = distinct created_at values of one order (oldest first). A line is "done"
+// when the order has a ready mark that is not older than the line.
+function annotateRounds<T extends RoundItem>(items: T[], marks: Map<number, number>) {
+  const roundsByOrder = new Map<number, string[]>();
+  for (const item of items) {
+    if (!item.created_at) continue;
+    const list = roundsByOrder.get(item.order_id) || [];
+    if (!list.includes(item.created_at)) list.push(item.created_at);
+    roundsByOrder.set(item.order_id, list);
+  }
+  for (const list of roundsByOrder.values()) list.sort((a, b) => Date.parse(a) - Date.parse(b));
+  return (item: T) => {
+    const rounds = roundsByOrder.get(item.order_id) || [];
+    const created = item.created_at ? Date.parse(item.created_at) : NaN;
+    const markedAt = marks.get(item.order_id);
+    return {
+      round: item.created_at ? Math.max(0, rounds.indexOf(item.created_at)) : 0,
+      done: markedAt != null && !Number.isNaN(created) && markedAt >= created,
+    };
+  };
+}
+
+// Extra lookups for rounds/"Done". Any failure returns empty data so the page looks as before.
+async function loadRoundData(
+  client: ReturnType<typeof createClient>,
+  orderIds: number[],
+  isKitchenRole: boolean,
+) {
+  const marks = new Map<number, number>();
+  const times = new Map<number, string>();
+  if (!orderIds.length) return { marks, times };
+  try {
+    if (isKitchenRole) {
+      const [timeRes, markRes] = await Promise.all([
+        client.rpc("kitchen_order_item_times_for_app"),
+        client.rpc("kitchen_order_ready_marks_for_app"),
+      ]);
+      if (!timeRes.error) for (const row of (timeRes.data || []) as { id: number; created_at: string }[]) times.set(Number(row.id), row.created_at);
+      if (!markRes.error) for (const row of (markRes.data || []) as { order_id: number; marked_at: string }[]) marks.set(Number(row.order_id), Date.parse(row.marked_at));
+    } else {
+      const markRes = await client.from("order_ready_marks").select("order_id, marked_at").in("order_id", orderIds);
+      if (!markRes.error) {
+        for (const row of (markRes.data || []) as { order_id: number; marked_at: string }[]) {
+          const at = Date.parse(row.marked_at);
+          const key = Number(row.order_id);
+          if (!marks.has(key) || at > (marks.get(key) as number)) marks.set(key, at);
+        }
+      }
+    }
+  } catch {
+    return { marks: new Map<number, number>(), times: new Map<number, string>() };
+  }
+  return { marks, times };
+}
+
+function OrderLinesByRound({ lines, showPrice }: { lines: ReceiptLine[]; showPrice: boolean }) {
+  const roundCount = lines.reduce((max, line) => Math.max(max, (line.round ?? 0) + 1), 1);
+  const groups = Array.from({ length: roundCount }, (_, round) => lines.filter((line) => (line.round ?? 0) === round)).filter((group) => group.length);
+  return (
+    <div className="space-y-2">
+      {groups.map((group, groupIndex) => (
+        <div key={groupIndex} className="space-y-1">
+          {roundCount > 1 && <p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">{group[0].round ? `Additional ${group[0].round}` : "Original order"}</p>}
+          {group.map((line, index) => (
+            <div key={`${line.item_name}-${index}`} className="flex items-start justify-between gap-3 text-sm">
+              <span className={`min-w-0 ${line.done && roundCount > 1 ? "text-red-600 line-through decoration-red-600" : ""}`}>
+                <strong>{line.quantity}×</strong> {line.item_name}
+                {line.done && roundCount > 1 && <span className="ml-2 inline-block rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase text-red-700 no-underline">Done</span>}
+              </span>
+              {showPrice && <span className="shrink-0 font-semibold">Rs {Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span>}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function sizesFor(item: MenuItem | undefined) {
   if (!item) return [];
@@ -111,7 +191,9 @@ type OrderRow = {
 };
 
 type OrderItemRow = {
+  id?: number;
   order_id: number;
+  created_at?: string | null;
   menu_item_id: number | null;
   item_name: string;
   quantity: number;
@@ -540,11 +622,11 @@ export default function OrdersPage() {
       }
       const cashierTableNames = new Map((cashierTableResult.data || []).map((table) => [Number(table.id), table.table_number]));
       const records = cashierOrders || [];
-      let cashierItems: { order_id: number; item_name: string; quantity: number; unit_price: number; total_price: number }[] = [];
+      let cashierItems: { order_id: number; item_name: string; quantity: number; unit_price: number; total_price: number; created_at?: string | null }[] = [];
       if (records.length) {
         const { data, error: cashierItemError } = await supabase
           .from("order_items")
-          .select("order_id, item_name, quantity, unit_price, total_price")
+          .select("order_id, item_name, quantity, unit_price, total_price, created_at")
           .in("order_id", records.map((order) => order.id));
         if (cashierItemError) {
           setError(cashierItemError.message);
@@ -553,6 +635,8 @@ export default function OrdersPage() {
         }
         cashierItems = (data || []) as typeof cashierItems;
       }
+      const cashierRound = await loadRoundData(supabase, records.map((order) => Number(order.id)), false);
+      const cashierRoundOf = annotateRounds(cashierItems, cashierRound.marks);
       setOrders(records.map((order) => {
         const matchingItems = cashierItems.filter((item) => item.order_id === order.id);
         return {
@@ -573,7 +657,7 @@ export default function OrdersPage() {
           paymentStatus: order.payment_status || "Unpaid",
           inventoryDeducted: false,
           isQrOrder: false,
-          lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price), total_price: Number(item.total_price) })),
+          lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price), total_price: Number(item.total_price), ...cashierRoundOf(item) })),
         };
       }));
       setLoading(false);
@@ -617,13 +701,14 @@ export default function OrdersPage() {
     let itemData: OrderItemRow[] = [];
     let recipeData: OrderRecipeRow[] = [];
     let deductedOrderIds = new Set<number>();
+    let roundMarks = new Map<number, number>();
 
     if (rawOrders.length > 0) {
       const itemResult = isKitchen
         ? await supabase.rpc("kitchen_order_items_for_app")
         : await supabase
           .from("order_items")
-          .select("order_id, menu_item_id, item_name, quantity, unit_price, total_price")
+          .select("order_id, menu_item_id, item_name, quantity, unit_price, total_price, created_at")
           .in("order_id", rawOrders.map((order) => order.id));
       const { data, error: itemError } = itemResult;
 
@@ -634,6 +719,9 @@ export default function OrdersPage() {
       }
 
       itemData = (data || []) as OrderItemRow[];
+      const roundData = await loadRoundData(supabase, rawOrders.map((order) => Number(order.id)), isKitchen);
+      if (isKitchen) itemData = itemData.map((item) => ({ ...item, created_at: item.id != null ? roundData.times.get(Number(item.id)) ?? null : null }));
+      roundMarks = roundData.marks;
 
       const menuItemIds = isAdmin ? [...new Set(itemData
         .map((item) => item.menu_item_id)
@@ -674,6 +762,7 @@ export default function OrdersPage() {
       `${Number(recipe.menu_item_id)}:${recipe.variant_size || ""}`
     ));
 
+    const roundOf = annotateRounds(itemData, roundMarks);
     const formattedOrders: Order[] = rawOrders.map((order) => {
       const matchingItems = itemData.filter(
         (item) => item.order_id === order.id
@@ -714,7 +803,7 @@ export default function OrdersPage() {
         paymentStatus: order.payment_status || "Unpaid",
         inventoryDeducted: deductedOrderIds.has(Number(order.id)),
         isQrOrder: order.created_by == null && (order.customer_name ?? "").startsWith("Table ") && order.order_type === "Dine In",
-        lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price || 0), total_price: Number(item.total_price || 0) })),
+        lines: matchingItems.map((item) => ({ item_name: item.item_name, quantity: Number(item.quantity), unit_price: Number(item.unit_price || 0), total_price: Number(item.total_price || 0), ...roundOf(item) })),
       };
     });
 
@@ -1531,7 +1620,7 @@ export default function OrdersPage() {
 
                   <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Customer</p><p className="mt-1 truncate font-semibold">{order.customer || "Walk-in Customer"}</p></div><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Order type</p><p className="mt-1 font-semibold">{order.type}{order.type === "Dine In" && order.tableNumber ? ` · ${orderTableLabel(order.tableNumber)}` : ""}</p></div></div>
 
-                  <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <div className="space-y-2">{order.lines.map((line, index) => <div key={`${line.item_name}-${index}`} className="flex items-start justify-between gap-3 text-sm"><span className="min-w-0"><strong>{line.quantity}×</strong> {line.item_name}</span><span className="shrink-0 font-semibold">Rs {Number(line.total_price).toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div>)}</div> : <p className="text-sm text-[#514F42]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
+                  <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <OrderLinesByRound lines={order.lines} showPrice /> : <p className="text-sm text-[#514F42]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment method<select value={order.paymentMethod} onChange={(event) => void updatePaymentMethod(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="">Select method</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Online">Online</option></select></label>
@@ -1579,7 +1668,9 @@ export default function OrdersPage() {
                       </td>
                       {!isKitchen && <td className="p-4">{order.customer}</td>}
                       <td className="max-w-48 p-4 text-[#6A695A]">
-                        {order.items}
+                        {order.lines.some((line) => (line.round ?? 0) > 0)
+                          ? <OrderLinesByRound lines={order.lines} showPrice={false} />
+                          : order.items}
                       </td>
                       {!isKitchen && <td className="p-4 font-semibold">
                         Rs. {order.total.toLocaleString()}
