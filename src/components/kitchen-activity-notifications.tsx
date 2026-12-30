@@ -12,9 +12,10 @@ import { showDesktopOrderNotification } from "@/lib/order-notifications";
 import type { AppRole } from "@/lib/app-roles";
 
 type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; table_session_id: string | null; created_at: string };
-type KitchenItem = { order_id: number; menu_item_id: number | null; item_name: string; quantity: number };
+type KitchenItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number; created_at?: string | null };
 type Notice = { id: string; title: string; message: string };
-type KitchenArrival = { order: KitchenOrder; items: KitchenItem[]; isNew: boolean; isAdditional: boolean };
+type ArrivalRound = { label: string; items: KitchenItem[] };
+type KitchenArrival = { order: KitchenOrder; items: KitchenItem[]; isNew: boolean; isAdditional: boolean; rounds?: ArrivalRound[] };
 
 function tableLabel(name?: string | null) {
   const value = name?.trim();
@@ -69,6 +70,8 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
   const previousItemsRef = useRef<Map<number, Map<string, number>>>(new Map());
   const announcedTableSessionsRef = useRef<Set<string>>(new Set());
   const pendingAdditionalItemsRef = useRef<Map<number, KitchenItem[]>>(new Map());
+  // Rounds (distinct item created_at values) per order that were already announced.
+  const announcedRoundsRef = useRef<Map<number, Set<string>>>(new Map());
   const pendingArrivalsRef = useRef<KitchenArrival[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
 
@@ -93,6 +96,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
     if (!enabled) {
       previousStatusesRef.current = null;
       previousItemsRef.current = new Map();
+      announcedRoundsRef.current = new Map();
       pendingAdditionalItemsRef.current = new Map();
       pendingArrivalsRef.current = [];
       setNotices([]);
@@ -128,10 +132,32 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         const itemResult = role === "kitchen"
           ? await supabase.rpc("kitchen_order_items_for_app")
           : orderIds.size
-            ? await supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity").in("order_id", [...orderIds])
+            ? await supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity, created_at").in("order_id", [...orderIds])
             : { data: [] as KitchenItem[], error: null };
         if (!active || itemResult.error) return;
-        const items = ((itemResult.data || []) as KitchenItem[]).filter((item) => orderIds.has(Number(item.order_id)));
+        let loadedItems = (itemResult.data || []) as KitchenItem[];
+        if (role === "kitchen") {
+          // Kitchen staff get item times from a separate RPC. If it fails we simply announce as before.
+          try {
+            const timeResult = await supabase.rpc("kitchen_order_item_times_for_app");
+            if (!timeResult.error) {
+              const times = new Map<number, string>(((timeResult.data || []) as { id: number; created_at: string }[]).map((row) => [Number(row.id), row.created_at]));
+              loadedItems = loadedItems.map((item) => ({ ...item, created_at: item.id != null ? times.get(Number(item.id)) ?? null : null }));
+            }
+          } catch {
+            // keep items without times
+          }
+        }
+        const items = loadedItems.filter((item) => orderIds.has(Number(item.order_id)));
+        // Rounds of one order = its distinct created_at values, oldest first.
+        const roundsByOrder = new Map<number, string[]>();
+        for (const item of items) {
+          if (!item.created_at) continue;
+          const list = roundsByOrder.get(Number(item.order_id)) || [];
+          if (!list.includes(item.created_at)) list.push(item.created_at);
+          roundsByOrder.set(Number(item.order_id), list);
+        }
+        for (const list of roundsByOrder.values()) list.sort((a, b) => Date.parse(a) - Date.parse(b));
         const countsByOrder = new Map<number, Map<string, number>>();
         for (const item of items) {
           const orderId = Number(item.order_id);
@@ -148,6 +174,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
           announcedTableSessionsRef.current = new Set(allOrders
             .filter((order) => order.table_session_id && ["Preparing", "Ready", "Completed"].includes(order.status))
             .map((order) => order.table_session_id as string));
+          announcedRoundsRef.current = new Map([...roundsByOrder].map(([id, list]) => [id, new Set(list)]));
           return;
         }
 
@@ -181,15 +208,29 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
           const announcedItems = [...pendingItems, ...addedItems];
           pendingAdditionalItemsRef.current.delete(Number(order.id));
           if (isNew || addedItems.length || pendingItems.length) {
-            const isAdditional = announcedItems.length > 0 || sessionWasAnnounced;
-            arrivals.push({
-              order,
-              items: announcedItems.length
-                ? announcedItems
-                : items.filter((entry) => Number(entry.order_id) === Number(order.id)),
-              isNew,
-              isAdditional,
-            });
+            const orderRounds = roundsByOrder.get(Number(order.id)) || [];
+            const knownRounds = announcedRoundsRef.current.get(Number(order.id));
+            const orderItemsAll = items.filter((entry) => Number(entry.order_id) === Number(order.id));
+            if (orderRounds.length > 1 && knownRounds?.has(orderRounds[0])) {
+              // The first round was announced before: speak only the new rounds as "Additional N".
+              const rounds: ArrivalRound[] = orderRounds
+                .map((created, index) => ({ created, index }))
+                .filter(({ created }) => !knownRounds.has(created))
+                .map(({ created, index }) => ({ label: `Additional ${index}`, items: orderItemsAll.filter((entry) => entry.created_at === created) }));
+              if (rounds.length) {
+                arrivals.push({ order, items: rounds.flatMap((round) => round.items), isNew, isAdditional: true, rounds });
+                announcedRoundsRef.current.set(Number(order.id), new Set(orderRounds));
+              }
+            } else {
+              const isAdditional = announcedItems.length > 0 || sessionWasAnnounced;
+              arrivals.push({
+                order,
+                items: announcedItems.length ? announcedItems : orderItemsAll,
+                isNew,
+                isAdditional,
+              });
+              if (orderRounds.length) announcedRoundsRef.current.set(Number(order.id), new Set(orderRounds));
+            }
           }
           if (sessionId && ["Preparing", "Ready"].includes(order.status)) announcedTableSessionsRef.current.add(sessionId);
         }
@@ -214,9 +255,11 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
           : arrivals;
         if (role === "admin") pendingArrivalsRef.current = [];
 
-        const newNotices = arrivalsToAnnounce.map(({ order, items: orderItems, isAdditional }, index) => {
+        const newNotices = arrivalsToAnnounce.map(({ order, items: orderItems, isAdditional, rounds }, index) => {
           const table = tableNames.get(Number(order.restaurant_table_id)) || null;
-          const itemText = orderItems.map((item) => `${item.quantity}× ${item.item_name}`).join(", ");
+          const itemText = rounds
+            ? rounds.map((round) => `${round.label}: ${round.items.map((item) => `${item.quantity}× ${item.item_name}`).join(", ")}`).join(" · ")
+            : orderItems.map((item) => `${item.quantity}× ${item.item_name}`).join(", ");
           const title = isAdditional ? "Additional items for kitchen" : "New order for kitchen";
           return { id: `${order.id}-${Date.now()}-${index}`, title, message: `${tableLabel(table)} · ${itemText || order.order_number}` };
         });
@@ -225,8 +268,12 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
 
         if (orderSoundEnabled) playBell();
         if (window.sessionStorage.getItem(KITCHEN_VOICE_ANNOUNCEMENTS_KEY) === "on") {
-          for (const { order, items: orderItems, isAdditional } of arrivalsToAnnounce) {
+          for (const { order, items: orderItems, isAdditional, rounds } of arrivalsToAnnounce) {
             const table = tableNames.get(Number(order.restaurant_table_id)) || null;
+            if (rounds) {
+              speak(rounds.map((round) => `${round.label} for ${tableLabel(table)}: ${round.items.map((item) => `${item.quantity} ${item.item_name}`).join(", ")}.`).join(" "));
+              continue;
+            }
             const itemText = orderItems.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
             speak(isAdditional
               ? `Additional items for ${tableLabel(table)}: ${itemText}.`
