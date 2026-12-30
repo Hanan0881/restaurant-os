@@ -62,6 +62,76 @@ type GuestOrderLine = {
 
 const money = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
+function TableOccupiedScreen({ token, preview }: { token: string; preview: boolean }) {
+  const [pin, setPin] = useState("");
+  const [message, setMessage] = useState("");
+  const [joining, setJoining] = useState(false);
+
+  async function joinTable() {
+    if (!/^[0-9]{4}$/.test(pin) || joining) return;
+    setJoining(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/guest/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, pin }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok && typeof body.visit === "string") {
+        window.location.href = `/guest/${encodeURIComponent(token)}?visit=${encodeURIComponent(body.visit)}${preview ? "&preview=1" : ""}`;
+        return;
+      }
+      setMessage(body.error || "Could not join this table. Please try again.");
+    } catch {
+      setMessage("Could not reach the server. Check your connection and try again.");
+    }
+    setJoining(false);
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[var(--theme-page-background)] px-5 text-[var(--foreground)]">
+      <section className="w-full max-w-md rounded-3xl border border-[var(--theme-border)]/25 bg-[var(--theme-card-surface)] p-7 text-center shadow-xl">
+        <h1 className="text-xl font-black">This table is currently occupied</h1>
+        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">If you are dining with the guests seated here, enter the 4-digit table PIN shown on their menu, or order from their phone. Otherwise please ask a staff member.</p>
+        <div className="mt-5 flex items-stretch justify-center gap-2">
+          <input
+            value={pin}
+            onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 4))}
+            onKeyDown={(event) => { if (event.key === "Enter") void joinTable(); }}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={4}
+            aria-label="Table PIN"
+            placeholder="0000"
+            className="w-32 min-w-0 rounded-xl border border-[var(--theme-border)]/40 bg-transparent px-3 py-3 text-center text-2xl font-black tracking-[.3em] outline-none focus:border-[var(--theme-button)]"
+          />
+          <button type="button" disabled={pin.length !== 4 || joining} onClick={() => void joinTable()} className="rounded-full bg-[var(--theme-button)] px-5 py-3 font-semibold text-[var(--theme-button-text)] disabled:opacity-50">{joining ? "Joining…" : "Join table"}</button>
+        </div>
+        {message && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{message}</p>}
+      </section>
+    </main>
+  );
+}
+
+function TablePinBadge({ token, sessionToken }: { token: string; sessionToken: string }) {
+  const [pin, setPin] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/guest/pin?token=${encodeURIComponent(token)}&visit=${encodeURIComponent(sessionToken)}`, { cache: "no-store", signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => setPin(typeof body?.pin === "string" ? body.pin : null))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [token, sessionToken]);
+  if (!pin) return null;
+  return (
+    <div className="pointer-events-none fixed bottom-3 left-3 z-40 rounded-full border border-black/10 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#111113] shadow-md backdrop-blur" aria-label={`Table PIN ${pin}. Friends at this table can use it to join.`}>
+      Table PIN: <span className="tracking-widest">{pin}</span>
+    </div>
+  );
+}
+
 export default function GuestMenu({ token, sessionToken, initialLayout, sessionError = "", preview = false }: { token: string; sessionToken: string; initialLayout?: { layout: GuestMenuLayoutId; columns: 2 | 3 | 4 }; sessionError?: string; preview?: boolean }) {
   const [guestDesign, setGuestDesign] = useState<GuestMenuDesignConfig>(DEFAULT_GUEST_MENU_DESIGN);
   const [publishedLayoutId, setPublishedLayoutId] = useState<GuestMenuLayoutId | undefined>(initialLayout?.layout);
@@ -658,6 +728,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
     );
   }
 
+  if (!sessionToken && sessionError === "table_occupied") return <TableOccupiedScreen token={token} preview={preview} />;
   if (!sessionToken && !sessionError) return <GuestMenuSkeleton layout={publishedLayoutId} columns={initialLayout?.columns} />;
   if (!sessionToken) {
     return (
@@ -688,6 +759,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
   return (
     <main className="guest-menu min-h-screen bg-white px-0 text-[#111113]">
       {cartFlyLayer}
+      {!preview && sessionToken && <TablePinBadge token={token} sessionToken={sessionToken} />}
       <p className="sr-only" role="status" aria-live="polite">{cartAnnouncement}</p>
       {error && locationPermissionBlocked && locationRequired ? (
         <div role="alert" className="mx-auto my-3 max-w-xl rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
