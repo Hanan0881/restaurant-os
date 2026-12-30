@@ -24,6 +24,15 @@ import {
   faChevronDown,
   faCalendarCheck,
   faCalendarDays,
+  faTruck,
+  faCartShopping,
+  faMoneyBillTransfer,
+  faCalculator,
+  faChartPie,
+  faBoxArchive,
+  faClipboardList,
+  faUserShield,
+  faKitchenSet,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
 import { canAccessPath, roleLabels, type AppRole } from "@/lib/app-roles";
@@ -33,6 +42,7 @@ export type IconName =
   | "dashboard"
   | "orders"
   | "pos"
+  | "kitchen"
   | "menu"
   | "recipes"
   | "inventory"
@@ -57,7 +67,7 @@ const navigation: NavigationEntry[] = [
   { name: "Dashboard", path: "/", icon: "dashboard" },
   { name: "Orders", path: "/orders", icon: "orders" },
   { name: "POS System", path: "/pos", icon: "pos" },
-  { name: "Kitchen Display", path: "/kitchen", icon: "pos" },
+  { name: "Kitchen Display", path: "/kitchen", icon: "kitchen" },
   { name: "Menu", path: "/menu", icon: "menu" },
   { name: "Tables", path: "/tables", icon: "tables" },
   { name: "Inventory", path: "/inventory", icon: "inventory", children: [
@@ -86,19 +96,20 @@ const navigationIcons: Record<IconName, IconDefinition> = {
   dashboard: faGaugeHigh,
   orders: faReceipt,
   pos: faCashRegister,
+  kitchen: faKitchenSet,
   menu: faUtensils,
   recipes: faBookOpen,
   inventory: faBoxesStacked,
-  suppliers: faUsers,
-  purchases: faReceipt,
-  "supplier-payments": faCashRegister,
-  "recipe-costing": faChartLine,
+  suppliers: faTruck,
+  purchases: faCartShopping,
+  "supplier-payments": faMoneyBillTransfer,
+  "recipe-costing": faCalculator,
   tables: faTable,
   customers: faUsers,
-  analytics: faChartLine,
-  archives: faClockRotateLeft,
-  staff: faUserGear,
-  activity: faClockRotateLeft,
+  analytics: faChartPie,
+  archives: faBoxArchive,
+  staff: faUserShield,
+  activity: faClipboardList,
   attendance: faCalendarCheck,
   shifts: faCalendarDays,
   settings: faGear,
@@ -143,11 +154,11 @@ function SidebarContent({ role, email, displayName, canManageAdmins, isRestauran
   function renderNavigation(isMobile: boolean) {
     const visibleItems = navigation.filter((item) => canSeePath(item.path) || item.children?.some((child) => canSeePath(child.path)));
     const linkBase = isMobile
-      ? "sidebar-nav-link flex w-full min-w-0 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[0.94rem] font-medium transition"
-      : "sidebar-nav-link flex w-full min-w-0 items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-[0.94rem] font-medium transition-all duration-300 delay-50 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3";
+      ? "sidebar-nav-link flex w-full min-w-0 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[15px] font-medium transition"
+      : "sidebar-nav-link flex w-full min-w-0 items-center justify-start gap-3 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-[12px] py-2.5 text-[15px] font-medium transition-colors duration-200";
     const linkText = isMobile
       ? "min-w-0 truncate"
-      : "w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100";
+      : "overflow-hidden whitespace-nowrap opacity-0 transition-opacity duration-200 ease-out group-hover/sidebar:opacity-100 group-hover/sidebar:delay-100";
 
     return <>
       {visibleItems.map((item) => {
@@ -268,13 +279,13 @@ function SidebarContent({ role, email, displayName, canManageAdmins, isRestauran
       )}
 
       {/* Desktop Hover-Expand Frosted Glass Sidebar */}
-      <aside className="group/sidebar ros-glass-sidebar sticky top-0 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-2 py-5 text-[#240c16] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[248px] lg:flex">
-        <div className="mb-8 flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3">
-          <div className={`ros-pulse-logo theme-brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "theme-logo-backplate overflow-hidden p-1" : ""}`}>
+      <aside className="group/sidebar ros-glass-sidebar sticky top-0 z-40 hidden h-screen w-[64px] shrink-0 flex-col overflow-hidden px-[8px] py-5 text-[#240c16] transition-[width,margin] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:w-[248px] lg:flex">
+        <div className="mb-8 flex items-center justify-start gap-3 overflow-hidden whitespace-nowrap pl-[8px]">
+          <div className={`ros-pulse-logo theme-brand-mark flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-xl text-white ${restaurantLogoUrl ? "theme-logo-backplate overflow-hidden p-1" : ""}`}>
             {restaurantLogoUrl ? <img src={restaurantLogoUrl} alt="" className="h-full w-full rounded-lg object-contain" /> : <FontAwesomeIcon icon={faUtensils} className="h-5 w-5" aria-hidden="true" />}
           </div>
-          <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
-            <h1 className="whitespace-nowrap text-lg font-extrabold leading-tight tracking-tight text-[#240c16]">{restaurantName}</h1>
+          <div className="min-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-opacity duration-200 ease-out group-hover/sidebar:opacity-100 group-hover/sidebar:delay-100">
+            <h1 className="whitespace-nowrap text-[18px] font-extrabold leading-tight tracking-tight text-[#240c16]">{restaurantName}</h1>
             <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#240c16]/65">Management System</p>
           </div>
         </div>
@@ -286,19 +297,19 @@ function SidebarContent({ role, email, displayName, canManageAdmins, isRestauran
         <div className="mt-3 shrink-0 space-y-2 border-t border-[#9f1d48]/15 pt-4">
           <button
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-0 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-0 py-2.5 text-left text-sm font-semibold text-[#c82848] transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 hover:bg-white/45"
+            className="flex w-full items-center justify-start gap-3 overflow-hidden whitespace-nowrap rounded-xl border border-transparent px-[12px] py-2.5 text-left text-[14px] font-semibold text-[#c82848] transition-colors duration-200 hover:bg-white/45"
           >
             <FontAwesomeIcon icon={faArrowRightFromBracket} className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+            <span className="overflow-hidden whitespace-nowrap opacity-0 transition-opacity duration-200 ease-out group-hover/sidebar:opacity-100 group-hover/sidebar:delay-100">
               Logout
             </span>
           </button>
 
-          <div className="flex items-center justify-center gap-0 overflow-hidden whitespace-nowrap py-1.5 transition-all duration-300 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-xs font-bold text-white shadow-md shadow-[#9f1d48]/30">
+          <div className="flex items-center justify-start gap-3 overflow-hidden whitespace-nowrap pl-[8px] py-1.5">
+            <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e84c7a] to-[#9f1d48] text-xs font-bold text-white shadow-md shadow-[#9f1d48]/30">
               {(accountTitle.charAt(0) || "U").toUpperCase()}
             </div>
-            <div className="w-0 min-w-0 overflow-hidden opacity-0 transition-opacity duration-150 group-hover/sidebar:w-auto group-hover/sidebar:opacity-100">
+            <div className="min-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-opacity duration-200 ease-out group-hover/sidebar:opacity-100 group-hover/sidebar:delay-100">
               <p className="truncate text-xs font-semibold text-[#240c16]">{accountTitle}</p>
               <p className="truncate text-[11px] text-[#240c16]/60">{accountRole}</p>
             </div>

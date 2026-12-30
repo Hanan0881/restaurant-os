@@ -62,6 +62,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         );
         if (!isCurrent()) return;
 
+        if ((error || !data.user) && profileRef.current) {
+          const info = error as { status?: number; name?: string } | null;
+          const definite = !error || info?.status === 401 || info?.status === 403 || info?.name === "AuthSessionMissingError";
+          if (!definite) return;
+        }
         if (error || !data.user) {
           profileRef.current = null;
           setProfile(null);
@@ -98,6 +103,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         if (!isCurrent()) return;
         if (staffError) {
+          if (profileRef.current) return;
           profileRef.current = null;
           setProfile(null);
           setAccessError(`Could not load your access role: ${staffError.message}`);
@@ -130,6 +136,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         setAuthReady(true);
       } catch (checkError) {
         if (!isCurrent()) return;
+        if (profileRef.current) return;
         profileRef.current = null;
         setProfile(null);
         setAccessError(checkError instanceof Error

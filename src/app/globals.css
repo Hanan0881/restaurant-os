@@ -685,7 +685,7 @@ main :is(input, select, textarea):focus-visible {
 .sidebar-chevron-control:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .sidebar-chevron-control-desktop { width: 0; flex-basis: 0; overflow: hidden; opacity: 0; border-color: transparent; background: transparent; }
 .group\/sidebar:hover .sidebar-chevron-control-desktop,
-.group\/sidebar:focus-within .sidebar-chevron-control-desktop { width: 1.75rem; flex-basis: 1.75rem; opacity: 1; }
+.group\/sidebar:has(:focus-visible) .sidebar-chevron-control-desktop { width: 1.75rem; flex-basis: 1.75rem; opacity: 1; }
 .sidebar-chevron-control-mobile { width: 2rem; height: 2rem; flex-basis: 2rem; }
 .sidebar-chevron-icon { width: .75rem; height: .75rem; flex: 0 0 .75rem; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 .sidebar-chevron-icon.is-expanded { transform: rotate(180deg); }
@@ -1296,3 +1296,11 @@ body::-webkit-scrollbar,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* UI-SCALE-START */
+@media (min-width: 1024px) {
+  html {
+    font-size: 60%;
+  }
+}
+/* UI-SCALE-END */

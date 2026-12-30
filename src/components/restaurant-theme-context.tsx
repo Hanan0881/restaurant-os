@@ -32,6 +32,9 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
   const loadVersion = useRef(0);
   const [scope, setScope] = useState<DashboardThemeScope>(null);
   const [initialized, setInitialized] = useState(false);
+  const initializedRef = useRef(false);
+  const lastUserId = useRef<string | null>(null);
+  useEffect(() => { initializedRef.current = initialized; }, [initialized]);
   const [tenantReady, setTenantReady] = useState(false);
   const [activeTheme, setActiveThemeState] = useState(defaultTheme);
   const [customThemes, setCustomThemes] = useState<RestaurantTheme[]>([]);
@@ -42,6 +45,7 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
     const { data: sessionData } = await supabase.auth.getSession();
     if (version !== loadVersion.current) return;
     const userId = sessionData.session?.user.id;
+    lastUserId.current = userId ?? null;
     if (!userId) { setInitialized(true); return; }
     const { data, error } = await supabase.rpc("current_restaurant_id");
     if (version !== loadVersion.current) return;
@@ -124,12 +128,14 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
       timer = window.setTimeout(() => { void loadTenantTheme(); }, 0);
     };
     const refreshForWorkspaceChange = () => { resetTheme(); scheduleLoad(); };
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         window.clearTimeout(timer);
+        lastUserId.current = null;
         resetTheme(true);
       } else if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
-        resetTheme();
+        const sameUser = Boolean(initializedRef.current && session?.user.id && session.user.id === lastUserId.current);
+        if (!sameUser) resetTheme();
         scheduleLoad();
       }
     });
