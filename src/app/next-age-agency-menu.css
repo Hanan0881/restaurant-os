@@ -1649,3 +1649,12 @@ body:has(.next-age-agency-menu:not(.naa-preview)) > .ros-global-background { dis
   .next-age-agency-menu .brand-box-name { font-size: min(var(--naa-brand-size, 16.5px), clamp(12.5px, 3.7vw, 15px)); }
   .next-age-agency-menu .hero-headline { font-size: min(var(--naa-heading-size, 27px), clamp(20px, 5.5vw, 24px)); }
 }
+
+/* naa-filter-sheet-readable-fix: the sheet is rendered in a portal outside the theme scope,
+   so its colours must not depend on theme variables. */
+.naa-filter-sheet .sheet-top-bar h3 { color: #111113; }
+.naa-filter-sheet .sheet-close-btn { background: #f1f1f3; color: #111113; }
+.naa-filter-sheet .filter-group-label { color: #4a4a52; }
+.naa-filter-sheet .filter-chip { background: #f1f1f3; color: #111113; border: 1px solid rgba(17,17,19,.12); }
+.naa-filter-sheet .filter-chip.active { background: #0f0f10; color: #fff; border-color: #0f0f10; }
+.naa-filter-sheet .btn-secondary { background: #f1f1f3; color: #111113; }
