@@ -317,6 +317,7 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [visibleOrderLimit, setVisibleOrderLimit] = useState(15);
+  const [orderPageSize, setOrderPageSize] = useState(15);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -1579,14 +1580,14 @@ export default function OrdersPage() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setVisibleOrderLimit(15);
+                setVisibleOrderLimit(orderPageSize);
               }}
               placeholder="Search order or customer..."
               className="w-full rounded-xl border border-white/10 bg-[#F7F3E8] px-4 py-3 text-sm outline-none focus:border-[#99A269] md:max-w-xs"
             />
           </div>
 
-          <div className="mb-6 flex flex-wrap gap-2">
+          <div className="mb-6 flex flex-wrap items-center gap-2">
             {statuses.map((status) => (
               <button
                 key={status}
@@ -1603,7 +1604,24 @@ export default function OrdersPage() {
                 {status} ({count(status)})
               </button>
             ))}
-          </div>
+          
+    <label className="ml-auto flex items-center gap-2 text-sm font-medium text-[#414923]">
+      <span>Show</span>
+      <select
+        value={orderPageSize}
+        onChange={(e) => {
+          const size = Number(e.target.value);
+          setOrderPageSize(size);
+          setVisibleOrderLimit(size);
+        }}
+        className="rounded-xl border border-[#748044]/35 bg-[#F7F3E8] px-3 py-2 text-sm text-[#414923]"
+      >
+        {[15, 25, 30, 40, 50, 75, 100].map((size) => (
+          <option key={size} value={size}>{size}</option>
+        ))}
+      </select>
+    </label>
+</div>
 
           {loading ? (
             <p className="py-10 text-center text-[#6A695A]">
@@ -1623,8 +1641,12 @@ export default function OrdersPage() {
                   <section className="mt-4 rounded-xl border border-[#596333]/15 bg-[#FCFAF2] p-3"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#596333]"><FontAwesomeIcon icon={faReceipt} aria-hidden="true" />Items · {order.lines.reduce((sum, line) => sum + line.quantity, 0)}</div>{order.lines.length ? <OrderLinesByRound lines={order.lines} showPrice /> : <p className="text-sm text-[#514F42]">{order.items}</p>}<div className="mt-3 flex justify-between border-t border-[#596333]/15 pt-3 text-base font-black"><span>Total</span><span>Rs {order.total.toLocaleString("en-PK", { minimumFractionDigits: 2 })}</span></div></section>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment method<select value={order.paymentMethod} onChange={(event) => void updatePaymentMethod(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="">Select method</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Online">Online</option></select></label>
-                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment status<select value={order.paymentStatus} onChange={(event) => void updatePaymentStatus(order.id, event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#596333]/25 bg-[#FCFAF2] px-2.5 py-2.5 text-xs font-semibold normal-case text-[#28291F] outline-none focus:border-[#748044]"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></label>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment method<select value={order.paymentMethod} onChange={(event) => void updatePaymentMethod(order.id, event.target.value)} className={`mt-1.5 w-full rounded-lg border px-2.5 py-2.5 text-xs font-semibold normal-case outline-none focus:border-[#748044] border-[#596333]/25 bg-[#FCFAF2] text-[#28291F]`}><option value="">Select method</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Online">Online</option></select></label>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-[#6A695A]">Payment status<select value={order.paymentStatus} onChange={(event) => void updatePaymentStatus(order.id, event.target.value)} className={`mt-1.5 w-full rounded-lg border px-2.5 py-2.5 text-xs font-semibold normal-case outline-none focus:border-[#748044] ${
+  order.paymentStatus === "Unpaid"
+    ? "border-red-700 bg-red-600 text-white shadow-[0_0_10px_rgba(239,68,68,0.75),0_0_24px_rgba(239,68,68,0.5)] focus:border-red-500"
+    : "border-[#596333]/25 bg-[#FCFAF2] text-[#28291F]"
+}`}><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option></select></label>
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#596333]/15 pt-3"><div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusColors[order.status] || ""}`}>{order.status}</span><div className="mt-2 flex w-28 gap-1" role="img" aria-label={`Progress: ${order.status}`}>{workflowStages.map((stage, index) => <span key={stage} title={stage} className={`h-1.5 flex-1 rounded-full ${index <= workflowStages.indexOf(order.status) ? "bg-[#99A269]" : "bg-[#596333]/15"}`} />)}</div></div><div className="flex flex-wrap justify-end gap-2">
@@ -1680,7 +1702,7 @@ export default function OrdersPage() {
                         {(isAdmin || isCashier) ? <select
                           value={order.paymentMethod}
                           onChange={(event) => updatePaymentMethod(order.id, event.target.value)}
-                          className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none"
+                          className={`rounded-lg border px-2 py-2 text-xs outline-none border-white/10 bg-[#F7F3E8] text-[#28291F]`}
                         >
                           <option value="">Select method</option>
                           <option value="Cash">Cash</option>
@@ -1703,7 +1725,11 @@ export default function OrdersPage() {
                           onChange={(e) =>
                             updatePaymentStatus(order.id, e.target.value)
                           }
-                          className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none"
+                          className={`rounded-lg border px-2 py-2 text-xs outline-none ${
+  order.paymentStatus === "Unpaid"
+    ? "border-red-700 bg-red-600 text-white shadow-[0_0_10px_rgba(239,68,68,0.75),0_0_24px_rgba(239,68,68,0.5)]"
+    : "border-white/10 bg-[#F7F3E8] text-[#28291F]"
+}`}
                         >
                           <option value="Unpaid">Unpaid</option>
                           <option value="Paid">Paid</option>
@@ -1760,7 +1786,7 @@ export default function OrdersPage() {
                       </td>}
                       {(isAdmin || isKitchen) && <td className="p-4"><div className="flex min-w-40 flex-col items-start gap-2">
                         {isAdmin && order.isQrOrder && order.status === "Pending" && <button onClick={() => void updateStatus(order.id, "Preparing")} className="rounded-xl bg-[#748044] px-4 py-2 text-xs font-bold text-white">Approve &amp; send to kitchen</button>}
-                        <select value={order.status} onChange={(e) => updateStatus(order.id, e.target.value as OrderStatus)} className="rounded-lg border border-white/10 bg-[#F7F3E8] px-2 py-2 text-xs outline-none">{order.status === "Pending" && <option value="Pending" disabled>Pending review</option>}{(isKitchen ? ["Preparing", "Ready", "Completed"] : statuses.slice(1)).map((status) => <option key={status} value={status}>{status}</option>)}</select>
+                        <select value={order.status} onChange={(e) => updateStatus(order.id, e.target.value as OrderStatus)} className={`rounded-lg border px-2 py-2 text-xs outline-none border-white/10 bg-[#F7F3E8] text-[#28291F]`}>{order.status === "Pending" && <option value="Pending" disabled>Pending review</option>}{(isKitchen ? ["Preparing", "Ready", "Completed"] : statuses.slice(1)).map((status) => <option key={status} value={status}>{status}</option>)}</select>
                       </div></td>}
                       {isWaiter && <td className="p-3 sm:p-4">{order.isQrOrder && order.status === "Pending" ? <div className="min-w-48 rounded-xl border border-[#748044]/30 bg-[#EEE8D8] p-2.5"><p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-[#596333]">Guest order · awaiting review</p><button onClick={() => void updateStatus(order.id, "Preparing")} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] px-3 py-3 text-xs font-extrabold text-white shadow-lg shadow-[#596333]/20 transition hover:-translate-y-0.5 hover:shadow-xl"><FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" className="h-4 w-4" />Approve &amp; send to kitchen</button><button type="button" onClick={() => setPendingCancel(order)} className="mt-2 w-full rounded-lg border border-red-700/25 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-800 transition hover:bg-red-100">Cancel guest order</button></div> : <span className="text-xs text-[#6A695A]">{order.isQrOrder ? "Sent" : "Kitchen updates this order"}</span>}</td>}
                       {isAdmin && <td className="p-4">
