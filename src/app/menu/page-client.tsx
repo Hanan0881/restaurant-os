@@ -537,7 +537,7 @@ export default function MenuPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
-      <div className="mx-auto max-w-7xl">
+      <div className="w-full">
 
         <PageHeading title="Menu Management" subtitle="Manage your restaurant food items, prices and availability." />
 

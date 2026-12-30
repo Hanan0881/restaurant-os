@@ -327,7 +327,7 @@ export default function TablesPage() {
   const counts = { Available: tables.filter((t) => t.status === "Available").length, Occupied: tables.filter((t) => t.status === "Occupied").length, Reserved: tables.filter((t) => t.status === "Reserved").length };
   const requestLabel = (kind: string) => ({ waiter: "Call waiter", water: "Water", napkins: "Napkins", bill: "Bill" }[kind] || kind);
 
-  return <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8"><div className="mx-auto max-w-7xl">
+  return <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8"><div className="w-full">
     <PageHeading title="Floor & Tables" subtitle={isWaiter ? "Manage table occupancy and respond to guest requests." : "Live table map, QR menus, and guest requests."} action={isAdmin ? <button onClick={() => startTransition(() => setShowAdd((v) => !v))} aria-expanded={showAdd} className="rounded-xl bg-[#748044] px-4 py-3 text-sm font-bold">+ Add Table</button> : undefined} />
     {error && <p role="alert" className="my-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="my-4 rounded-xl border border-emerald-400/30 bg-emerald-100 p-3 text-sm text-emerald-900">{notice}</p>}

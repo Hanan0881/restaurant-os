@@ -87,7 +87,7 @@ export default function CustomersPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl">
+      <div className="w-full">
 
         <PageHeading title="Customers" subtitle="Manage your restaurant customers." action={<button
             onClick={() => setShowForm(!showForm)}

@@ -492,10 +492,10 @@ export default function POSPage() {
   };
 
   return (
-    <main className="pos-page min-h-screen bg-transparent text-[var(--foreground)] lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden">
+    <main className="pos-page min-h-screen bg-transparent text-[var(--foreground)]">
       {cartFlyLayer}
-      <header className={`${isWaiter ? "" : "sticky top-[60px] z-30 backdrop-blur lg:top-0"} shrink-0 border-b border-[var(--theme-border)] bg-transparent px-4 py-3 sm:px-6`}>
-        <div className="mx-auto max-w-7xl">
+      <header className={`shrink-0 bg-transparent px-4 py-3 sm:px-6`}>
+        <div className="w-full">
           <PageHeading compact flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
             <button ref={cartTargetRef} type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${itemCount} items`} className="flex items-center gap-3 rounded-2xl border-0 bg-transparent px-5 py-3 text-sm font-semibold text-[var(--foreground)] shadow-none transition hover:-translate-y-0.5 hover:bg-transparent active:bg-transparent">
               <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" className="h-5 w-5 text-[var(--theme-primary)]" />
@@ -506,8 +506,8 @@ export default function POSPage() {
         </div>
       </header>
 
-      <div className="pos-order-layout mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:overflow-hidden lg:pb-6 xl:gap-5 xl:p-5">
-        <section className="min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+      <div className="pos-order-layout grid w-full grid-cols-1 gap-4 p-3 pb-24 sm:gap-5 sm:p-5 sm:pb-24 md:grid-cols-[minmax(0,1fr)_320px] md:items-start lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-6 xl:gap-5 xl:p-5">
+        <section className="min-w-0">
           {isWaiter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#99A269]/25 bg-[#596333]/15 p-4">
             <p className="text-sm text-[#41412F]">Orders stay unpaid until the administrator records the customer’s payment.</p>
             <Link href="/orders" className="rounded-lg border border-[#6E6B58]/20 px-4 py-2 text-sm font-semibold text-[#28291F] hover:bg-white/5">Track my orders</Link>
@@ -648,8 +648,8 @@ export default function POSPage() {
         </section>
 
         {cartOpen && <button type="button" aria-label="Close cart" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-black/65 md:hidden" />}
-        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} flex flex-col overflow-y-auto border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] md:sticky md:z-auto md:inset-auto md:bottom-auto md:top-[104px] md:max-h-[calc(100dvh-120px)] md:self-start md:overscroll-contain md:rounded-2xl md:shadow-none lg:static lg:h-fit lg:min-h-0 lg:max-h-full lg:self-start`}>
-          <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="sticky top-0 z-10 flex w-full shrink-0 items-center justify-between border-b border-[var(--theme-border)] bg-[var(--theme-heading-surface)] p-3 text-left sm:p-4 md:pointer-events-none md:p-5">
+        <aside className={`${cart.length === 0 && !cartOpen ? "hidden md:block" : cartOpen ? "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-2xl shadow-2xl" : "fixed inset-x-3 bottom-3 z-40 rounded-2xl shadow-xl"} flex flex-col overflow-y-auto border border-[var(--theme-border)] bg-[var(--theme-panel-surface)] md:static md:z-auto md:max-h-none md:overflow-visible md:self-start md:rounded-2xl md:shadow-none`}>
+          <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="sticky top-0 z-10 flex w-full shrink-0 items-center justify-between border-b border-[var(--theme-border)] bg-[var(--theme-heading-surface)] p-3 text-left sm:p-4 md:static md:pointer-events-none md:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--theme-nav-active-surface)] text-[var(--theme-primary)]"><FontAwesomeIcon icon={faCartShopping} aria-hidden="true" /></span>

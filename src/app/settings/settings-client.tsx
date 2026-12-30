@@ -338,7 +338,7 @@ export default function SettingsClient() {
 
   return (
     <main className="min-h-screen px-4 py-6 text-[#28291F] sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl">
+      <div className="w-full">
         <PageHeading title="Settings" subtitle="Manage restaurant branding, order location, receipts, and your sign-in password." />
 
         {isSuperAdmin && <section aria-label="Design management studios" className="mb-5 grid gap-4 sm:grid-cols-2">

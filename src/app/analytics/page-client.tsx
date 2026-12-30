@@ -215,7 +215,7 @@ export default function AnalyticsPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl">
+      <div className="w-full">
         <PageHeading title="Analytics" subtitle="Performance based on saved restaurant orders." action={<select value={period} onChange={(event) => setPeriod(event.target.value as Period)} className="rounded-xl border border-[#414923] bg-[#FCFAF2] px-5 py-3 outline-none">
             <option>This Week</option><option>This Month</option><option>This Year</option>
           </select>} />

@@ -58,7 +58,7 @@ export default function StaffActivityClient() {
 
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         <PageHeading title="Staff Activity" subtitle="Recent order and stock actions, with the staff member and time." action={
           <select value={filter} onChange={(event) => setFilter(event.target.value)} className="rounded-xl border border-white/10 bg-[#FCFAF2] px-4 py-3 text-sm text-white outline-none">
             <option>All activity</option><option>Orders</option><option>Stock</option>

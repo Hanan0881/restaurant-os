@@ -1251,7 +1251,7 @@ export default function OrdersPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F3E8] p-4 text-[#28291F] sm:p-5 lg:p-8">
-      <div className="mx-auto max-w-7xl">
+      <div className="w-full">
         <PageHeading title={isKitchen ? "Kitchen Orders" : isWaiter ? "My Orders" : "Orders Management"} subtitle={isKitchen ? "Prepare orders and keep an eye on ingredients running low." : isWaiter ? "Follow the progress of the orders you sent to the kitchen." : "Manage and track your restaurant orders."} action={<>
           {canSeeGuestRequests && <button
             type="button"
