@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Bill, printBill, readBills, syncBills } from "@/lib/offline-bills";
+import { Bill, printBill, readBills, syncBills, cacheReceiptSettings } from "@/lib/offline-bills";
 
 export default function OfflineBills({ client }: { client: SupabaseClient }) {
   const [bills, setBills] = useState<Bill[]>([]);
@@ -11,7 +11,7 @@ export default function OfflineBills({ client }: { client: SupabaseClient }) {
   useEffect(() => {
     const refresh = () => setBills(readBills());
     const sync = () => { void syncBills(client); };
-    refresh(); sync();
+    refresh(); sync(); void cacheReceiptSettings(client);
     window.addEventListener("ros-bills", refresh);
     window.addEventListener("online", sync);
     const timer = window.setInterval(sync, 30000);

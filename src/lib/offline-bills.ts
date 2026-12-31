@@ -32,17 +32,40 @@ export async function syncBills(client: SupabaseClient) {
   } finally { syncing = false; }
 }
 
+export async function cacheReceiptSettings(client: SupabaseClient) {
+  if (!navigator.onLine) return;
+  try {
+    const { data, error } = await client.rpc("receipt_settings_for_app");
+    const row = !error && Array.isArray(data) ? data[0] : null;
+    if (!row) return;
+    localStorage.setItem("ros-receipt-v1", JSON.stringify(row));
+    if (!row.receipt_logo_url) { localStorage.removeItem("ros-receipt-logo-v1"); return; }
+    const response = await fetch(row.receipt_logo_url);
+    if (!response.ok) return;
+    const blob = await response.blob();
+    const reader = new FileReader();
+    reader.onload = () => { try { localStorage.setItem("ros-receipt-logo-v1", String(reader.result)); } catch {} };
+    reader.readAsDataURL(blob);
+  } catch {}
+}
+
 export function printBill(bill: Bill) {
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const rows = bill.items.map((i) => `<tr><td>${i.quantity} x ${esc(i.item_name)}</td><td align="right">${i.total_price.toFixed(2)}</td></tr>`).join("");
+  const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  let shop: { restaurant_name?: string; receipt_address?: string; receipt_phone?: string; receipt_footer?: string } = {};
+  try { shop = JSON.parse(localStorage.getItem("ros-receipt-v1") || "{}"); } catch {}
+  const logo = localStorage.getItem("ros-receipt-logo-v1");
+  const money = (n: number) => "Rs " + n.toLocaleString("en-PK", { minimumFractionDigits: 2 });
+  const rows = bill.items.map((i) => `<tr><td>${i.quantity} x ${esc(i.item_name)}</td><td align="right">${money(i.total_price)}</td></tr>`).join("");
   const frame = document.createElement("iframe");
-  frame.style.cssText = "position:fixed;width:0;height:0;border:0";
+  frame.style.cssText = "position:fixed;width:1px;height:1px;border:0;opacity:0";
   document.body.appendChild(frame);
   const doc = frame.contentDocument!;
   doc.open();
-  doc.write(`<body style="font:12px monospace;width:72mm;margin:0"><h3 style="text-align:center">RECEIPT</h3><p>${bill.temp}<br>${new Date(bill.createdAt).toLocaleString()}<br>${bill.orderType} \u00b7 ${bill.payment}<br>${esc(bill.customerName)}</p><table width="100%">${rows}</table><hr><h3>Total: Rs ${bill.total.toFixed(2)}</h3></body>`);
+  doc.write(`<style>body{font:12px Arial,sans-serif;width:72mm;margin:0 auto}.c{text-align:center}img{max-width:90px;max-height:72px}table{width:100%}td{padding:3px 0;vertical-align:top}hr{border:0;border-top:1px dashed #555}p{margin:3px 0;white-space:pre-wrap}</style><body>
+<div class="c">${logo ? `<img src="${esc(logo)}" alt="">` : ""}<h2>${esc(shop.restaurant_name || "Restaurant")}</h2>${shop.receipt_address ? `<p>${esc(shop.receipt_address)}</p>` : ""}${shop.receipt_phone ? `<p>${esc(shop.receipt_phone)}</p>` : ""}</div><hr>
+<p>Order: <b>${esc(bill.temp)}</b></p><p>${esc(new Date(bill.createdAt).toLocaleString())}</p><p>Customer: ${esc(bill.customerName)}</p><p>${esc(bill.orderType)} \u00b7 ${esc(bill.payment)} \u00b7 Paid</p><hr>
+<table>${rows}</table><hr><h3>Total: ${money(bill.total)}</h3><hr><p class="c">${esc(shop.receipt_footer || "Thank you for your visit!")}</p></body>`);
   doc.close();
-  frame.contentWindow!.focus();
-  frame.contentWindow!.print();
+  setTimeout(() => { frame.contentWindow?.focus(); frame.contentWindow?.print(); }, 250);
   setTimeout(() => frame.remove(), 60000);
 }

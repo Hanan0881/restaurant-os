@@ -106,6 +106,7 @@ export default function POSPage() {
   const [tableId, setTableId] = useState("");
   const [tablesLoading, setTablesLoading] = useState(true);
   const [payment, setPayment] = useState("Cash");
+  const [wantReceipt, setWantReceipt] = useState(true);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [loading, setLoading] = useState(true);
@@ -401,7 +402,7 @@ export default function POSPage() {
           })
         : [{ menu_item_id: item.product.id, deal_id: null, item_name: item.product.name + (item.modifierSummary ? ` \u00b7 ${item.modifierSummary}` : "") + (item.size ? ` (${item.size})` : ""), quantity: item.quantity, unit_price: item.unitPrice, total_price: Number((item.unitPrice * item.quantity).toFixed(2)), modifier_option_ids: item.modifierOptionIds || [] }]);
       const bill = queueBill({ orderType, payment, customerName: customerName.trim() || "Walk-in Customer", customerPhone: customerPhone.trim() || null, items, total });
-      printBill(bill);
+      if (wantReceipt) printBill(bill);
       setConfirmation({ id: bill.temp, total });
       setCart([]);
       setCartOpen(false);
@@ -531,6 +532,8 @@ export default function POSPage() {
     if (orderType === "Dine In") {
       setRestaurantTables((current) => current.map((item) => item.id === Number(tableId) ? { ...item, status: "Occupied" } : item));
     }
+
+    if (wantReceipt) printBill({ ref: String(order.id), temp: order.order_number, createdAt: new Date().toISOString(), orderType, payment, customerName: customerName.trim() || "Walk-in Customer", customerPhone: customerPhone.trim() || null, items: orderItems, total });
 
     setConfirmation({
       id: order.order_number,
@@ -877,8 +880,8 @@ export default function POSPage() {
               <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">
                 Payment Method
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                {["Cash", "Card"].map((method) => (
+              <div className="grid grid-cols-3 gap-2">
+                {["Cash", "Card", "Online"].map((method) => (
                   <button
                     key={method}
                     onClick={() => setPayment(method)}
@@ -889,6 +892,23 @@ export default function POSPage() {
                     }`}
                   >
                     {method}
+                  </button>
+                ))}
+              </div>
+              <p className="mb-3 mt-4 text-xs font-semibold uppercase tracking-wider text-[#6E6B58]/60">Receipt</p>
+              <div className="grid grid-cols-2 gap-2">
+                {[true, false].map((choice) => (
+                  <button
+                    key={String(choice)}
+                    type="button"
+                    onClick={() => setWantReceipt(choice)}
+                    className={`ros-hover-shine rounded-lg border px-3 py-3 text-sm font-semibold ${
+                      wantReceipt === choice
+                        ? "border-[#99A269] bg-[#596333]/40 text-[var(--theme-button-text)]"
+                        : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
+                    }`}
+                  >
+                    {choice ? "Yes" : "No"}
                   </button>
                 ))}
               </div>
