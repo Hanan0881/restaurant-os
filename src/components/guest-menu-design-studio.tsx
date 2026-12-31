@@ -293,7 +293,7 @@ export default function GuestMenuDesignStudio() {
           <div className="space-y-3">
             <BrandingEditor design={editableDesign} theme={selectedLayoutTheme} updateBrand={updateBrand} updateColors={updateColors} updateDesign={update} uploadImage={uploadImage} uploading={uploading} items={items} />
             <BannerEditor design={editableDesign} layoutName={selectedLayoutName} update={update} uploadImage={uploadImage} uploading={uploading} categories={items.filter((item) => !item.deal_id).map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} />
-            <CategoryEditor design={editableDesign} update={update} categories={[...menuCategories, ...items.filter((item) => !item.deal_id).map((item) => item.category)].filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
+            <CategoryEditor design={editableDesign} update={update} hasDeals={items.some((item) => item.deal_id)} categories={[...menuCategories, ...items.filter((item) => !item.deal_id).map((item) => item.category)].filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
             <ProductEditor design={editableDesign} items={items.filter((item) => !item.deal_id)} updateProductOverride={updateProductOverride} update={update} uploadImage={uploadImage} uploading={uploading} />
             <VisualEditor design={editableDesign} layoutId={layoutId} updateColors={updateColors} updateAppearance={updateAppearance} theme={selectedLayoutTheme} themeOptions={themeOptions} update={update} />
           </div>
@@ -382,13 +382,13 @@ function BannerEditor({ design, layoutName, update, uploadImage, uploading, cate
   </div></details>;
 }
 
-function CategoryEditor({ design, update, categories, uploadImage, uploading }: {
+function CategoryEditor({ design, update, categories, uploadImage, uploading, hasDeals }: { hasDeals?: boolean;
   design: GuestMenuDesignConfig; update: (patch: Partial<GuestMenuDesignConfig>) => void; categories: string[];
   uploadImage: BrandingEditorProps["uploadImage"]; uploading: string;
 }) {
   const savedMappings = design.categories.mappings;
   const mappedSources = new Set(savedMappings.flatMap((mapping) => mapping.sourceCategories.map((name) => name.toLocaleLowerCase())));
-  const mappings: typeof savedMappings = [...savedMappings, ...categories.filter((name) => !mappedSources.has(name.toLocaleLowerCase())).map((name) => ({
+  const dealsDefault = hasDeals && !savedMappings.some((mapping) => mapping.id === "deals") ? [{ id: "deals", name: "Deals", icon: "★", imageUrl: "", sourceCategories: [] as string[], enabled: true }] : []; const mappings: typeof savedMappings = [...savedMappings, ...dealsDefault, ...categories.filter((name) => !mappedSources.has(name.toLocaleLowerCase())).map((name) => ({
     id: `source-${encodeURIComponent(name).replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 54)}`,
     name, icon: "🌮", imageUrl: "", sourceCategories: [name], enabled: !design.categories.hidden.some((hidden) => hidden.toLocaleLowerCase() === name.toLocaleLowerCase()),
   }))];

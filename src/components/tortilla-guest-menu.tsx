@@ -64,15 +64,15 @@ export default function TortillaGuestMenu({
       const mapping = matches.find((entry) => entry.imageUrl) || matches[0];
       return { id: `category:${name}`, name, icon: mapping?.icon || "🌮", imageUrl: mapping?.imageUrl || "", sourceCategories: [name], orderId: mapping?.id || name };
     });
-    const order = design.categories.order;
-    const ordered = [...dynamic].sort((a, b) => {
+    const order = design.categories.order; const dealMap = design.categories.mappings.find((e) => e.id === "deals"); const dealTabs = items.some((item) => item.deal_id) && dealMap?.enabled !== false ? [{ id: "deals", name: dealMap?.name || "Deals", icon: dealMap?.icon || "★", imageUrl: dealMap?.imageUrl || `${ASSET}sides.jpg`, sourceCategories: [] as string[], isDeal: true, orderId: "deals" }] : [];
+    const ordered = [...dynamic, ...dealTabs].sort((a, b) => {
       const left = order.indexOf(a.orderId), right = order.indexOf(b.orderId);
       return (left < 0 ? 999 : left) - (right < 0 ? 999 : right);
     });
     return [
       { id: "all", name: design.categories.all.name, icon: design.categories.all.icon, imageUrl: design.categories.all.imageUrl, sourceCategories: [] },
       ...ordered,
-      ...(items.some((item) => item.deal_id) ? [{ id: "deals", name: "Deals", icon: "★", imageUrl: `${ASSET}sides.jpg`, sourceCategories: [], isDeal: true }] : []),
+
     ];
   }, [design.categories.all, design.categories.mappings, design.categories.order, items, sourceCategories]);
   const banners = design.banners.filter((banner) => banner.enabled);

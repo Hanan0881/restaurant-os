@@ -52,14 +52,14 @@ export default function NextAgeAgencyGuestMenu({
       const mapping = matches.find((entry) => entry.imageUrl) || matches[0];
       return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, customImage: Boolean(mapping?.imageUrl), mapped: Boolean(mapping), sourceCategories: [name] };
     });
-    const dealChip: AgencyCategory[] = items.some((item) => item.deal_id) ? [{ id: "deals", name: "Deals", image: `${assetRoot}sides.jpg`, icon: "\u2605", mapped: true, customImage: false, sourceCategories: [] }] : []; let result: AgencyCategory[] = [
+    const dealMapping = defaults.find((entry) => entry.id === "deals"); const dealChip: AgencyCategory[] = items.some((item) => item.deal_id) ? (dealMapping?.enabled === false ? [] : [{ id: "deals", name: dealMapping?.name || "Deals", image: dealMapping?.imageUrl || `${assetRoot}sides.jpg`, icon: dealMapping?.icon || "\u2605", mapped: true, customImage: Boolean(dealMapping?.imageUrl), sourceCategories: [] }]) : []; let result: AgencyCategory[] = [
       { id: "all", name: design?.categories.all.name || "All", image: design?.categories.all.imageUrl || `${assetRoot}noodles.jpg`, icon: design?.categories.all.icon, mapped: Boolean(design?.categories.all.icon && design.categories.all.icon !== "✦"), customImage: Boolean(design?.categories.all.imageUrl) }, ...dealChip, ...dynamic,
     ];
     if (design?.categories.order.length) {
       const order = design.categories.order.map((entry) => entry.toLocaleLowerCase());
-      result = [result[0], ...result.slice(1, 1 + dealChip.length), ...result.slice(1 + dealChip.length).sort((a, b) => {
-        const ai = order.findIndex((entry) => entry === a.id.toLocaleLowerCase() || entry === a.name.toLocaleLowerCase());
-        const bi = order.findIndex((entry) => entry === b.id.toLocaleLowerCase() || entry === b.name.toLocaleLowerCase());
+      const orderKey = (c: AgencyCategory) => c.id === "deals" ? "deals" : (defaults.find((e) => e.sourceCategories.some((s) => s.trim().toLocaleLowerCase() === c.name.toLocaleLowerCase()))?.id ?? c.name).toLocaleLowerCase(); result = [result[0], ...result.slice(1).sort((a, b) => {
+        const ai = (() => { const i = order.findIndex((entry) => entry === orderKey(a) || entry === a.id.toLocaleLowerCase() || entry === a.name.toLocaleLowerCase()); return i < 0 && a.id === "deals" ? -1 : i; })();
+        const bi = (() => { const i = order.findIndex((entry) => entry === orderKey(b) || entry === b.id.toLocaleLowerCase() || entry === b.name.toLocaleLowerCase()); return i < 0 && b.id === "deals" ? -1 : i; })();
         return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
       })];
     }
