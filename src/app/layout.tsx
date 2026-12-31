@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./tortilla-menu.css";
@@ -7,6 +7,7 @@ import GlassBackdrop from "@/components/glass-backdrop";
 import { RestaurantBrandingProvider } from "@/components/restaurant-branding-context";
 import { RestaurantThemeProvider } from "@/components/restaurant-theme-context";
 import DialogViewportPositioner from "@/components/popup-anchor-tracker";
+import PwaRegister from "@/components/pwa-register";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body className="min-h-full">
+        <PwaRegister />
         <GlassBackdrop />
         <div className="relative z-[1] min-h-screen">
           <RestaurantBrandingProvider>

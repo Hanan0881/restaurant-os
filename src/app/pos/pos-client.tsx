@@ -1,5 +1,8 @@
 "use client";
 
+import OfflineBills from "@/components/offline-bills";
+import { printBill, queueBill } from "@/lib/offline-bills";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -129,6 +132,18 @@ export default function POSPage() {
 
   useEffect(() => {
     async function loadMenu() {
+      const restoreCachedMenu = () => {
+        try {
+          const saved = localStorage.getItem("ros-pos-menu-v1");
+          if (!saved) return false;
+          const parsed = JSON.parse(saved) as Product[];
+          if (!Array.isArray(parsed) || !parsed.length) return false;
+          setProducts(parsed);
+          return true;
+        } catch {
+          return false;
+        }
+      };
       const { data, error } = await supabase
         .from("menu_items")
         .select("*")
@@ -136,7 +151,7 @@ export default function POSPage() {
         .order("name");
 
       if (error) {
-        setError(error.message);
+        if (!restoreCachedMenu()) setError(error.message);
       } else {
         const menuProducts: Product[] = (data || []).map((item) => ({
             id: item.id,
@@ -181,7 +196,7 @@ export default function POSPage() {
             image_url: deal.image_url || null, bundleItems,
           }];
         });
-        setProducts([...menuProducts, ...deals]);
+        const allProducts = [...menuProducts, ...deals]; setProducts(allProducts); try { localStorage.setItem("ros-pos-menu-v1", JSON.stringify(allProducts)); } catch {}
       }
 
       setLoading(false);
@@ -199,9 +214,20 @@ export default function POSPage() {
         .order("table_number");
 
       if (error) {
-        setError(`Could not load restaurant tables: ${error.message}`);
+        let cachedTables: RestaurantTable[] = [];
+        try {
+          const parsed = JSON.parse(localStorage.getItem("ros-pos-tables-v1") || "[]");
+          if (Array.isArray(parsed)) cachedTables = parsed as RestaurantTable[];
+        } catch {}
+        if (cachedTables.length) {
+          const fallback = cachedTables;
+          setRestaurantTables(fallback);
+          setTableId((current) => current || String(fallback[0].id));
+        } else {
+          setError(`Could not load restaurant tables: ${error.message}`);
+        }
       } else {
-        const availableTables = (data || []) as RestaurantTable[];
+        const availableTables = (data || []) as RestaurantTable[]; try { localStorage.setItem("ros-pos-tables-v1", JSON.stringify(availableTables)); } catch {}
         setRestaurantTables(availableTables);
         setTableId((current) => current && availableTables.some((item) => String(item.id) === current)
           ? current
@@ -358,6 +384,33 @@ export default function POSPage() {
     setSaving(true);
     setError("");
 
+    const probe = navigator.onLine
+      ? await supabase.from("restaurant_tables").select("id").limit(1).abortSignal(AbortSignal.timeout(5000))
+      : null;
+    if (!probe || (probe.error && /fetch|network|abort|timeout/i.test(probe.error.message))) {
+      if (isWaiter || orderType === "Dine In") {
+        setError("Internet nahi hai. Offline sirf Takeaway aur Delivery bill ban sakta hai.");
+        setSaving(false);
+        return;
+      }
+      const items = cart.flatMap((item) => item.product.dealId
+        ? (item.product.bundleItems || []).map((c) => {
+            const unit = priceAfterDiscount(c.price, item.product.discount_percentage);
+            const quantity = c.quantity * item.quantity;
+            return { menu_item_id: c.id, deal_id: item.product.dealId ?? null, item_name: `${item.product.name} \u00b7 ${c.name}`, quantity, unit_price: unit, total_price: Number((unit * quantity).toFixed(2)), modifier_option_ids: [] as number[] };
+          })
+        : [{ menu_item_id: item.product.id, deal_id: null, item_name: item.product.name + (item.modifierSummary ? ` \u00b7 ${item.modifierSummary}` : "") + (item.size ? ` (${item.size})` : ""), quantity: item.quantity, unit_price: item.unitPrice, total_price: Number((item.unitPrice * item.quantity).toFixed(2)), modifier_option_ids: item.modifierOptionIds || [] }]);
+      const bill = queueBill({ orderType, payment, customerName: customerName.trim() || "Walk-in Customer", customerPhone: customerPhone.trim() || null, items, total });
+      printBill(bill);
+      setConfirmation({ id: bill.temp, total });
+      setCart([]);
+      setCartOpen(false);
+      setCustomerName("");
+      setCustomerPhone("");
+      setSaving(false);
+      return;
+    }
+
     if (isWaiter) {
       const { data, error: waiterOrderError } = await supabase.rpc("create_waiter_dine_in_order", {
         p_table_id: Number(tableId),
@@ -494,6 +547,7 @@ export default function POSPage() {
   return (
     <main className="pos-page min-h-screen bg-transparent text-[var(--foreground)]">
       {cartFlyLayer}
+      <OfflineBills client={supabase} />
       <header className={`shrink-0 bg-transparent px-4 py-3 sm:px-6`}>
         <div className="w-full">
           <PageHeading compact flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
