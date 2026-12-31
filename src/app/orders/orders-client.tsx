@@ -1,5 +1,7 @@
 "use client";
 
+import { queuePayment, removePayment, setQueuedMethod } from "@/lib/offline-payments";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -347,11 +349,16 @@ export default function OrdersPage() {
     void supabase.rpc("receipt_settings_for_app").then(({ data, error: settingsError }) => {
       if (!active) return;
       if (settingsError) {
-        setError(`Could not load receipt settings: ${settingsError.message}`);
+        const saved = localStorage.getItem("ros-receipt-v1");
+        if (saved) setReceiptSettings(JSON.parse(saved));
+        else setError(`Could not load receipt settings: ${settingsError.message}`);
         return;
       }
       const row = Array.isArray(data) ? data[0] : null;
-      if (row) setReceiptSettings({ ...defaultReceiptSettings, ...row });
+      if (row) {
+        setReceiptSettings({ ...defaultReceiptSettings, ...row });
+        localStorage.setItem("ros-receipt-v1", JSON.stringify({ ...defaultReceiptSettings, ...row }));
+      }
     });
     return () => { active = false; };
   }, [canViewPaymentDetails]);
@@ -585,7 +592,27 @@ export default function OrdersPage() {
     return () => { active = false; window.clearInterval(timer); };
   }, [canSeeGuestRequests]);
 
+  useEffect(() => {
+    if (!canViewPaymentDetails || !orders.length) return;
+    try { localStorage.setItem("ros-orders-v1", JSON.stringify(orders.slice(0, 200))); } catch {}
+  }, [orders, canViewPaymentDetails]);
+
+  useEffect(() => {
+    const reload = () => { void loadData(false); };
+    window.addEventListener("ros-payments-synced", reload);
+    return () => window.removeEventListener("ros-payments-synced", reload);
+  }, []);
+
   async function loadData(showSpinner = true) {
+    if (!navigator.onLine && canViewPaymentDetails) {
+      try {
+        const saved = JSON.parse(localStorage.getItem("ros-orders-v1") || "[]") as Order[];
+        setOrders(saved);
+        setError(saved.length ? "" : "Offline: koi saved order nahi hai.");
+      } catch { setError("Offline: saved orders nahi khul sake."); }
+      setLoading(false);
+      return;
+    }
     if (loadingDataRef.current) {
       loadAgainRef.current = true;
       return;
@@ -1109,13 +1136,17 @@ export default function OrdersPage() {
     }
     setError("");
 
-    const { error: updateError } = await supabase
-      .from("orders")
-      .update({
-        payment_status: paymentStatus,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id);
+    const payResult = navigator.onLine
+      ? await supabase.from("orders").update({ payment_status: paymentStatus, updated_at: new Date().toISOString() }).eq("id", id)
+      : { error: { message: "network" } };
+    const updateError = payResult.error;
+    if (updateError && /fetch|network|abort|timeout/i.test(updateError.message)) {
+      if (!currentOrder) return;
+      if (paymentStatus === "Paid") queuePayment({ id, orderNumber: currentOrder.order_number, method: currentOrder.paymentMethod });
+      else if (!removePayment(id)) { setError("Offline mein sirf Paid mark kar sakte ho."); return; }
+      setOrders((current) => current.map((order) => order.id === id ? { ...order, paymentStatus } : order));
+      return;
+    }
 
     if (updateError) {
       setError(updateError.message);
@@ -1131,6 +1162,11 @@ export default function OrdersPage() {
 
   async function updatePaymentMethod(id: number, paymentMethod: string) {
     setError("");
+    if (!navigator.onLine) {
+      setQueuedMethod(id, paymentMethod);
+      setOrders((current) => current.map((order) => order.id === id ? { ...order, paymentMethod } : order));
+      return;
+    }
     const { error: updateError } = await supabase
       .from("orders")
       .update({ payment_method: paymentMethod || null, updated_at: new Date().toISOString() })
