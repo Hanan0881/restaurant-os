@@ -536,7 +536,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
   }
 
   function add(item: Item, chosenSize: string, price: number, qty = 1, modifierIds: number[] = [], modifierSummary = "", sourceElement?: HTMLElement, description = "") {
-    flyToCart(sourceElement || selectedImageRef.current, item.image_url, item.name);
+    flyToCart(sourceElement || selectedImageRef.current, item.image_url, item.name, guestDesign.brand.displayName || guestRestaurantName || restaurantName);
     setCart((old) => {
       const key = [...modifierIds].sort((a,b) => a-b).join(",");
       const existing = old.find((line) => line.item.id === item.id && line.size === chosenSize && (line.description || "") === description && [...(line.modifier_option_ids || [])].sort((a,b) => a-b).join(",") === key);

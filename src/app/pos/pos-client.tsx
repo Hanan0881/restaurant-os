@@ -93,7 +93,7 @@ export default function POSPage() {
   const isCashier = appRole === "cashier";
   const productGridRef = useRef<HTMLDivElement>(null);
   const cartTargetRef = useRef<HTMLButtonElement>(null);
-  const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef, 1180);
+  const { flyToCart, cartFlyLayer } = useCartFlyAnimation(cartTargetRef);
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedSizeProduct, setSelectedSizeProduct] = useState<Product | null>(null);
