@@ -1,3 +1,4 @@
+import MagneticAdd from "@/components/magnetic-add";
 import OfflinePayments from "@/components/offline-payments";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         <PwaRegister />
+        <MagneticAdd />
         <OfflinePayments />
         <GlassBackdrop />
         <div className="relative z-[1] min-h-screen">

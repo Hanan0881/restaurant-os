@@ -940,7 +940,7 @@ export default function POSPage() {
               className={`ros-hover-shine w-full rounded-xl py-4 text-sm font-extrabold text-[var(--theme-button-text)] transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
             >
               {isWaiter && <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" className="mr-2 h-4 w-4" />}
-              {saving ? "Saving Order..." : `${isWaiter ? "Confirm & Send to Kitchen" : "Complete Order"} - ${money(total)}`}
+              {saving ? <><span className="pos-loading-bar" aria-hidden="true" /><span className="pos-spinner" aria-hidden="true" />{isWaiter ? "Sending..." : "Completing..."}</> : isWaiter ? "Confirm & Send to Kitchen" : "Complete Order"}
             </button>
 
             <button
