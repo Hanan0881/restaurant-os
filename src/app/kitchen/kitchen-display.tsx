@@ -18,6 +18,7 @@ type RowOrder = {
   created_at: string;
   estimated_minutes: number | null;
   ready_at: string | null;
+  order_type?: string | null;
 };
 type RowItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number; created_at?: string; is_takeaway?: boolean };
 type RoundGroup = { label: string | null; lines: RowItem[] };
@@ -49,6 +50,13 @@ function groupRounds(lines: RowItem[], markedAt: string | undefined): { groups: 
   const markedMs = markedAt ? Date.parse(markedAt) : NaN;
   const isDone = (line: RowItem) => multi && Number.isFinite(markedMs) && markedMs >= timeOf(line);
   return { groups, isDone };
+}
+
+function placeLabel(name: string | null | undefined, orderType?: string | null) {
+  if (name?.trim()) return tableLabel(name);
+  if (orderType === "Takeaway") return "Takeaway order";
+  if (orderType === "Delivery") return "Delivery order";
+  return tableLabel(name);
 }
 
 function DoneTag() {
@@ -189,7 +197,7 @@ export default function KitchenDisplay() {
     const requestRevision = statusRevisionRef.current;
     try {
       const orderRes = await withTimeout(
-        role === "kitchen" ? supabase.rpc("kitchen_orders_for_app") : supabase.from("orders").select("id, order_number, status, restaurant_table_id, created_at, estimated_minutes, ready_at").in("status", ["Pending", "Preparing", "Ready", "Completed"]).order("created_at", { ascending: false }).limit(120),
+        role === "kitchen" ? supabase.rpc("kitchen_orders_for_app") : supabase.from("orders").select("id, order_number, status, restaurant_table_id, created_at, estimated_minutes, ready_at, order_type").in("status", ["Pending", "Preparing", "Ready", "Completed"]).order("created_at", { ascending: false }).limit(120),
         15000,
         "Supabase is taking too long to load kitchen orders. Check your connection and retry."
       );
@@ -360,7 +368,7 @@ export default function KitchenDisplay() {
     const { groups, isDone } = groupRounds(lines, readyMarks[order.id]);
     const multiRound = groups.length > 1;
     return <article key={order.id} className={`min-w-0 rounded-xl border p-2 shadow-sm sm:rounded-2xl sm:p-4 ${kind === "Pending" ? "border-amber-300 bg-amber-50" : "border-emerald-300 bg-emerald-50"}`}>
-      <div className="flex min-w-0 items-start justify-between gap-1.5"><div className="min-w-0"><p className="truncate text-[8px] font-bold uppercase tracking-wider text-[#6E6B58] sm:text-[10px]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><p className="mt-0.5 truncate text-[10px] font-black sm:mt-1 sm:text-sm">{order.order_number}</p></div><span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-extrabold sm:px-2.5 sm:py-1 sm:text-[10px] ${kind === "Pending" ? "bg-amber-200 text-amber-950" : "bg-emerald-200 text-emerald-950"}`}>{kind}</span></div>
+      <div className="flex min-w-0 items-start justify-between gap-1.5"><div className="min-w-0"><p className="truncate text-[8px] font-bold uppercase tracking-wider text-[#6E6B58] sm:text-[10px]">{placeLabel(tables[order.restaurant_table_id || 0], order.order_type)}</p><p className="mt-0.5 truncate text-[10px] font-black sm:mt-1 sm:text-sm">{order.order_number}</p></div><span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-extrabold sm:px-2.5 sm:py-1 sm:text-[10px] ${kind === "Pending" ? "bg-amber-200 text-amber-950" : "bg-emerald-200 text-emerald-950"}`}>{kind}</span></div>
       {multiRound ? <div className="mt-2 space-y-1 sm:mt-3 sm:space-y-1.5">{groups.map((group, gi) => <div key={gi} className="space-y-1"><p className="text-[8px] font-extrabold uppercase tracking-wide text-[#6E6B58] sm:text-[10px]">{group.label}</p>{group.lines.map((line, index) => <p key={`${line.item_name}-${gi}-${index}`} className={`truncate text-[10px] font-medium sm:text-xs ${isDone(line) ? "text-red-700 line-through decoration-red-600" : ""}`}>{line.quantity}× {line.item_name}{line.is_takeaway && <TakeTag />}{isDone(line) && <DoneTag />}</p>)}</div>)}</div> : <div className="mt-2 space-y-1 sm:mt-3 sm:space-y-1.5">{lines.slice(0, 4).map((line, index) => <p key={`${line.item_name}-${index}`} className="truncate text-[10px] font-medium sm:text-xs">{line.quantity}× {line.item_name}{line.is_takeaway && <TakeTag />}</p>)}{lines.length > 4 && <p className="text-[9px] text-[#6E6B58] sm:text-[10px]">+{lines.length - 4} more items</p>}</div>}
       {kind === "Pending" && <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1.5 text-[9px] font-semibold text-amber-950 sm:mt-3 sm:px-2.5 sm:py-2 sm:text-[10px]">Waiting for waiter or administrator approval.</p>}
     </article>;
@@ -385,7 +393,7 @@ export default function KitchenDisplay() {
       if (order.ready_at || order.status === "Ready") {
         return <article key={order.id} className={`min-w-0 rounded-xl border p-2 shadow-sm sm:rounded-2xl sm:p-3 ${order.status === "Ready" ? "border-emerald-300/60 bg-emerald-50" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
           <header className="flex min-w-0 items-start justify-between gap-1.5 sm:gap-3">
-            <div className="min-w-0"><p className="truncate text-[8px] uppercase tracking-wide text-[#6E6B58] sm:text-[10px] sm:tracking-wider">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h3 className="mt-0.5 truncate text-[11px] font-black sm:text-sm" title={order.order_number}>{order.order_number}</h3>{multiRound ? <div className="mt-1 space-y-0.5 text-[9px] text-[#514F42] sm:text-xs">{groups.map((group, gi) => <div key={gi}><p className="text-[8px] font-extrabold uppercase tracking-wide text-[#6E6B58] sm:text-[10px]">{group.label}</p>{group.lines.map((line, index) => <p key={`${line.item_name}-${gi}-${index}`} className={isDone(line) ? "text-red-700 line-through decoration-red-600" : ""}>{line.quantity}× {line.item_name}{line.is_takeaway && <TakeTag />}{isDone(line) && <DoneTag />}</p>)}</div>)}</div> : <p className="mt-1 line-clamp-1 text-[9px] text-[#514F42] sm:line-clamp-2 sm:text-xs">{lines.slice(0, 3).map((line) => `${line.quantity}× ${line.item_name}${line.is_takeaway ? " [TAKEAWAY]" : ""}`).join(" · ")}{lines.length > 3 ? ` · +${lines.length - 3} more` : ""}</p>}</div>
+            <div className="min-w-0"><p className="truncate text-[8px] uppercase tracking-wide text-[#6E6B58] sm:text-[10px] sm:tracking-wider">{placeLabel(tables[order.restaurant_table_id || 0], order.order_type)}</p><h3 className="mt-0.5 truncate text-[11px] font-black sm:text-sm" title={order.order_number}>{order.order_number}</h3>{multiRound ? <div className="mt-1 space-y-0.5 text-[9px] text-[#514F42] sm:text-xs">{groups.map((group, gi) => <div key={gi}><p className="text-[8px] font-extrabold uppercase tracking-wide text-[#6E6B58] sm:text-[10px]">{group.label}</p>{group.lines.map((line, index) => <p key={`${line.item_name}-${gi}-${index}`} className={isDone(line) ? "text-red-700 line-through decoration-red-600" : ""}>{line.quantity}× {line.item_name}{line.is_takeaway && <TakeTag />}{isDone(line) && <DoneTag />}</p>)}</div>)}</div> : <p className="mt-1 line-clamp-1 text-[9px] text-[#514F42] sm:line-clamp-2 sm:text-xs">{lines.slice(0, 3).map((line) => `${line.quantity}× ${line.item_name}${line.is_takeaway ? " [TAKEAWAY]" : ""}`).join(" · ")}{lines.length > 3 ? ` · +${lines.length - 3} more` : ""}</p>}</div>
             <div className="shrink-0 text-right"><span className="rounded-full bg-[#596333]/15 px-1.5 py-0.5 text-[8px] font-bold sm:px-2.5 sm:py-1 sm:text-[10px]">{order.status}</span>{order.status === "Preparing" && <p className="mt-1 font-mono text-xs font-black text-emerald-800 sm:text-sm">{timeLeft ?? "--:--"}</p>}</div>
           </header>
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1 sm:mt-3 sm:gap-2">
@@ -396,7 +404,7 @@ export default function KitchenDisplay() {
       }
         return <article key={order.id} className={`min-w-0 rounded-xl border p-2 shadow-lg sm:rounded-3xl sm:p-4 ${order.status === "Ready" ? "border-emerald-300/60 bg-emerald-50" : "border-[#596333]/30 bg-[#FCFAF2]"}`}>
         <header className="flex min-w-0 items-start justify-between gap-2">
-          <div className="min-w-0 flex-1"><p className="truncate text-[9px] uppercase tracking-wide text-[#6E6B58] sm:text-xs sm:tracking-[.18em]">{tableLabel(tables[order.restaurant_table_id || 0])}</p><h2 className="mt-0.5 truncate text-sm font-black sm:mt-1 sm:text-xl" title={order.order_number}>{order.order_number}</h2></div>
+          <div className="min-w-0 flex-1"><p className="truncate text-[9px] uppercase tracking-wide text-[#6E6B58] sm:text-xs sm:tracking-[.18em]">{placeLabel(tables[order.restaurant_table_id || 0], order.order_type)}</p><h2 className="mt-0.5 truncate text-sm font-black sm:mt-1 sm:text-xl" title={order.order_number}>{order.order_number}</h2></div>
           <div className="shrink-0 text-right"><span className="whitespace-nowrap rounded-full bg-[#596333]/35 px-1.5 py-0.5 text-[8px] font-bold sm:px-3 sm:py-1 sm:text-xs">{order.status}</span>
             {order.status === "Ready" ? <p className="mt-1 text-[10px] font-bold text-emerald-800 sm:mt-2 sm:text-sm">Ready</p> : timeLeft !== null ? <p className="mt-1 font-mono text-sm font-black text-emerald-800 sm:mt-2 sm:text-lg">{timeLeft}</p> : <p className="mt-1 text-[9px] font-semibold text-[#6E6B58] sm:mt-2 sm:text-xs">Timer not started</p>}
           </div>

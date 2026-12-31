@@ -11,7 +11,7 @@ import { initializeNotificationPreferencesForDocument, KITCHEN_VOICE_ANNOUNCEMEN
 import { showDesktopOrderNotification } from "@/lib/order-notifications";
 import type { AppRole } from "@/lib/app-roles";
 
-type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; table_session_id: string | null; created_at: string };
+type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; table_session_id: string | null; created_at: string; order_type?: string | null };
 type KitchenItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number; created_at?: string | null; is_takeaway?: boolean };
 type Notice = { id: string; title: string; message: string };
 type ArrivalRound = { label: string; items: KitchenItem[] };
@@ -50,6 +50,13 @@ function playBellOnContext(context: AudioContext) {
     oscillator.start(start);
     oscillator.stop(start + 0.42);
   });
+}
+
+function placeLabel(name: string | null | undefined, orderType?: string | null) {
+  if (name?.trim()) return `${tableLabel(name)} dine in`;
+  if (orderType === "Takeaway") return "Takeaway";
+  if (orderType === "Delivery") return "Delivery";
+  return tableLabel(name);
 }
 
 function speak(text: string) {
@@ -128,7 +135,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         const [orderResult, tableResult] = await Promise.all([
           role === "kitchen"
             ? supabase.rpc("kitchen_orders_for_app")
-            : supabase.from("orders").select("id, order_number, status, restaurant_table_id, table_session_id, created_at").in("status", ["Pending", "Preparing", "Ready", "Completed"]).order("created_at", { ascending: false }).limit(120),
+            : supabase.from("orders").select("id, order_number, status, restaurant_table_id, table_session_id, created_at, order_type").in("status", ["Pending", "Preparing", "Ready", "Completed"]).order("created_at", { ascending: false }).limit(120),
           supabase.from("restaurant_tables").select("id, table_number"),
         ]);
         if (!active || orderResult.error || tableResult.error) return;
@@ -230,7 +237,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
                 announcedRoundsRef.current.set(Number(order.id), new Set(orderRounds));
               }
             } else {
-              const isAdditional = announcedItems.length > 0 || sessionWasAnnounced;
+              const isAdditional = (!isNew && announcedItems.length > 0) || sessionWasAnnounced;
               arrivals.push({
                 order,
                 items: announcedItems.length ? announcedItems : orderItemsAll,
@@ -269,7 +276,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
             ? rounds.map((round) => `${round.label}: ${round.items.map((item) => `${item.quantity}× ${item.item_name}${item.is_takeaway ? " (TAKEAWAY)" : ""}`).join(", ")}`).join(" · ")
             : orderItems.map((item) => `${item.quantity}× ${item.item_name}${item.is_takeaway ? " (TAKEAWAY)" : ""}`).join(", ");
           const title = isAdditional ? "Additional items for kitchen" : "New order for kitchen";
-          return { id: `${order.id}-${Date.now()}-${index}`, title, message: `${tableLabel(table)} · ${itemText || order.order_number}` };
+          return { id: `${order.id}-${Date.now()}-${index}`, title, message: `${placeLabel(table, order.order_type)} · ${itemText || order.order_number}` };
         });
         setNotices((current) => [...current, ...newNotices].slice(-3));
         for (const notice of newNotices) showDesktopOrderNotification(notice.title, notice.message);
@@ -279,13 +286,13 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
           for (const { order, items: orderItems, isAdditional, rounds } of arrivalsToAnnounce) {
             const table = tableNames.get(Number(order.restaurant_table_id)) || null;
             if (rounds) {
-              speak(rounds.map((round) => `${round.label} for ${tableLabel(table)}: ${itemsSpeech(round.items)}.`).join(" "));
+              speak(rounds.map((round) => `${round.label} for ${placeLabel(table, order.order_type)}: ${itemsSpeech(round.items)}.`).join(" "));
               continue;
             }
             const itemText = itemsSpeech(orderItems);
             speak(isAdditional
-              ? `Additional items for ${tableLabel(table)}: ${itemText}.`
-              : `New order for ${tableLabel(table)}: ${itemText}.`);
+              ? `Additional items for ${placeLabel(table, order.order_type)}: ${itemText}.`
+              : `New order for ${placeLabel(table, order.order_type)}: ${itemText}.`);
           }
         }
       } catch {
