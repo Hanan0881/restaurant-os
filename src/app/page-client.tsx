@@ -7,7 +7,7 @@ import {
   faSackDollar,
   faCartShopping,
   faChartPie,
-  faUsers,
+  faCoins,
   faMagnifyingGlass,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase-browser";
@@ -111,9 +111,10 @@ export default function Dashboard() {
   >([]);
   const [stats, setStats] = useState([
     { title: "Total Revenue", value: "—", icon: faSackDollar, note: "" },
+    { title: "Profit", value: "—", icon: faCoins, note: "" },
     { title: "Total Orders", value: "—", icon: faCartShopping, note: "" },
     { title: "Average Order", value: "—", icon: faChartPie, note: "" },
-    { title: "Total Customers", value: "—", icon: faUsers, note: "" },
+    
   ]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -154,21 +155,13 @@ export default function Dashboard() {
       const orderRows = (data || []) as OrderRow[];
       const paidOrders = orderRows.filter((order) => order.payment_status === "Paid" && order.status !== "Cancelled");
       const revenue = paidOrders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
-      const uniqueCustomers = new Set(
-        orderRows
-          .filter((order) => order.status !== "Cancelled")
-          .map((order) => order.customer_id
-            ? `id:${order.customer_id}`
-            : order.customer_phone?.trim()
-              ? `phone:${order.customer_phone.trim()}`
-              : order.customer_name.trim().toLowerCase())
-          .filter((key) => key !== "walk-in customer")
-      );
+      
       setStats([
         { title: "Total Revenue", value: money(revenue), icon: faSackDollar, note: `paid · ${period.toLowerCase()}` },
+        { title: "Profit", value: "—", icon: faCoins, note: `gross profit · paid · ${period.toLowerCase()}` },
         { title: "Total Orders", value: String(orderRows.length), icon: faCartShopping, note: period },
         { title: "Average Order", value: money(paidOrders.length ? revenue / paidOrders.length : 0), icon: faChartPie, note: "paid orders" },
-        { title: "Total Customers", value: String(uniqueCustomers.size), icon: faUsers, note: period },
+        
       ]);
       setStatsLoading(false);
 
@@ -207,7 +200,7 @@ export default function Dashboard() {
         .select("id, item_name, unit, quantity, minimum_quantity")
         .order("item_name");
       const itemsQuery = orderIds.length
-        ? supabase.from("order_items").select("order_id, item_name, quantity, unit_price").in("order_id", orderIds)
+        ? supabase.from("order_items").select("order_id, menu_item_id, deal_id, item_name, quantity, unit_price").in("order_id", orderIds)
         : Promise.resolve({ data: [], error: null });
       void stockQuery.then(({ data: stockData, error: stockError }) => {
         if (!active) return;
@@ -224,6 +217,28 @@ export default function Dashboard() {
       if (!active) return;
       if (itemError) setError(itemError.message);
       const itemRows = (itemData || []) as OrderItemRow[];
+
+      const profitRows = itemRows as unknown as { order_id: number; menu_item_id: number | null; item_name: string; quantity: number; unit_price: number }[];
+      void supabase.rpc("restaurant_recipe_costing_report").then(({ data: costData, error: costError }) => {
+        if (!active || costError) return;
+        const costs = new Map<string, number>();
+        ((costData || []) as { menu_item_id: number; variant_size: string | null; recipe_cost: number | string | null; cost_complete: boolean | null }[]).forEach((row) => {
+          if (row.cost_complete === false || row.recipe_cost === null || row.recipe_cost === undefined) return;
+          costs.set(`${row.menu_item_id}|${row.variant_size || "Standard"}`, Number(row.recipe_cost));
+        });
+        const paidIds = new Set(paidOrders.map((order) => order.id));
+        let profit = 0;
+        profitRows.forEach((row) => {
+          if (!paidIds.has(row.order_id) || row.menu_item_id === null || row.menu_item_id === undefined) return;
+          const size = /\((Small|Medium|Large|XL)\)\s*$/.exec(row.item_name)?.[1];
+          const cost = size
+            ? costs.get(`${row.menu_item_id}|${size}`)
+            : (costs.get(`${row.menu_item_id}|Standard`) ?? costs.get(`${row.menu_item_id}|Small`));
+          if (cost === undefined) return;
+          profit += (Number(row.unit_price || 0) - cost) * Number(row.quantity || 0);
+        });
+        setStats((current) => current.map((stat) => (stat.title === "Profit" ? { ...stat, value: money(profit) } : stat)));
+      });
 
       const itemCounts = new Map<number, number>();
       const popular = new Map<string, { quantity: number; value: number }>();
