@@ -608,7 +608,7 @@ export default function MenuPage() {
                 const subtotal = lines.reduce((sum, entry) => sum + entry.item.price * entry.line.quantity, 0);
                 return <article key={deal.id} className="overflow-hidden rounded-2xl border border-[#9f1d48]/15 bg-[#FCFAF2] shadow-sm">
                   <div className="relative h-36 bg-[#F5DDE6]">{deal.image_url ? <img src={deal.image_url} alt={`${deal.name} deal`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm font-semibold text-[#9f1d48]/65">No deal picture</div>}{deal.discount_percentage > 0 && <span className="absolute left-3 top-3 rounded-full bg-[#A8392D] px-3 py-1 text-xs font-extrabold text-white shadow">{deal.discount_percentage}% OFF</span>}</div>
-                  <div className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h4 className="truncate text-base font-bold">{deal.name}</h4><p className="mt-2 text-sm text-[#514F42]">{lines.map(({ line, item }) => `${line.quantity}× ${item.name}`).join(" · ") || "No items"}</p></div><button type="button" role="switch" aria-checked={deal.available} aria-label={`${deal.name} availability`} onClick={() => void toggleDealAvailability(deal)} className="inline-flex shrink-0 items-center gap-1.5"><span className={`relative h-5 w-9 rounded-full transition-colors ${deal.available ? "bg-green-600" : "bg-red-500/70"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${deal.available ? "left-[18px]" : "left-0.5"}`} /></span><span className={`text-[10px] font-bold ${deal.available ? "text-emerald-800" : "text-red-700"}`}>{deal.available ? "Available" : "Sold out"}</span></button></div>
+                  <div className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h4 className="truncate text-base font-bold">{deal.name}</h4><p className="mt-2 text-sm text-[#514F42]">{lines.map(({ line, item }) => `${line.quantity}× ${item.name}`).join(" · ") || "No items"}</p></div><button type="button" role="switch" aria-checked={deal.available} aria-label={`${deal.name} availability`} onClick={() => void toggleDealAvailability(deal)} style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", flex: "none" }}><span aria-hidden="true" style={{ position: "relative", display: "inline-block", flex: "none", width: 36, height: 20, borderRadius: 9999, background: deal.available ? "#16a34a" : "rgba(239,68,68,.7)", transition: "background .2s" }}><span style={{ position: "absolute", top: 2, left: deal.available ? 18 : 2, width: 16, height: 16, borderRadius: 9999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "left .2s" }} /></span><span className={`text-[10px] font-bold ${deal.available ? "text-emerald-800" : "text-red-700"}`}>{deal.available ? "Available" : "Sold out"}</span></button></div>
                     <div className="mt-3 flex items-baseline gap-2 text-sm">{deal.discount_percentage > 0 && <span className="text-xs text-[#6A695A] line-through">Rs. {subtotal.toLocaleString()}</span>}<span className="font-extrabold text-[#5e0d28]">Rs. {priceAfterDiscount(subtotal, deal.discount_percentage).toLocaleString()}</span></div>
                     <div className="mt-4 flex gap-2"><button type="button" onClick={() => openEditDealForm(deal)} className="flex-1 rounded-lg bg-[#9f1d48]/10 px-3 py-2 text-xs font-bold text-[#5e0d28] hover:bg-[#9f1d48]/15">Edit deal</button><button type="button" onClick={() => void deleteDeal(deal.id)} className="rounded-lg bg-red-100 px-3 py-2 text-xs font-bold text-red-800 hover:bg-red-200">Delete</button></div>
                   </div>
@@ -649,19 +649,7 @@ export default function MenuPage() {
                       </td>
 
                       <td className="p-4">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={item.available}
-                          aria-label={`${item.name} availability`}
-                          onClick={() => toggleAvailability(item)}
-                          className="inline-flex items-center gap-2"
-                        >
-                          <span className={`relative h-6 w-11 rounded-full transition-colors ${item.available ? "bg-green-600" : "bg-red-500/70"}`}>
-                            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${item.available ? "left-[22px]" : "left-0.5"}`} />
-                          </span>
-                          <span className={`text-xs font-semibold ${item.available ? "text-green-800" : "text-red-700"}`}>{item.available ? "Available" : "Sold out"}</span>
-                        </button>
+                        <button type="button" role="switch" aria-checked={item.available} aria-label={`${item.name} availability`} onClick={() => toggleAvailability(item)} style={{ display: "inline-flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}><span aria-hidden="true" style={{ position: "relative", display: "inline-block", flex: "none", width: 44, height: 24, borderRadius: 9999, background: item.available ? "#16a34a" : "rgba(239,68,68,.7)", transition: "background .2s" }}><span style={{ position: "absolute", top: 2, left: item.available ? 22 : 2, width: 20, height: 20, borderRadius: 9999, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "left .2s" }} /></span><span className={`text-xs font-semibold ${item.available ? "text-green-800" : "text-red-700"}`}>{item.available ? "Available" : "Sold out"}</span></button>
                       </td>
 
                       <td className="p-4">
