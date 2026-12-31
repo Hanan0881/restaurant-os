@@ -26,7 +26,7 @@ export default function CustomersPage() {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(""); const [visibleCount, setVisibleCount] = useState(20);
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);
@@ -168,7 +168,7 @@ export default function CustomersPage() {
         <div className="mb-5">
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setVisibleCount(20); }}
             placeholder="Search customers by name, phone or email..."
             className="w-full rounded-xl border border-[#414923] bg-[#FCFAF2] p-4 outline-none"
           />
@@ -187,7 +187,7 @@ export default function CustomersPage() {
             </thead>
 
             <tbody>
-              {filtered.map((customer) => (
+              {filtered.slice(0, visibleCount).map((customer) => (
                 <tr key={customer.id} className="ros-hover-shine-row border-b border-[#414923]/50 transition-colors hover:bg-white/45">
                   <td className="p-5">
                     <p className="font-semibold">{customer.full_name}</p>
@@ -219,9 +219,7 @@ export default function CustomersPage() {
                 </tr>
               )}
               {loading && <tr><td colSpan={5} className="p-8 text-center text-[#6A695A]">Loading customers…</td></tr>}
-            </tbody>
-          </table>
-        </div>
+            </tbody></table></div>{filtered.length > visibleCount && (<div className="mt-4 text-center"><button type="button" onClick={() => setVisibleCount((count) => count + 20)} className="rounded-xl border border-[#414923] px-5 py-2.5 text-sm font-semibold hover:bg-[#E7E1D0]">See more ({filtered.length - visibleCount} remaining)</button></div>)}
       </div>
     </main>
   );

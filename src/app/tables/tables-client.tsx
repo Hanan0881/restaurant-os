@@ -340,36 +340,7 @@ export default function TablesPage() {
       </section>
       {isWaiter && <MyTables tables={tables} />}
       {isAdmin && <WaiterAssignments tables={tables} />}
-                  {isAdmin && (
-              <section className="rounded-3xl border border-[#596333]/25 bg-[#EEE8D8] p-4 sm:p-5">
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                  <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">Table setup</p><h2 className="mt-1 text-lg font-black">QR menu cards</h2></div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {["All", "Available", "Occupied", "Reserved"].map((status) => (
-                      <button key={status} onClick={() => setFilter(status)} className={"rounded-full px-2.5 py-1.5 text-[10px] font-bold " + (filter === status ? "bg-[#596333] text-white" : "bg-[#F7F3E8] text-[#514F42]")}>{status}</button>
-                    ))}
-                  </div>
-                </div>
-                {filtered.length === 0 ? (
-                  <p className="rounded-2xl bg-[#F7F3E8] p-6 text-center text-sm text-[#6E6B58]">No tables in this group.</p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {filtered.map((table) => (
-                      <article key={table.id} className="flex min-h-36 min-w-0 flex-col justify-between rounded-2xl border border-[#596333]/20 bg-[#F7F3E8] p-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-black">{table.table_number}</p>
-                          <p className="mt-1 truncate text-[10px] text-[#6A695A]">{table.capacity} seats · {table.status}</p>
-                        </div>
-                        <div className="mt-2 grid gap-1.5">
-                          <a href={"/api/guest/start?token=" + table.qr_token + "&preview=1"} target="_blank" rel="noreferrer" className="rounded-lg bg-[#748044] px-2 py-2 text-center text-[10px] font-bold text-white">Preview menu</a>
-                          <button onClick={() => void downloadQr(table)} className="rounded-lg border border-[#748044]/45 px-2 py-2 text-[10px] font-bold text-[#596333]">Download QR</button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
+                  
       </div>
       <div className="min-w-0 space-y-5">
       <section className="rounded-3xl border border-[#596333]/25 bg-[#EEE8D8] p-4 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6E6B58]">Guest support</p><h2 className="mt-1 text-xl font-black">Help requests</h2></div><div className="flex items-center gap-2"><button type="button" onClick={() => void toggleRequestSound()} aria-pressed={requestSoundEnabled} aria-label={requestSoundEnabled ? "Turn guest request sound off" : "Turn guest request sound on"} title={requestSoundEnabled ? "Guest request sound on · click to turn off" : "Guest request sound off · click to turn on"} className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition ${requestSoundEnabled ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-800" : "border-white/10 bg-[#F7F3E8] text-[#6E6B58]"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={`h-5 w-5 ${requestSoundEnabled ? "bell-ring" : ""}`}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />{!requestSoundEnabled && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}</svg>{newRequestCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-400 px-1 text-[10px] font-black text-[#F7F3E8]">{newRequestCount}</span>}</button><span className="rounded-full bg-[#748044]/30 px-3 py-1.5 text-sm font-black">{activeRequests.length}</span></div></div>{activeRequests.length === 0 ? <div className="rounded-2xl bg-[#F7F3E8] p-8 text-center text-sm text-[#6E6B58]">No open requests</div> : <div className="space-y-3">{activeRequests.map((request) => <article key={request.id} className="rounded-2xl border border-[#596333]/25 bg-[#F7F3E8] p-4"><div className="flex items-start justify-between gap-2"><div><p className="text-xs uppercase tracking-widest text-[#6E6B58]">{tables.find((t) => t.id === request.restaurant_table_id)?.table_number || "Table"}</p><p className="mt-1 font-extrabold">{requestLabel(request.request_type)}</p><p className="mt-1 text-xs text-[#6A695A]">{new Date(request.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {request.status}</p></div><div className="flex gap-2">{request.status === "Open" && <button onClick={() => void resolveRequest(request, "Assigned")} className="rounded-lg bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-800">Take</button>}<button onClick={() => void resolveRequest(request, "Done")} className="rounded-lg bg-emerald-300/10 px-3 py-2 text-xs font-bold text-emerald-800">Done</button></div></div></article>)}</div>}</section>
@@ -411,6 +382,7 @@ export default function TablesPage() {
                 <p className="mt-3 text-[10px] text-[#6E6B58]">The QR contains the Wi-Fi password. Share or print it only for your guests.</p>
               </section>
             )}
+{isAdmin && (<section className="rounded-3xl border border-[#596333]/25 bg-[#EEE8D8] p-3 sm:p-4"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#6E6B58]">Table setup</p><h2 className="text-base font-black">QR menu cards</h2></div><div className="flex flex-wrap gap-1">{["All", "Available", "Occupied", "Reserved"].map((status) => (<button key={status} onClick={() => setFilter(status)} className={"rounded-full px-2 py-1 text-[10px] font-bold " + (filter === status ? "bg-[#596333] text-white" : "bg-[#F7F3E8] text-[#514F42]")}>{status}</button>))}</div></div>{filtered.length === 0 ? (<p className="rounded-xl bg-[#F7F3E8] p-4 text-center text-xs text-[#6E6B58]">No tables in this group.</p>) : (<div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">{filtered.map((table) => (<article key={table.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#596333]/20 bg-[#F7F3E8] px-2.5 py-1.5"><div className="min-w-0"><p className="truncate text-xs font-black">{table.table_number}</p><p className="truncate text-[10px] text-[#6A695A]">{table.capacity} seats - {table.status}</p></div><div className="flex shrink-0 gap-1"><a href={"/api/guest/start?token=" + table.qr_token + "&preview=1"} target="_blank" rel="noreferrer" className="rounded-md bg-[#748044] px-2 py-1 text-[10px] font-bold text-white">Preview</a><button type="button" onClick={() => void downloadQr(table)} className="rounded-md border border-[#748044]/45 px-2 py-1 text-[10px] font-bold text-[#596333]">QR</button></div></article>))}</div>)}</section>)}
       </div>
     </div>
     {selected && canManageStatus && createPortal(

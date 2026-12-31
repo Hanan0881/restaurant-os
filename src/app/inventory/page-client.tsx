@@ -26,7 +26,7 @@ export default function InventoryPage() {
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(false); const [showAllItems, setShowAllItems] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const [form, setForm] = useState({
@@ -312,12 +312,12 @@ export default function InventoryPage() {
                 <th className="p-5">Cost / Unit</th>
                 <th className="p-5">Stock Value</th>
                 <th className="p-5">Status</th>
-                <th className="p-5">Actions</th>
+                <th className="p-5"><div className="flex items-center gap-3"><span>Actions</span>{filteredItems.length > 15 && <button type="button" onClick={() => setShowAllItems((value) => !value)} className="rounded-lg border border-[#414923] px-3 py-1 text-xs font-semibold text-[#28291F] hover:bg-[#E7E1D0]">{showAllItems ? "Show less" : ("See all (" + filteredItems.length + ")")}</button>}</div></th>
               </tr>
             </thead>
 
             <tbody>
-              {filteredItems.map((item) => (
+              {(showAllItems ? filteredItems : filteredItems.slice(0, 15)).map((item) => (
                 <tr
                   key={item.id}
                   className="ros-hover-shine-row border-b border-[#414923]/50 transition-colors hover:bg-white/40"
