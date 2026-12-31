@@ -104,7 +104,10 @@ export default function POSPage() {
   const selectedSizeOptions = selectedSizeProduct ? sizeOptionsFor(selectedSizeProduct) : [];
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
-  const [orderType, setOrderType] = useState("Dine In");
+  const [selType, setSelType] = useState("Dine In");
+  const setOrderType = setSelType;
+  const hasDineItems = cart.some((item) => item.quantity - Math.min(item.takeawayQty ?? 0, item.quantity) > 0);
+  const orderType = selType === "Delivery" ? "Delivery" : hasDineItems ? "Dine In" : selType;
   const [restaurantTables, setRestaurantTables] = useState<RestaurantTable[]>([]);
   const [tableId, setTableId] = useState("");
   const [tablesLoading, setTablesLoading] = useState(true);
@@ -318,12 +321,12 @@ export default function POSPage() {
       if (existing) {
         return current.map((item) =>
           item.product.id === product.id && item.size === size && [...item.modifierOptionIds].sort((a, b) => a - b).join(",") === selectionKey
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: item.quantity + quantity, takeawayQty: (item.takeawayQty ?? 0) + (selType === "Takeaway" ? quantity : 0) }
             : item
         );
       }
 
-      return [...current, { product, quantity, size, unitPrice, modifierOptionIds, modifierSummary }];
+      return [...current, { product, quantity, size, unitPrice, modifierOptionIds, modifierSummary, takeawayQty: selType === "Takeaway" ? quantity : 0 }];
     });
   };
 
@@ -357,7 +360,17 @@ export default function POSPage() {
       current
         .map((item) =>
           item.product.id === id && item.size === size && [...item.modifierOptionIds].sort((a, b) => a - b).join(",") === selectionKey
-            ? { ...item, quantity: item.quantity + change }
+            ? (() => {
+              const q = item.quantity + change;
+              let t = item.takeawayQty ?? 0;
+              if (selType !== "Delivery") {
+                const dine = item.quantity - t;
+                if (change > 0) { if (selType === "Takeaway") t += change; }
+                else if (selType === "Takeaway") { if (t > 0) t += change; }
+                else if (dine <= 0) t += change;
+              }
+              return { ...item, quantity: q, takeawayQty: Math.max(0, Math.min(t, q)) };
+            })()
             : item
         )
         .filter((item) => item.quantity > 0)
@@ -781,9 +794,9 @@ export default function POSPage() {
                   {["Dine In", "Takeaway", "Delivery"].map((type) => (
                     <button
                       key={type}
-                      onClick={() => setOrderType(type)}
+                      onClick={() => setSelType(type)}
                       className={`ros-hover-shine rounded-lg border px-2 py-3 text-xs font-semibold ${
-                        orderType === type
+                        selType === type
                           ? "border-[#99A269] bg-[#596333]/50 text-[var(--theme-button-text)]"
                           : "border-[#596333]/25 bg-[#F7F3E8] text-[#6E6B58]/65"
                       }`}
