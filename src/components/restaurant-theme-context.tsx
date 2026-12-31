@@ -166,7 +166,16 @@ export function RestaurantThemeProvider({ children }: { children: ReactNode }) {
       }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
       root.style.colorScheme = luminance < 0.42 ? "dark" : "light";
     }
-  }, [activeTheme, initialized, guestRoute]);
+    root.dataset.themeReady = tenantReady ? "1" : "0";
+    if (tenantReady && lastUserId.current) {
+      try {
+        const colors = JSON.stringify({ button: activeTheme.button, buttonText: activeTheme.buttonText });
+        localStorage.setItem("ros-login-theme-v1:" + lastUserId.current, colors);
+        localStorage.setItem("ros-login-theme-v1:last", colors);
+      } catch { /* Storage may be unavailable. */ }
+    }
+    window.dispatchEvent(new Event("ros-theme-applied"));
+  }, [activeTheme, initialized, guestRoute, tenantReady]);
 
   const persistSharedTheme = useCallback(async (targetRestaurantId: string, selected: RestaurantTheme) => {
     try {

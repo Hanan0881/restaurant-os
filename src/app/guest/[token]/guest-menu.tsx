@@ -1,5 +1,7 @@
 "use client";
 
+import HoldButton from "@/components/hold-button";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -827,7 +829,7 @@ export default function GuestMenu({ token, sessionToken, initialLayout, sessionE
               </>}
               {locationRequired && cart.length > 0 && <p className="naa-location-note">Your location is checked when you place this table order.</p>}
             </div>
-            {cart.length > 0 && <footer className="cart-footer"><div className="summary-line"><span>Subtotal</span><span>{money(total)}</span></div><div className="summary-line total"><span>Total</span><span>{money(total)}</span></div><button type="button" disabled={submitting} onClick={() => void placeOrder()} className="btn-primary full-width">{submitting ? "Sending…" : `Place Table Order · ${money(total)}`}</button></footer>}
+            {cart.length > 0 && <footer className="cart-footer"><div className="summary-line"><span>Subtotal</span><span>{money(total)}</span></div><div className="summary-line total"><span>Total</span><span>{money(total)}</span></div><HoldButton disabled={submitting} onComplete={() => void placeOrder()} className="btn-primary full-width">{submitting ? "Sending…" : `Hold to Place Order · ${money(total)}`}</HoldButton></footer>}
           </section>
         </div> : null, document.body
       )}

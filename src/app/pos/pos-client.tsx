@@ -1,5 +1,7 @@
 "use client";
 
+import HoldButton from "@/components/hold-button";
+
 import OfflineBills from "@/components/offline-bills";
 import { printBill, queueBill } from "@/lib/offline-bills";
 
@@ -934,14 +936,13 @@ export default function POSPage() {
             {isWaiter && <div className="rounded-xl border border-[#748044]/25 bg-[#EEE8D8] px-3 py-2.5 text-xs text-[#41412F]">
               <span className="font-bold">Ready to send?</span> Confirming sends these items to the kitchen for {restaurantTables.find((table) => String(table.id) === tableId)?.table_number || "the selected table"}.
             </div>}
-            <button
-              onClick={completeOrder}
+            <HoldButton onComplete={completeOrder}
               disabled={cart.length === 0 || saving}
               className={`ros-hover-shine w-full rounded-xl py-4 text-sm font-extrabold text-[var(--theme-button-text)] transition disabled:cursor-not-allowed disabled:opacity-40 ${isWaiter ? "border border-[#414923] bg-gradient-to-r from-[#596333] to-[#748044] shadow-xl shadow-[#596333]/25 ring-2 ring-[#99A269]/30 hover:-translate-y-0.5 hover:shadow-2xl" : "bg-[#596333] shadow-lg hover:bg-[#99A269]"}`}
             >
               {isWaiter && <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" className="mr-2 h-4 w-4" />}
-              {saving ? <><span className="pos-loading-bar" aria-hidden="true" /><span className="pos-spinner" aria-hidden="true" />{isWaiter ? "Sending..." : "Completing..."}</> : isWaiter ? "Confirm & Send to Kitchen" : "Complete Order"}
-            </button>
+              {saving ? <><span className="pos-loading-bar" aria-hidden="true" /><span className="pos-spinner" aria-hidden="true" />{isWaiter ? "Sending..." : "Completing..."}</> : isWaiter ? "Hold to Send to Kitchen" : "Hold to Complete Order"}
+            </HoldButton>
 
             <button
               onClick={() => {

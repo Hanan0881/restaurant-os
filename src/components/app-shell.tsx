@@ -278,7 +278,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppRoleProvider role={profile.role} isSuperAdmin={profile.is_super_admin}>
-      <LoginReveal active={profile.role === "admin"} />
+      <LoginReveal active />
       <WaiterActivityNotifications
         enabled={profile.role === "waiter" || profile.role === "admin" || profile.role === "kitchen"}
         includeOrderNotifications={profile.role === "waiter" || profile.role === "admin"}
