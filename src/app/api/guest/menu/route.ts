@@ -49,7 +49,7 @@ export async function GET(request: Request) {
         .eq("restaurant_id", restaurantId).maybeSingle(),
       supabase.from("restaurant_guest_themes").select("theme_id, custom_theme, layout_id, design_config")
         .eq("restaurant_id", restaurantId).maybeSingle(),
-      supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("restaurant_id", restaurantId).eq("is_available", true).order("name"),
+      supabase.from("menu_deals").select("id, name, discount_percentage, image_url, is_available").eq("restaurant_id", restaurantId).order("name"),
       supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity").eq("restaurant_id", restaurantId),
       supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
       supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").eq("restaurant_id", restaurantId).order("sort_order"),
@@ -85,6 +85,7 @@ export async function GET(request: Request) {
     const menuById = new Map(dealMenuItemsTyped.map((item) => [Number(item.id), item]));
     const deals = dealRowsTyped.flatMap((deal) => {
       const rows = dealItemRowsTyped.filter((row) => Number(row.deal_id) === Number(deal.id));
+      const dealOn = (deal as unknown as { is_available?: boolean }).is_available !== false;
       const bundleItems = rows.flatMap((row) => {
         const item = menuById.get(Number(row.menu_item_id));
         return item ? [{ id: Number(item.id), name: item.name, quantity: Number(row.quantity), price: Number(item.price), is_available: Boolean(item.is_available) }] : [];
@@ -97,7 +98,7 @@ export async function GET(request: Request) {
         description: bundleItems.map((item) => `${item.quantity}× ${item.name}`).join(" · "),
         category: "Deals", price: basePrice, price_medium: null, price_large: null, price_xl: null,
         discount_percentage: Number(deal.discount_percentage || 0), deal_price: dealPrice, image_url: deal.image_url || null,
-        is_available: bundleItems.length === rows.length && bundleItems.every((item) => item.is_available), bundle_items: bundleItems,
+        is_available: dealOn && bundleItems.length === rows.length && bundleItems.every((item) => item.is_available), bundle_items: bundleItems,
       }];
     });
     const assignedGuestTheme = themeRow

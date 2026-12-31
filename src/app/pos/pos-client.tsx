@@ -173,7 +173,7 @@ export default function POSPage() {
             image_url: item.image_url || (item.name?.toLowerCase() === "pizza" ? "https://qaxsytzaooeygymzgidt.supabase.co/storage/v1/object/public/product-images/Pizza%20.png" : null),
           }));
         const [{ data: dealRows }, { data: dealItemRows }, { data: modifierGroups }, { data: modifierOptions }] = await Promise.all([
-          supabase.from("menu_deals").select("id, name, discount_percentage, image_url").eq("is_available", true).order("name"),
+          supabase.from("menu_deals").select("id, name, discount_percentage, image_url, is_available").order("name"),
           supabase.from("menu_deal_items").select("deal_id, menu_item_id, quantity"),
           supabase.from("menu_item_modifier_groups").select("id, menu_item_id, name, selection_mode, required, sort_order").order("sort_order"),
           supabase.from("menu_item_modifier_options").select("id, group_id, name, price_delta, sort_order").order("sort_order"),
@@ -200,7 +200,7 @@ export default function POSPage() {
             discount_percentage: Number(deal.discount_percentage || 0),
             dealPrice,
             description: bundleItems.map((item) => `${item.quantity}× ${item.name}`).join(" · "),
-            image_url: deal.image_url || null, bundleItems,
+            image_url: deal.image_url || null, bundleItems, soldOut: deal.is_available === false,
           }];
         });
         const allProducts = [...menuProducts, ...deals]; setProducts(allProducts); try { localStorage.setItem("ros-pos-menu-v1", JSON.stringify(allProducts)); } catch {}
