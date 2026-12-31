@@ -37,6 +37,7 @@ type Product = {
   dealId?: number;
   bundleItems?: { id: number; name: string; quantity: number; price: number }[];
   modifierGroups?: ModifierGroup[];
+  soldOut?: boolean;
 };
 type ModifierGroup = { id: number; name: string; selection_mode: "single" | "multiple"; required: boolean; options: { id: number; name: string; price_delta: number }[] };
 
@@ -154,7 +155,6 @@ export default function POSPage() {
       const { data, error } = await supabase
         .from("menu_items")
         .select("*")
-        .eq("is_available", true)
         .order("name");
 
       if (error) {
@@ -168,7 +168,7 @@ export default function POSPage() {
             price_medium: Number(item.price_medium ?? 0),
             price_large: Number(item.price_large ?? 0),
             price_xl: Number(item.price_xl ?? 0),
-            discount_percentage: Number(item.discount_percentage || 0),
+            discount_percentage: Number(item.discount_percentage || 0), soldOut: item.is_available === false,
             description: item.description || "",
             image_url: item.image_url || (item.name?.toLowerCase() === "pizza" ? "https://qaxsytzaooeygymzgidt.supabase.co/storage/v1/object/public/product-images/Pizza%20.png" : null),
           }));
@@ -191,7 +191,7 @@ export default function POSPage() {
             const component = menuById.get(Number(row.menu_item_id));
             return component ? [{ id: component.id, name: component.name, quantity: Number(row.quantity), price: component.price }] : [];
           });
-          if (!bundleItems.length || bundleItems.length !== rows.length) return [];
+          if (!bundleItems.length || bundleItems.length !== rows.length || bundleItems.some((item) => menuById.get(item.id)?.soldOut)) return [];
           const dealPrice = bundleItems.reduce((sum, item) => sum + priceAfterDiscount(item.price, Number(deal.discount_percentage || 0)) * item.quantity, 0);
           return [{
             id: -Number(deal.id), dealId: Number(deal.id), name: deal.name, category: "Deals",
@@ -259,7 +259,7 @@ export default function POSPage() {
       .includes(search.toLowerCase());
 
     return matchesCategory && matchesSearch;
-  });
+  }).sort((a, b) => Number(Boolean(a.soldOut)) - Number(Boolean(b.soldOut)));
 
   useEffect(() => {
     const grid = productGridRef.current;
@@ -310,6 +310,7 @@ export default function POSPage() {
     modifierSummary = "",
     quantity = 1
   ) => {
+    if (product.soldOut) { setError(`${product.name} is sold out.`); return; }
     setError("");
     setConfirmation(null);
     flyToCart(sourceElement, product.image_url, product.name);
@@ -653,8 +654,8 @@ export default function POSPage() {
                 <article
                   key={product.id}
                   data-pos-menu-card
-                  onClick={() => openProductCustomizer(product)}
-                  className="ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl"
+                  onClick={() => { if (!product.soldOut) openProductCustomizer(product); }}
+                  className={`ros-hover-shine group h-full overflow-hidden rounded-2xl border border-[#596333]/25 bg-[#FCFAF2] text-left transition hover:-translate-y-1 hover:border-[#99A269]/60 hover:shadow-xl ${product.soldOut ? "opacity-70" : ""}`}
                   style={{ minHeight: "var(--pos-menu-card-height, auto)" }}
                 >
                   <div className="pos-product-image relative -mx-px -mt-px h-28 overflow-hidden bg-gradient-to-br from-[#596333]/35 to-[#F7F3E8] sm:h-32 lg:h-28 2xl:h-32">
@@ -668,6 +669,7 @@ export default function POSPage() {
                     ) : (
                       <FontAwesomeIcon icon={faBurger} aria-hidden="true" className="h-12 w-12 text-[#6E6B58]" />
                     )}
+                    {product.soldOut && (<span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-[#A8392D] py-1 text-center text-[11px] font-extrabold uppercase tracking-wide text-white">Sold out</span>)}
                     {product.discount_percentage > 0 && (
                       <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-full bg-[#A8392D] px-2.5 py-1 text-[10px] font-extrabold text-white shadow-md sm:text-xs">
                         {product.discount_percentage}% OFF
@@ -702,7 +704,7 @@ export default function POSPage() {
                       <span className="text-xs text-[#6E6B58]/60">
                         {product.category}
                       </span>
-                      <button type="button" onClick={(event) => {
+                      <button type="button" disabled={product.soldOut} onClick={(event) => {
                         event.stopPropagation();
                         const pending = pendingCustomizations[product.id];
                         const card = event.currentTarget.closest<HTMLElement>("[data-pos-menu-card]");
@@ -717,8 +719,8 @@ export default function POSPage() {
                         }
                         addToCart(product, pending.size, pending.price, source, pending.optionIds, pending.summary, pending.quantity);
                         setPendingCustomizations((current) => { const next = { ...current }; delete next[product.id]; return next; });
-                      }} className="pos-add-button rounded-lg px-3 py-1.5 text-xs font-semibold transition group-hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                        {pendingCustomizations[product.id] ? "+ Add selected" : "+ Add"}
+                      }} className="pos-add-button disabled:cursor-not-allowed disabled:opacity-60 rounded-lg px-3 py-1.5 text-xs font-semibold transition group-hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        {product.soldOut ? "Sold out" : pendingCustomizations[product.id] ? "+ Add selected" : "+ Add"}
                       </button>
                     </div>
                   </div>
