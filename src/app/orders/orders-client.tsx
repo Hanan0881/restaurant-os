@@ -848,14 +848,25 @@ export default function OrdersPage() {
   useEffect(() => {
     loadData();
 
-    // Kitchen orders are loaded through a restricted RPC that intentionally
-    // avoids exposing customer and payment details through Realtime payloads.
-    // Refresh that feed periodically so newly placed orders still appear promptly.
-    const kitchenRefresh = isKitchen
+    // Keep waiter and kitchen order lists synchronized with new guest orders.
+    const orderRefresh = (isWaiter || isKitchen)
       ? window.setInterval(() => {
           void loadData(false);
         }, 5000)
       : null;
+
+    // Refresh when the PWA returns to the foreground or reconnects.
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void loadData(false);
+      }
+    };
+    const handleOnline = () => {
+      void loadData(false);
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", handleOnline);
 
     const channel = supabase
       .channel("orders-live-notifications")
@@ -891,10 +902,12 @@ export default function OrdersPage() {
       .subscribe();
 
     return () => {
-      if (kitchenRefresh !== null) window.clearInterval(kitchenRefresh);
+      if (orderRefresh !== null) window.clearInterval(orderRefresh);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", handleOnline);
       void supabase.removeChannel(channel);
     };
-  }, [isKitchen, isCashier]);
+  }, [isKitchen, isWaiter, isCashier, isAdmin, supabase]);
 
   const subtotal = cart.reduce(
     (sum, item) => sum + item.unit_price * item.quantity,
