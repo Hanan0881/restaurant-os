@@ -292,9 +292,9 @@ export default function GuestMenuDesignStudio() {
           <div className="guest-menu-studio-settings mt-4">
           <div className="space-y-3">
             <BrandingEditor design={editableDesign} theme={selectedLayoutTheme} updateBrand={updateBrand} updateColors={updateColors} updateDesign={update} uploadImage={uploadImage} uploading={uploading} items={items} />
-            <BannerEditor design={editableDesign} layoutName={selectedLayoutName} update={update} uploadImage={uploadImage} uploading={uploading} categories={items.map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} />
-            <CategoryEditor design={editableDesign} update={update} categories={[...menuCategories, ...items.map((item) => item.category)].filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
-            <ProductEditor design={editableDesign} items={items} updateProductOverride={updateProductOverride} update={update} uploadImage={uploadImage} uploading={uploading} />
+            <BannerEditor design={editableDesign} layoutName={selectedLayoutName} update={update} uploadImage={uploadImage} uploading={uploading} categories={items.filter((item) => !item.deal_id).map((item) => item.category).filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} />
+            <CategoryEditor design={editableDesign} update={update} categories={[...menuCategories, ...items.filter((item) => !item.deal_id).map((item) => item.category)].filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)} uploadImage={uploadImage} uploading={uploading} />
+            <ProductEditor design={editableDesign} items={items.filter((item) => !item.deal_id)} updateProductOverride={updateProductOverride} update={update} uploadImage={uploadImage} uploading={uploading} />
             <VisualEditor design={editableDesign} layoutId={layoutId} updateColors={updateColors} updateAppearance={updateAppearance} theme={selectedLayoutTheme} themeOptions={themeOptions} update={update} />
           </div>
           {uploadError && <p role="alert" className="mt-3 text-sm text-red-700">{uploadError}</p>}

@@ -1658,3 +1658,20 @@ body:has(.next-age-agency-menu:not(.naa-preview)) > .ros-global-background { dis
 .naa-filter-sheet .filter-chip { background: #f1f1f3; color: #111113; border: 1px solid rgba(17,17,19,.12); }
 .naa-filter-sheet .filter-chip.active { background: #0f0f10; color: #fff; border-color: #0f0f10; }
 .naa-filter-sheet .btn-secondary { background: #f1f1f3; color: #111113; }
+
+/* Deal card: full-width horizontal card (spans the whole product row). */
+.next-age-agency-menu .naa-deal-card{grid-column:1/-1;display:flex;align-items:stretch;gap:14px;position:relative;overflow:hidden;padding:12px;border-radius:var(--naa-product-radius,var(--radius-card,22px));background:linear-gradient(135deg,color-mix(in srgb,var(--accent-orange,#e8541e) 14%,var(--bg-card,#fff)),var(--bg-card,#fff) 62%);border:1px solid color-mix(in srgb,var(--accent-orange,#e8541e) 30%,var(--border-card,rgba(17,17,19,.08)));box-shadow:var(--naa-product-shadow,0 8px 22px rgba(17,17,19,.1))}
+.next-age-agency-menu .naa-deal-open{display:flex;flex:1;min-width:0;align-items:center;gap:14px;padding:0;border:0;background:none;text-align:left;color:inherit;cursor:pointer}
+.next-age-agency-menu .naa-deal-media{flex:0 0 38%;max-width:200px;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:rgba(17,17,19,.06);display:grid;place-items:center}
+.next-age-agency-menu .naa-deal-media img{width:100%;height:100%;object-fit:cover;display:block}
+.next-age-agency-menu .naa-deal-media-fallback{font-size:34px;font-weight:800;color:var(--accent-orange,#e8541e)}
+.next-age-agency-menu .naa-deal-copy{display:flex;flex-direction:column;gap:5px;min-width:0}
+.next-age-agency-menu .naa-deal-tag{align-self:flex-start;padding:3px 9px;border-radius:999px;background:var(--accent-orange,#e8541e);color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.next-age-agency-menu .naa-deal-title{font-size:16px;font-weight:800;color:var(--text-dark,#111113);line-height:1.2}
+.next-age-agency-menu .naa-deal-items{font-size:12px;line-height:1.4;color:var(--text-muted,#6b6b72);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.next-age-agency-menu .naa-deal-bottom{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:8px;flex:0 0 auto}
+.next-age-agency-menu .naa-deal-prices{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.next-age-agency-menu .naa-deal-old{font-size:11px;text-decoration:line-through;color:var(--text-muted,#6b6b72)}
+.next-age-agency-menu .naa-deal-price{font-size:17px;font-weight:800;color:var(--naa-price-text,var(--text-dark,#111113))}
+
+.next-age-agency-menu .naa-deal-open{font:inherit}

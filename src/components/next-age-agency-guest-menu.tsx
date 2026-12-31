@@ -52,12 +52,12 @@ export default function NextAgeAgencyGuestMenu({
       const mapping = matches.find((entry) => entry.imageUrl) || matches[0];
       return { id: `category:${name}`, name, image: mapping?.imageUrl || categoryImage(name), icon: mapping?.icon, customImage: Boolean(mapping?.imageUrl), mapped: Boolean(mapping), sourceCategories: [name] };
     });
-    let result: AgencyCategory[] = [
-      { id: "all", name: design?.categories.all.name || "All", image: design?.categories.all.imageUrl || `${assetRoot}noodles.jpg`, icon: design?.categories.all.icon, mapped: Boolean(design?.categories.all.icon && design.categories.all.icon !== "✦"), customImage: Boolean(design?.categories.all.imageUrl) }, ...dynamic,
+    const dealChip: AgencyCategory[] = items.some((item) => item.deal_id) ? [{ id: "deals", name: "Deals", image: `${assetRoot}sides.jpg`, icon: "\u2605", mapped: true, customImage: false, sourceCategories: [] }] : []; let result: AgencyCategory[] = [
+      { id: "all", name: design?.categories.all.name || "All", image: design?.categories.all.imageUrl || `${assetRoot}noodles.jpg`, icon: design?.categories.all.icon, mapped: Boolean(design?.categories.all.icon && design.categories.all.icon !== "✦"), customImage: Boolean(design?.categories.all.imageUrl) }, ...dealChip, ...dynamic,
     ];
     if (design?.categories.order.length) {
       const order = design.categories.order.map((entry) => entry.toLocaleLowerCase());
-      result = [result[0], ...result.slice(1).sort((a, b) => {
+      result = [result[0], ...result.slice(1, 1 + dealChip.length), ...result.slice(1 + dealChip.length).sort((a, b) => {
         const ai = order.findIndex((entry) => entry === a.id.toLocaleLowerCase() || entry === a.name.toLocaleLowerCase());
         const bi = order.findIndex((entry) => entry === b.id.toLocaleLowerCase() || entry === b.name.toLocaleLowerCase());
         return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
@@ -176,7 +176,7 @@ export default function NextAgeAgencyGuestMenu({
   const filtered = useMemo(() => {
     let result = items.filter((item) => {
       const selectedCategory = categories.find((category) => category.id === activeCategory);
-      if (activeCategory !== "all" && selectedCategory) {
+      if (activeCategory === "deals") { if (!item.deal_id) return false; } else if (activeCategory !== "all" && selectedCategory) {
         if (selectedCategory.sourceCategories) {
           if (!selectedCategory.sourceCategories.some((source) => source.toLocaleLowerCase() === (item.guest_menu_source_category || item.category).toLocaleLowerCase())) return false;
         } else if (item.category.toLocaleLowerCase() !== activeCategory) return false;
@@ -187,7 +187,7 @@ export default function NextAgeAgencyGuestMenu({
       return !q || [item.name, item.description || "", item.category].some((part) => part.toLocaleLowerCase().includes(q));
     });
     if (sort === "price-asc") result = [...result].sort((a, b) => Number(a.deal_price ?? a.price) - Number(b.deal_price ?? b.price));
-    if (sort === "price-desc") result = [...result].sort((a, b) => Number(b.deal_price ?? b.price) - Number(a.deal_price ?? a.price));
+    if (sort === "price-desc") result = [...result].sort((a, b) => Number(b.deal_price ?? b.price) - Number(a.deal_price ?? a.price)); if (activeCategory === "all") result = [...result.filter((item) => !item.deal_id), ...result.filter((item) => item.deal_id)];
     return result;
   }, [activeCategory, activeFilter, categories, categoriesEnabled, items, q, sort]);
 
@@ -310,7 +310,7 @@ export default function NextAgeAgencyGuestMenu({
               {filtered.length ? filtered.map((item) => {
                 const displayCategory = categories.find((category) => category.sourceCategories?.some((source) => source.toLocaleLowerCase() === (item.guest_menu_source_category || item.category).toLocaleLowerCase()))?.name;
                 const presentedItem = displayCategory ? { ...item, category: displayCategory } : item;
-                return <AgencyProductCard key={item.id} item={presentedItem} quantity={getCartQuantity(item)} onOpen={() => onOpenItem(item)} onAdd={(source) => onQuickAdd(item, source)} onRemove={() => onQuickRemove(item)} />;
+                if (item.deal_id) return <AgencyDealCard key={item.id} item={presentedItem} quantity={getCartQuantity(item)} onOpen={() => onOpenItem(item)} onAdd={(source) => onQuickAdd(item, source)} onRemove={() => onQuickRemove(item)} />; return <AgencyProductCard key={item.id} item={presentedItem} quantity={getCartQuantity(item)} onOpen={() => onOpenItem(item)} onAdd={(source) => onQuickAdd(item, source)} onRemove={() => onQuickRemove(item)} />;
               }) : <div className="empty-state-box"><div className="emoji">🍽️</div><h3>No dishes found</h3><p>Try another category or search.</p><button className="btn-primary" type="button" onClick={() => { onSearchChange(""); setActiveCategory("all"); setArcPosition(0); setActiveFilter("all"); }}>Show all dishes</button></div>}
             </div>
           </div>}
@@ -321,7 +321,7 @@ export default function NextAgeAgencyGuestMenu({
   </div>;
 }
 
-function AgencyProductCard({ item, quantity, onOpen, onAdd, onRemove }: { item: TortillaMenuItem; quantity: number; onOpen: () => void; onAdd: (source: HTMLElement) => void; onRemove: () => void }) {
+function AgencyDealCard({ item, quantity, onOpen, onAdd, onRemove }: { item: TortillaMenuItem; quantity: number; onOpen: () => void; onAdd: (source: HTMLElement) => void; onRemove: () => void }) { const original = Number(item.price || 0); const price = Number(item.deal_price ?? priceAfterDiscount(original, item.discount_percentage)); const saving = original > price ? Math.round(((original - price) / original) * 100) : 0; return <article className="naa-deal-card" aria-label={`${item.name}, deal, ${formatMoney(price)}`}><button type="button" className="naa-deal-open" onClick={onOpen} aria-label={`View ${item.name} deal details`}><span className="naa-deal-media">{item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" /> : <span className="naa-deal-media-fallback" aria-hidden="true">%</span>}</span><span className="naa-deal-copy"><span className="naa-deal-tag">{saving > 0 ? `Deal - ${saving}% off` : "Deal"}</span><span className="naa-deal-title">{item.name}</span><span className="naa-deal-items">{item.description}</span></span></button><div className="naa-deal-bottom"><span className="naa-deal-prices">{original > price && <span className="naa-deal-old">{formatMoney(original)}</span>}<span className="naa-deal-price">{formatMoney(price)}</span></span>{quantity > 0 ? <button className="card-action-btn is-remove" type="button" onClick={onRemove} aria-label={`Remove one ${item.name}`}>&minus;<span className="card-qty-tag">{quantity}</span></button> : <button className="card-action-btn is-add" type="button" disabled={!item.is_available} onClick={(event) => { event.stopPropagation(); onAdd(event.currentTarget); }} aria-label={`Add ${item.name}`}>{item.is_available ? "+" : "x"}</button>}</div></article>; } function AgencyProductCard({ item, quantity, onOpen, onAdd, onRemove }: { item: TortillaMenuItem; quantity: number; onOpen: () => void; onAdd: (source: HTMLElement) => void; onRemove: () => void }) {
   const original = Number(item.price || 0);
   const price = Number(item.deal_price ?? priceAfterDiscount(original, item.discount_percentage));
   return <article className="food-card" aria-label={`${item.name}, ${formatMoney(price)}`}>

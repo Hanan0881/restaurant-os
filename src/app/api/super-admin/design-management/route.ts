@@ -99,10 +99,34 @@ export async function GET(request: Request) {
           options: (modifierOptionsResult.data || []).filter((option) => Number(option.group_id) === Number(group.id)).map((option) => ({ id: Number(option.id), name: option.name, price_delta: Number(option.price_delta) })),
         })),
       }));
+      const dealPreviewItems: unknown[] = [];
+      {
+        const [dealsResult, dealItemsResult] = await Promise.all([
+          auth.service.from("menu_deals").select("id, name, discount_percentage, image_url").eq("restaurant_id", restaurantId).eq("is_available", true).order("name"),
+          auth.service.from("menu_deal_items").select("deal_id, menu_item_id, quantity").eq("restaurant_id", restaurantId),
+        ]);
+        if (!dealsResult.error && !dealItemsResult.error) {
+          const byId = new Map((menuItems as unknown as Array<Record<string, unknown>>).map((row) => [Number(row.id), row]));
+          for (const deal of dealsResult.data || []) {
+            const rows = (dealItemsResult.data || []).filter((row) => Number(row.deal_id) === Number(deal.id));
+            const parts = rows.map((row) => ({ item: byId.get(Number(row.menu_item_id)), quantity: Number(row.quantity) || 1 }));
+            if (!parts.length || parts.some((part) => !part.item)) continue;
+            const original = parts.reduce((sum, part) => sum + Number(part.item!.price || 0) * part.quantity, 0);
+            const dealPrice = Math.round(original * (1 - Number(deal.discount_percentage || 0) / 100));
+            dealPreviewItems.push({
+              id: -Number(deal.id), deal_id: Number(deal.id), deal_price: dealPrice,
+              name: String(deal.name), category: "Deals", price: original,
+              description: parts.map((part) => `${part.quantity} x ${String(part.item!.name)}`).join(", "),
+              price_medium: null, price_large: null, price_xl: null, discount_percentage: 0,
+              image_url: deal.image_url || null, is_available: true, modifier_groups: [],
+            });
+          }
+        }
+      }
       guestMenuPreview = {
         restaurantName: settings?.restaurant_name?.trim() || restaurant.name,
         restaurantLogoUrl: settings?.receipt_logo_url || "",
-        items: menuItems,
+        items: [...menuItems, ...dealPreviewItems],
         categories: (categoryResult.data || []).map((row) => String(row.name)),
       };
     }
