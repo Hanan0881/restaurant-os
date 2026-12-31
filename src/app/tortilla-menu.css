@@ -1484,3 +1484,5 @@
   .tortilla-menu .hero-visual img { width: 116px; height: 116px; }
   .tortilla-menu .header-actions { gap: .25rem; }
 }
+
+.tortilla-menu .sold-out-badge { background: #b91c1c; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }

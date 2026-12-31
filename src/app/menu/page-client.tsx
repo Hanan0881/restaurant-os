@@ -650,14 +650,17 @@ export default function MenuPage() {
 
                       <td className="p-4">
                         <button
+                          type="button"
+                          role="switch"
+                          aria-checked={item.available}
+                          aria-label={`${item.name} availability`}
                           onClick={() => toggleAvailability(item)}
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            item.available
-                              ? "bg-green-500/15 text-green-300"
-                              : "bg-red-500/15 text-red-300"
-                          }`}
+                          className="inline-flex items-center gap-2"
                         >
-                          {item.available ? "Available" : "Unavailable"}
+                          <span className={`relative h-6 w-11 rounded-full transition-colors ${item.available ? "bg-green-600" : "bg-red-500/70"}`}>
+                            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${item.available ? "left-[22px]" : "left-0.5"}`} />
+                          </span>
+                          <span className={`text-xs font-semibold ${item.available ? "text-green-800" : "text-red-700"}`}>{item.available ? "Available" : "Sold out"}</span>
                         </button>
                       </td>
 

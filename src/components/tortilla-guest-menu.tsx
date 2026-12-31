@@ -221,6 +221,6 @@ function ProductCard({ item, onOpen, onAdd }: { item: TortillaMenuItem; onOpen: 
     {item.discount_percentage > 0 && <span className="hot-badge">{Math.round(item.discount_percentage)}% OFF</span>}
     <div className="food-card-img-wrap">{item.image_url ? <Image src={item.image_url} alt={item.name} fill unoptimized sizes="(max-width: 540px) 30vw, 150px" loading="lazy" /> : <span className="food-image-fallback" aria-hidden="true">🌮</span>}</div>
     <h3 className="food-card-title">{item.name}</h3><p className="food-card-description">{item.description}</p>
-    <div className="food-card-bottom"><span className="food-card-price">{money(price)}</span><button type="button" className="add-circle-btn" disabled={!item.is_available} aria-label={`Add ${item.name}`} onClick={(event) => { event.stopPropagation(); onAdd(event.currentTarget); }}>{item.is_available ? "+" : "×"}</button></div>
+    <div className="food-card-bottom"><span className="food-card-price">{money(price)}</span>{!item.is_available && <span className="sold-out-badge">Sold out</span>}<button type="button" className="add-circle-btn" disabled={!item.is_available} aria-label={`Add ${item.name}`} onClick={(event) => { event.stopPropagation(); onAdd(event.currentTarget); }}>{item.is_available ? "+" : "×"}</button></div>
   </article>;
 }

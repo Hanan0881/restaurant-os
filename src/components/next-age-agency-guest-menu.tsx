@@ -183,7 +183,7 @@ export default function NextAgeAgencyGuestMenu({
       }
       if (activeFilter === "offers" && !(item.discount_percentage > 0 || item.deal_id)) return false;
       if (activeFilter === "customizable" && !item.modifier_groups?.length && item.price_medium == null && item.price_large == null && item.price_xl == null) return false;
-      if (activeFilter === "available" && !item.is_available) return false;
+      if (!item.is_available && !item.deal_id) return false; if (activeFilter === "available" && !item.is_available) return false;
       return !q || [item.name, item.description || "", item.category].some((part) => part.toLocaleLowerCase().includes(q));
     });
     if (sort === "price-asc") result = [...result].sort((a, b) => Number(a.deal_price ?? a.price) - Number(b.deal_price ?? b.price));
