@@ -55,7 +55,7 @@ export function printBill(bill: Bill) {
   try { shop = JSON.parse(localStorage.getItem("ros-receipt-v1") || "{}"); } catch {}
   const logo = localStorage.getItem("ros-receipt-logo-v1");
   const money = (n: number) => "Rs " + n.toLocaleString("en-PK", { minimumFractionDigits: 2 });
-  const rows = bill.items.map((i) => `<tr><td>${i.quantity} x ${esc(i.item_name)}</td><td align="right">${money(i.total_price)}</td></tr>`).join("");
+  const rows = bill.items.map((i) => `<tr><td>${i.quantity} x ${esc(i.item_name)}${(i as { is_takeaway?: boolean }).is_takeaway ? " [TAKEAWAY]" : ""}</td><td align="right">${money(i.total_price)}</td></tr>`).join("");
   const frame = document.createElement("iframe");
   frame.style.cssText = "position:fixed;width:1px;height:1px;border:0;opacity:0";
   document.body.appendChild(frame);

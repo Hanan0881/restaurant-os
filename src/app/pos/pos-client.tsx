@@ -53,6 +53,7 @@ type CartItem = {
   unitPrice: number;
   modifierOptionIds: number[];
   modifierSummary: string;
+  takeawayQty?: number;
 };
 type PendingCustomization = { size: string | null; optionIds: number[]; summary: string; price: number; quantity: number };
 
@@ -376,6 +377,13 @@ export default function POSPage() {
     0
   );
 
+  const changeTakeaway = (target: CartItem, delta: number) => {
+    const key = (line: CartItem) => `${line.product.id}|${line.size ?? ""}|${[...line.modifierOptionIds].sort((a, b) => a - b).join(",")}`;
+    setCart((current) => current.map((line) => key(line) === key(target)
+      ? { ...line, takeawayQty: Math.max(0, Math.min(line.quantity, (line.takeawayQty ?? 0) + delta)) }
+      : line));
+  };
+
   const completeOrder = async () => {
     if (cart.length === 0 || saving) return;
     const selectedTable = restaurantTables.find((table) => String(table.id) === tableId);
@@ -419,9 +427,14 @@ export default function POSPage() {
         p_table_id: Number(tableId),
         p_customer_name: customerName.trim() || "Walk-in Customer",
         p_customer_phone: customerPhone.trim() || null,
-        p_items: cart.map((item) => item.product.dealId
-          ? { deal_id: item.product.dealId, quantity: item.quantity }
-          : { menu_item_id: item.product.id, size: item.size, quantity: item.quantity, modifier_option_ids: item.modifierOptionIds }),
+        p_items: cart.flatMap((item) => {
+          const tq = orderType === "Dine In" ? Math.min(item.takeawayQty ?? 0, item.quantity) : 0;
+          return [{ count: item.quantity - tq, takeaway: false }, { count: tq, takeaway: true }]
+            .filter((part) => part.count > 0)
+            .map((part) => item.product.dealId
+              ? { deal_id: item.product.dealId, quantity: part.count, is_takeaway: part.takeaway }
+              : { menu_item_id: item.product.id, size: item.size, quantity: part.count, modifier_option_ids: item.modifierOptionIds, is_takeaway: part.takeaway });
+        }),
       });
 
       const createdOrder = Array.isArray(data) ? data[0] : null;
@@ -497,25 +510,31 @@ export default function POSPage() {
       unit_price: number;
       total_price: number;
       modifier_option_ids: number[];
+      is_takeaway: boolean;
     };
     const orderItems = cart.reduce<OrderItemInsert[]>((rows, item) => {
-      if (item.product.dealId) {
-        rows.push(...(item.product.bundleItems || []).map((component) => {
-        const unitPrice = priceAfterDiscount(component.price, item.product.discount_percentage);
-        const quantity = component.quantity * item.quantity;
-          return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} · ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity, modifier_option_ids: [] };
-        }));
-      } else {
-        rows.push({
-        order_id: order.id,
-        menu_item_id: item.product.id,
-        deal_id: null,
-        item_name: item.product.name + (item.modifierSummary ? ` · ${item.modifierSummary}` : "") + (item.size ? ` (${item.size})` : ""),
-        quantity: item.quantity,
-        unit_price: item.unitPrice,
-        total_price: item.unitPrice * item.quantity,
-        modifier_option_ids: item.modifierOptionIds || [],
-        });
+      const tq = orderType === "Dine In" ? Math.min(item.takeawayQty ?? 0, item.quantity) : 0;
+      const parts = [{ count: item.quantity - tq, takeaway: false }, { count: tq, takeaway: true }].filter((part) => part.count > 0);
+      for (const part of parts) {
+        if (item.product.dealId) {
+          rows.push(...(item.product.bundleItems || []).map((component) => {
+            const unitPrice = priceAfterDiscount(component.price, item.product.discount_percentage);
+            const quantity = component.quantity * part.count;
+            return { order_id: order.id, menu_item_id: component.id, deal_id: item.product.dealId!, item_name: `${item.product.name} \u00b7 ${component.name}`, quantity, unit_price: unitPrice, total_price: unitPrice * quantity, modifier_option_ids: [] as number[], is_takeaway: part.takeaway };
+          }));
+        } else {
+          rows.push({
+            order_id: order.id,
+            menu_item_id: item.product.id,
+            deal_id: null,
+            item_name: item.product.name + (item.modifierSummary ? ` \u00b7 ${item.modifierSummary}` : "") + (item.size ? ` (${item.size})` : ""),
+            quantity: part.count,
+            unit_price: item.unitPrice,
+            total_price: item.unitPrice * part.count,
+            modifier_option_ids: item.modifierOptionIds || [],
+            is_takeaway: part.takeaway,
+          });
+        }
       }
       return rows;
     }, []);
@@ -860,6 +879,14 @@ export default function POSPage() {
                     <p className="text-sm font-bold text-[#6E6B58]">
                       {money(item.unitPrice * item.quantity)}
                     </p>
+                    {orderType === "Dine In" && (
+                      <div className="mt-2 flex items-center justify-end gap-1" title="Kitchen ko pack karne wali quantity">
+                        <span className="text-[10px] font-bold text-[#6E6B58]">Pack</span>
+                        <button type="button" aria-label="Takeaway quantity kam karo" onClick={() => changeTakeaway(item, -1)} className="flex h-6 w-6 items-center justify-center rounded-md bg-[#F7F3E8] text-[#6E6B58]">-</button>
+                        <span className="w-4 text-center text-xs font-bold">{Math.min(item.takeawayQty ?? 0, item.quantity)}</span>
+                        <button type="button" aria-label="Takeaway quantity barhao" onClick={() => changeTakeaway(item, 1)} className="flex h-6 w-6 items-center justify-center rounded-md bg-[#F7F3E8] text-[#6E6B58]">+</button>
+                      </div>
+                    )}
                     <button
                       onClick={() =>
                         setCart((current) =>

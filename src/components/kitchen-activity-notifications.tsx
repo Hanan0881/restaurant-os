@@ -12,7 +12,7 @@ import { showDesktopOrderNotification } from "@/lib/order-notifications";
 import type { AppRole } from "@/lib/app-roles";
 
 type KitchenOrder = { id: number; order_number: string; status: string; restaurant_table_id: number | null; table_session_id: string | null; created_at: string };
-type KitchenItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number; created_at?: string | null };
+type KitchenItem = { id?: number; order_id: number; menu_item_id: number | null; item_name: string; quantity: number; created_at?: string | null; is_takeaway?: boolean };
 type Notice = { id: string; title: string; message: string };
 type ArrivalRound = { label: string; items: KitchenItem[] };
 type KitchenArrival = { order: KitchenOrder; items: KitchenItem[]; isNew: boolean; isAdditional: boolean; rounds?: ArrivalRound[] };
@@ -62,6 +62,14 @@ function speak(text: string) {
   utterance.pitch = 1.3;
   if (voice) utterance.voice = voice;
   window.speechSynthesis.speak(utterance);
+}
+
+function itemsSpeech(items: KitchenItem[]) {
+  const say = (list: KitchenItem[]) => list.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
+  const pack = items.filter((item) => item.is_takeaway);
+  if (!pack.length) return say(items);
+  const dine = items.filter((item) => !item.is_takeaway);
+  return `${dine.length ? `Dine in: ${say(dine)}. ` : ""}Takeaway, please pack: ${say(pack)}`;
 }
 
 export default function KitchenActivityNotifications({ enabled, role, pathname }: { enabled: boolean; role: AppRole; pathname: string }) {
@@ -132,7 +140,7 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         const itemResult = role === "kitchen"
           ? await supabase.rpc("kitchen_order_items_for_app")
           : orderIds.size
-            ? await supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity, created_at").in("order_id", [...orderIds])
+            ? await supabase.from("order_items").select("order_id, menu_item_id, item_name, quantity, created_at, is_takeaway").in("order_id", [...orderIds])
             : { data: [] as KitchenItem[], error: null };
         if (!active || itemResult.error) return;
         let loadedItems = (itemResult.data || []) as KitchenItem[];
@@ -258,8 +266,8 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
         const newNotices = arrivalsToAnnounce.map(({ order, items: orderItems, isAdditional, rounds }, index) => {
           const table = tableNames.get(Number(order.restaurant_table_id)) || null;
           const itemText = rounds
-            ? rounds.map((round) => `${round.label}: ${round.items.map((item) => `${item.quantity}× ${item.item_name}`).join(", ")}`).join(" · ")
-            : orderItems.map((item) => `${item.quantity}× ${item.item_name}`).join(", ");
+            ? rounds.map((round) => `${round.label}: ${round.items.map((item) => `${item.quantity}× ${item.item_name}${item.is_takeaway ? " (TAKEAWAY)" : ""}`).join(", ")}`).join(" · ")
+            : orderItems.map((item) => `${item.quantity}× ${item.item_name}${item.is_takeaway ? " (TAKEAWAY)" : ""}`).join(", ");
           const title = isAdditional ? "Additional items for kitchen" : "New order for kitchen";
           return { id: `${order.id}-${Date.now()}-${index}`, title, message: `${tableLabel(table)} · ${itemText || order.order_number}` };
         });
@@ -271,10 +279,10 @@ export default function KitchenActivityNotifications({ enabled, role, pathname }
           for (const { order, items: orderItems, isAdditional, rounds } of arrivalsToAnnounce) {
             const table = tableNames.get(Number(order.restaurant_table_id)) || null;
             if (rounds) {
-              speak(rounds.map((round) => `${round.label} for ${tableLabel(table)}: ${round.items.map((item) => `${item.quantity} ${item.item_name}`).join(", ")}.`).join(" "));
+              speak(rounds.map((round) => `${round.label} for ${tableLabel(table)}: ${itemsSpeech(round.items)}.`).join(" "));
               continue;
             }
-            const itemText = orderItems.map((item) => `${item.quantity} ${item.item_name}`).join(", ");
+            const itemText = itemsSpeech(orderItems);
             speak(isAdditional
               ? `Additional items for ${tableLabel(table)}: ${itemText}.`
               : `New order for ${tableLabel(table)}: ${itemText}.`);
