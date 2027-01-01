@@ -796,7 +796,15 @@ export default function POSPage() {
                   {["Dine In", "Takeaway", "Delivery"].map((type) => (
                     <button
                       key={type}
-                      onClick={() => setSelType(type)}
+                      onClick={() => {
+                        setSelType(type);
+                        setCart((current) =>
+                          current.map((item) => ({
+                            ...item,
+                            takeawayQty: type === "Takeaway" ? item.quantity : 0,
+                          }))
+                        );
+                      }}
                       className={`ros-hover-shine rounded-lg border px-2 py-3 text-xs font-semibold ${
                         selType === type
                           ? "border-[#99A269] bg-[#596333]/50 text-[var(--theme-button-text)]"
