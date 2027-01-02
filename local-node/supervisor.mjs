@@ -1,4 +1,4 @@
-// Restaurant OS local node supervisor (B1). Postgres + PostgREST + auth shim ko chalata, dekhta aur band karta hai.
+// Restaurant OS local node supervisor (B1). Postgres + PostgREST + auth shim + HTTPS proxy (8443) ko chalata, dekhta aur band karta hai.
 // node supervisor.mjs setup [--pg-src <PG folder>] [--postgrest-zip <zip>]   (ek baar)
 // node supervisor.mjs start      (foreground mein chalta rehta hai, Ctrl+C se saaf band)
 // node supervisor.mjs stop | status | keys | adduser --email .. --password .. --role .. --restaurant ..
@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import net from "node:net";
 import http from "node:http";
+import https from "node:https";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -15,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXE = process.platform === "win32" ? ".exe" : "";
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };
 const ROOT = arg("--home", process.env.ROS_HOME || "C:\\restaurant-os-local");
-const PORT = { pg: 54329, rest: 3001, shim: 9999 };
+const PORT = { pg: 54329, rest: 3001, shim: 9999, proxy: 8443 };
 const D = { pg: path.join(ROOT, "pg"), data: path.join(ROOT, "data"), rest: path.join(ROOT, "postgrest"), logs: path.join(ROOT, "logs"), run: path.join(ROOT, "run") };
 const CFG = path.join(ROOT, "config.json"), INFO = path.join(D.run, "supervisor.json"), STOPF = path.join(D.run, "stop");
 const DBURL = `postgres://postgres@127.0.0.1:${PORT.pg}/rest`;
@@ -23,6 +24,11 @@ const pgbin = (n) => path.join(D.pg, "bin", n + EXE);
 const ex = fs.existsSync;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hide = { windowsHide: true };
+// HTTPS proxy (phones ke liye). https-proxy.mjs aur certs dono ho tabhi chalta hai, warna chhod diya jata hai.
+const CERTS = process.env.ROS_CERTS || "C:\\restaurant-os-certs";
+const PROXY_FILE = path.join(HERE, "https-proxy.mjs");
+const proxyEnabled = () => ex(PROXY_FILE) && ex(path.join(CERTS, "server.crt")) && ex(path.join(CERTS, "server.key"));
+const proxyHealth = () => new Promise((res) => { const q = https.get({ host: "127.0.0.1", port: PORT.proxy, path: "/healthz", rejectUnauthorized: false, timeout: 3000 }, (r) => { let b = ""; r.on("data", (c) => (b += c)); r.on("end", () => { try { res(JSON.parse(b)); } catch { res(null); } }); }); q.on("error", () => res(null)); q.on("timeout", () => { q.destroy(); res(null); }); });
 
 function log(m) {
   const l = `${new Date().toISOString()} ${m}`; console.log(l);
@@ -115,7 +121,8 @@ async function start() {
   const old = readJson(INFO); if (old && alive(old.pid)) die(`supervisor pehle se chal raha hai (pid ${old.pid})`);
   if (!ex(path.join(HERE, "node_modules", "pg"))) die("local-node mein npm install chalao (pg library chahiye)");
   const cfg = loadCfg();
-  for (const [n, p] of [["PostgREST", PORT.rest], ["auth shim", PORT.shim]]) if (await tcpUp(p)) die(`port ${p} pehle se kisi ne le rakha hai (${n})`);
+  const useProxy = proxyEnabled();
+  for (const [n, p] of [["PostgREST", PORT.rest], ["auth shim", PORT.shim], ...(useProxy ? [["HTTPS proxy", PORT.proxy]] : [])]) if (await tcpUp(p)) die(`port ${p} pehle se kisi ne le rakha hai (${n})`);
   fs.rmSync(STOPF, { force: true }); fs.writeFileSync(INFO, JSON.stringify({ pid: process.pid, kids: {} }));
   process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown); process.on("SIGBREAK", shutdown);
   process.on("uncaughtException", (e) => { log("ERROR: " + (e.stack || e)); process.exitCode = 1; shutdown(); });
@@ -135,6 +142,10 @@ async function start() {
     await waitFor(async () => { const s = await httpStatus(PORT.rest); return s > 0 && s < 500; }, 30000, "PostgREST");
     launch("shim", process.execPath, [path.join(HERE, "auth-shim", "server.mjs")], { DATABASE_URL: DBURL, JWT_SECRET: cfg.jwtSecret });
     await waitFor(() => tcpUp(PORT.shim), 20000, "auth shim");
+    if (useProxy) {
+      launch("proxy", process.execPath, [PROXY_FILE], { CERT_DIR: CERTS, PROXY_PORT: String(PORT.proxy) });
+      await waitFor(async () => (await proxyHealth())?.ok === true, 20000, "HTTPS proxy");
+    } else log(`HTTPS proxy chalu nahi kiya (https-proxy.mjs ya certs ${CERTS} nahi mile)`);
   } catch (e) { log("ERROR: " + e.message); process.exitCode = 1; return shutdown(); }
   let pgFails = 0;
   timers.push(setInterval(() => { if (ex(STOPF)) return shutdown(); }, 1000));
@@ -143,7 +154,7 @@ async function start() {
     if (pgReady()) { pgFails = 0; return; }
     if (++pgFails >= 3) { pgFails = 0; log("Postgres jawab nahi de raha, dobara chala raha hoon"); crashed("postgres", () => { if (!pgStart()) log("ERROR: Postgres dobara start nahi hua"); }); }
   }, 5000));
-  log(`TAYYAR: Postgres ${PORT.pg}, PostgREST ${PORT.rest}, auth shim ${PORT.shim}. Band karne ke liye Ctrl+C.`);
+  log(`TAYYAR: Postgres ${PORT.pg}, PostgREST ${PORT.rest}, auth shim ${PORT.shim}${useProxy ? `, HTTPS proxy ${PORT.proxy}` : ""}. Band karne ke liye Ctrl+C.`);
 }
 
 async function stopCmd() {
@@ -164,6 +175,7 @@ async function status() {
   console.log(`postgres   : ${ex(pgbin("pg_isready")) && pgReady() ? "tayyar" : "nahi"} (port ${PORT.pg})`);
   const s = await httpStatus(PORT.rest); console.log(`postgrest  : ${s ? "http " + s : "nahi"} (port ${PORT.rest})`);
   console.log(`auth shim  : ${(await tcpUp(PORT.shim)) ? "chal raha hai" : "nahi"} (port ${PORT.shim})`);
+  const h = await proxyHealth(); console.log(`https proxy: ${h?.ok ? "chal raha hai" : "nahi"} (port ${PORT.proxy}${h?.ok ? ", app: " + (h.app ? "haan" : "nahi") : ""})`);
 }
 
 const cmd = process.argv[2];
