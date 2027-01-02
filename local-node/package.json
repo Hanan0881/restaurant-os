@@ -1,0 +1,8 @@
+{
+  "name": "restaurant-os-local-node",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": { "migrate": "node migrate.mjs" },
+  "dependencies": { "pg": "^8.13.0" }
+}
