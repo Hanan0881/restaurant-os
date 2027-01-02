@@ -3,7 +3,9 @@
 import HoldButton from "@/components/hold-button";
 
 import OfflineBills from "@/components/offline-bills";
+import OfflineDineInOrders from "@/components/offline-dinein-orders";
 import { printBill, queueBill } from "@/lib/offline-bills";
+import { CHANGED_EVENT, cachedUserId, isNetworkError, newRef, placeWaiterOrder, queueOrder, readOrders } from "@/lib/offline-dinein";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -122,7 +124,18 @@ export default function POSPage() {
   const [confirmation, setConfirmation] = useState<{
     id: string;
     total: number;
+    offline?: boolean;
   } | null>(null);
+  const [pendingTables, setPendingTables] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!isWaiter) return;
+    let alive = true;
+    const refresh = () => { void readOrders().then((list) => { if (alive) setPendingTables(new Set(list.map((o) => o.tableId))); }); };
+    refresh();
+    window.addEventListener(CHANGED_EVENT, refresh);
+    return () => { alive = false; window.removeEventListener(CHANGED_EVENT, refresh); };
+  }, [isWaiter]);
 
   useEffect(() => {
     if (cart.length === 0) setCartOpen(false);
@@ -133,7 +146,7 @@ export default function POSPage() {
 
     const timer = window.setTimeout(() => {
       setConfirmation(null);
-    }, 2000);
+    }, confirmation.offline ? 8000 : 2000);
 
     return () => window.clearTimeout(timer);
   }, [confirmation]);
@@ -409,11 +422,61 @@ export default function POSPage() {
     setSaving(true);
     setError("");
 
+    if (isWaiter) {
+      const ref = newRef();
+      const customer = customerName.trim() || "Walk-in Customer";
+      const phone = customerPhone.trim() || null;
+      const waiterItems = cart.flatMap((item) => {
+        const tq = orderType === "Dine In" ? Math.min(item.takeawayQty ?? 0, item.quantity) : 0;
+        return [{ count: item.quantity - tq, takeaway: false }, { count: tq, takeaway: true }]
+          .filter((part) => part.count > 0)
+          .map((part) => item.product.dealId
+            ? { deal_id: item.product.dealId, quantity: part.count, is_takeaway: part.takeaway }
+            : { menu_item_id: item.product.id, size: item.size, quantity: part.count, modifier_option_ids: item.modifierOptionIds, is_takeaway: part.takeaway });
+      });
+      // Wahi ref online call mein bhi jata hai: jawab kho jaye to dobara bhejne par duplicate order nahi banta.
+      const result = await placeWaiterOrder(supabase, { ref, tableId: Number(tableId), customerName: customer, customerPhone: phone, items: waiterItems });
+
+      if (result.status === "error") {
+        setError(result.message);
+        setSaving(false);
+        return;
+      }
+
+      if (result.status === "network") {
+        try {
+          const saved = await queueOrder({
+            ref, userId: cachedUserId(), tableId: Number(tableId), tableName: selectedTable?.table_number || String(tableId),
+            customerName: customer, customerPhone: phone, items: waiterItems,
+            summary: cart.map((item) => `${item.quantity}× ${item.product.name}`).join(", "), total,
+          });
+          setConfirmation({ id: saved.temp, total, offline: true });
+          setCart([]);
+          setCartOpen(false);
+          setCustomerName("");
+          setCustomerPhone("");
+        } catch {
+          setError("Internet nahi hai aur order phone mein save nahi ho saka. Cart mat hatao, kitchen ko zubani batao.");
+        }
+        setSaving(false);
+        return;
+      }
+
+      setRestaurantTables((current) => current.map((item) => item.id === Number(tableId) ? { ...item, status: "Occupied" } : item));
+      setConfirmation({ id: result.orderNumber, total: result.total });
+      setCart([]);
+      setCartOpen(false);
+      setCustomerName("");
+      setCustomerPhone("");
+      setSaving(false);
+      return;
+    }
+
     const probe = navigator.onLine
       ? await supabase.from("restaurant_tables").select("id").limit(1).abortSignal(AbortSignal.timeout(5000))
       : null;
-    if (!probe || (probe.error && /fetch|network|abort|timeout/i.test(probe.error.message))) {
-      if (isWaiter || orderType === "Dine In") {
+    if (!probe || (probe.error && isNetworkError(probe.error.message))) {
+      if (orderType === "Dine In") {
         setError("Internet nahi hai. Offline sirf Takeaway aur Delivery bill ban sakta hai.");
         setSaving(false);
         return;
@@ -428,38 +491,6 @@ export default function POSPage() {
       const bill = queueBill({ orderType, payment, customerName: customerName.trim() || "Walk-in Customer", customerPhone: customerPhone.trim() || null, items, total });
       if (wantReceipt) printBill(bill);
       setConfirmation({ id: bill.temp, total });
-      setCart([]);
-      setCartOpen(false);
-      setCustomerName("");
-      setCustomerPhone("");
-      setSaving(false);
-      return;
-    }
-
-    if (isWaiter) {
-      const { data, error: waiterOrderError } = await supabase.rpc("create_waiter_dine_in_order", {
-        p_table_id: Number(tableId),
-        p_customer_name: customerName.trim() || "Walk-in Customer",
-        p_customer_phone: customerPhone.trim() || null,
-        p_items: cart.flatMap((item) => {
-          const tq = orderType === "Dine In" ? Math.min(item.takeawayQty ?? 0, item.quantity) : 0;
-          return [{ count: item.quantity - tq, takeaway: false }, { count: tq, takeaway: true }]
-            .filter((part) => part.count > 0)
-            .map((part) => item.product.dealId
-              ? { deal_id: item.product.dealId, quantity: part.count, is_takeaway: part.takeaway }
-              : { menu_item_id: item.product.id, size: item.size, quantity: part.count, modifier_option_ids: item.modifierOptionIds, is_takeaway: part.takeaway });
-        }),
-      });
-
-      const createdOrder = Array.isArray(data) ? data[0] : null;
-      if (waiterOrderError || !createdOrder) {
-        setError(waiterOrderError?.message || "Could not create the waiter order.");
-        setSaving(false);
-        return;
-      }
-
-      setRestaurantTables((current) => current.map((item) => item.id === Number(tableId) ? { ...item, status: "Occupied" } : item));
-      setConfirmation({ id: createdOrder.order_number, total: Number(createdOrder.total_amount) });
       setCart([]);
       setCartOpen(false);
       setCustomerName("");
@@ -586,6 +617,7 @@ export default function POSPage() {
     <main className="pos-page min-h-screen bg-transparent text-[var(--foreground)]">
       {cartFlyLayer}
       <OfflineBills client={supabase} />
+      {isWaiter && <OfflineDineInOrders client={supabase} />}
       <header className={`shrink-0 bg-transparent px-4 py-3 sm:px-6`}>
         <div className="w-full">
           <PageHeading compact flush artwork={<FontAwesomeIcon icon={faCashRegister} />} title={isWaiter ? "Waiter Order Entry" : "Point of Sale"} subtitle={isWaiter ? "Choose a table, add menu items, and send the order to the kitchen." : "Create and manage customer orders."} action={
@@ -832,7 +864,7 @@ export default function POSPage() {
                   {tablesLoading ? <option value="">Loading tables…</option> : restaurantTables.length === 0 ? <option value="">No available or occupied tables</option> : <>
                     <option value="">Choose a table</option>
                     {restaurantTables.map((item) => (
-                    <option key={item.id} value={item.id}>{item.table_number} · {item.status}</option>
+                    <option key={item.id} value={item.id}>{item.table_number} · {item.status}{pendingTables.has(item.id) ? " · Order pending" : ""}</option>
                     ))}
                   </>}
                 </select>
@@ -1044,9 +1076,9 @@ export default function POSPage() {
             <span className="text-xl font-bold">&#10003;</span>
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#28291F]">{isWaiter ? "Order Sent to Kitchen" : "Order Completed"}</h3>
+            <h3 className="text-sm font-bold text-[#28291F]">{confirmation.offline ? "Saved on this phone" : isWaiter ? "Order Sent to Kitchen" : "Order Completed"}</h3>
             <p className="mt-1 text-xs text-[#514F42]">
-              {isWaiter ? `Order ${confirmation.id} placed. Payment is due later.` : "Order placed successfully."}
+              {confirmation.offline ? `Order ${confirmation.id} phone mein save hai. Kitchen ko zubani batao. Internet aane par apne aap chala jayega.` : isWaiter ? `Order ${confirmation.id} placed. Payment is due later.` : "Order placed successfully."}
             </p>
           </div>
         </div>,
