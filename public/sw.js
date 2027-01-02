@@ -1,6 +1,7 @@
 const VERSION = "v2";
 const STATIC_CACHE = "ros-static-" + VERSION;
 const PAGE_CACHE = "ros-pages-" + VERSION;
+const IMAGE_CACHE = "ros-images-v1";
 const OFFLINE_URL = "/offline.html";
 
 // Online hote hi in pages ka HTML aur unke JS/CSS/font phone mein rakh lo,
@@ -9,11 +10,79 @@ const WARM_PAGES = ["/", "/login", "/pos", "/orders", "/tables", "/kitchen", "/s
 const NAV_TIMEOUT_MS = 3500; // page cache mein ho aur net atka ho, to itne baad cache se do
 const WARM_TIMEOUT_MS = 8000;
 const MATCH_OPTS = { ignoreVary: true };
+const MAX_IMAGES = 200;
+const IMAGE_PATH_RE = /\.(?:png|jpe?g|webp|gif|svg|avif)$/i;
 const ASSET_RE = /\/_next\/static\/[^"'\\\s<>()]+?\.(?:js|css|woff2?)(?![A-Za-z0-9_])(?:\?[^"'\\\s<>()]*)?/g;
 const CSS_URL_RE = /url\(\s*["']?([^"')\s]+)["']?\s*\)/g;
 
 function pageKey(pathname) {
   return self.location.origin + pathname;
+}
+
+// Menu ki photos Supabase storage (doosri site) se aati hain. Sirf public images cache hoti hain.
+function isStorageImage(url) {
+  return /\.supabase\.co$/.test(url.hostname) && url.pathname.startsWith("/storage/v1/object/public/") && IMAGE_PATH_RE.test(url.pathname);
+}
+
+async function fetchImage(target) {
+  try {
+    return await fetch(target, { mode: "cors", credentials: "omit" });
+  } catch {
+    return fetch(target);
+  }
+}
+
+async function handleStorageImage(event) {
+  const request = event.request;
+  const cache = await caches.open(IMAGE_CACHE);
+  const hit = await cache.match(request.url);
+  const network = fetchImage(request).then((response) => {
+    if (response.ok) cache.put(request.url, response.clone()).catch(() => {});
+    return response;
+  });
+  if (hit) {
+    event.waitUntil(network.catch(() => {}));
+    return hit;
+  }
+  try {
+    return await network;
+  } catch {
+    return Response.error();
+  }
+}
+
+async function warmImages(urls) {
+  const cache = await caches.open(IMAGE_CACHE);
+  const queue = [];
+  for (const raw of new Set(urls)) {
+    try {
+      if (isStorageImage(new URL(raw))) queue.push(raw);
+    } catch {
+      // kharab url: chhod do
+    }
+  }
+  queue.length = Math.min(queue.length, MAX_IMAGES);
+  async function worker() {
+    while (queue.length) {
+      const target = queue.pop();
+      try {
+        if (await cache.match(target)) continue;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), WARM_TIMEOUT_MS);
+        try {
+          const response = await fetch(target, { mode: "cors", credentials: "omit", signal: controller.signal });
+          if (response.ok) await cache.put(target, response);
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch {
+        // net nahi ya image nahi mili: agli
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const keys = await cache.keys();
+  for (const key of keys.slice(0, Math.max(0, keys.length - MAX_IMAGES))) await cache.delete(key);
 }
 
 function isCacheablePage(response) {
@@ -138,12 +207,16 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("ros-") && key !== STATIC_CACHE && key !== PAGE_CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("ros-") && key !== STATIC_CACHE && key !== PAGE_CACHE && key !== IMAGE_CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "WARM_IMAGES" && Array.isArray(event.data.urls)) {
+    event.waitUntil(warmImages(event.data.urls.filter((u) => typeof u === "string")).catch(() => {}));
+    return;
+  }
   if (event.data && event.data.type === "WARM") {
     event.waitUntil(warmUp().then(announceWarm).catch(() => announceWarm({ ok: false, pages: 0, assets: 0, failedAssets: 0 })));
   }
@@ -153,7 +226,10 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (isStorageImage(url)) event.respondWith(handleStorageImage(event));
+    return;
+  }
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/guest") || url.pathname === "/sw.js") return;
   if (request.headers.get("RSC") || url.searchParams.has("_rsc")) return;
 
