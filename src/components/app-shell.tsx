@@ -28,6 +28,63 @@ function withTimeout<T>(request: PromiseLike<T>, milliseconds: number, message: 
   });
 }
 
+const PROFILE_CACHE_KEY = "ros-staff-profile-v1";
+const CACHEABLE_ROLES = ["admin", "kitchen", "waiter", "cashier"];
+
+// Phone par save ki hui profile sirf screen dikhane ke liye hai (offline start).
+// Asli permission server (RLS) hi check karta hai.
+function readCachedProfile(): StaffProfile | null {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<StaffProfile> | null;
+    if (!v || typeof v.userId !== "string" || typeof v.email !== "string" || !CACHEABLE_ROLES.includes(v.role as string)) return null;
+    return {
+      userId: v.userId,
+      role: v.role as AppRole,
+      isRestaurantOwner: Boolean(v.isRestaurantOwner),
+      email: v.email,
+      display_name: typeof v.display_name === "string" ? v.display_name : null,
+      can_manage_admins: Boolean(v.can_manage_admins),
+      is_super_admin: Boolean(v.is_super_admin),
+      must_change_password: Boolean(v.must_change_password),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(profile: StaffProfile) {
+  try {
+    window.localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile));
+  } catch {
+    // Storage blocked ya full: app bina cache ke bhi chalti hai.
+  }
+}
+
+function clearCachedProfile() {
+  try {
+    window.localStorage.removeItem(PROFILE_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function errorText(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
+  return String(e ?? "");
+}
+
+// Sirf internet ki dikkat (na ki asli "session galat hai" jawab).
+function isNetworkFailure(e: unknown): boolean {
+  const info = e as { status?: number; name?: string } | null;
+  if (info?.name === "AuthRetryableFetchError") return true;
+  if (typeof info?.status === "number" && info.status >= 500) return true;
+  if (typeof info?.status === "number" && info.status >= 400) return false;
+  return /failed to fetch|load failed|network|fetch|abort|timeout|did not respond/i.test(errorText(e));
+}
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const currentPathRef = useRef(pathname);
@@ -50,6 +107,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     async function verifySession(version: number) {
       const isCurrent = () => active && version === authEventVersion;
+      let verifiedUserId: string | null = null;
+      // Internet na ho to phone mein save ki hui profile se app kholo.
+      const useCachedProfile = () => {
+        const cached = readCachedProfile();
+        if (!cached || (verifiedUserId && cached.userId !== verifiedUserId)) return false;
+        profileRef.current = cached;
+        setProfile(cached);
+        setAccessError("");
+        setAuthReady(true);
+        return true;
+      };
       try {
         if (isGuestRoute) {
           setAuthReady(true);
@@ -67,16 +135,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           const definite = !error || info?.status === 401 || info?.status === 403 || info?.name === "AuthSessionMissingError";
           if (!definite) return;
         }
+        if (error && !data.user && !profileRef.current && isNetworkFailure(error)) {
+          // Internet nahi: logout mat karo, session phone mein rehne do.
+          if (useCachedProfile()) return;
+          setProfile(null);
+          setAccessError("No internet, and this phone has no saved sign-in to open offline. Connect to the internet and tap Try again.");
+          setAuthReady(true);
+          return;
+        }
         if (error || !data.user) {
           profileRef.current = null;
           setProfile(null);
           setAccessError("");
+          clearCachedProfile();
           await supabase.auth.signOut({ scope: "local" });
           if (!isCurrent()) return;
           setAuthReady(true);
           if (currentPathRef.current !== "/login") router.replace("/login");
           return;
         }
+        verifiedUserId = data.user.id;
 
         if (profileRef.current && profileRef.current.userId !== data.user.id) {
           profileRef.current = null;
@@ -104,6 +182,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         if (!isCurrent()) return;
         if (staffError) {
           if (profileRef.current) return;
+          if (isNetworkFailure(staffError) && useCachedProfile()) return;
           profileRef.current = null;
           setProfile(null);
           setAccessError(`Could not load your access role: ${staffError.message}`);
@@ -114,6 +193,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           profileRef.current = null;
           setProfile(null);
           setAccessError("");
+          clearCachedProfile();
           await supabase.auth.signOut({ scope: "local" });
           if (!isCurrent()) return;
           setAuthReady(true);
@@ -131,12 +211,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           must_change_password: Boolean(staff.must_change_password),
         } as StaffProfile;
         profileRef.current = nextProfile;
+        writeCachedProfile(nextProfile);
         setProfile(nextProfile);
         setAccessError("");
         setAuthReady(true);
       } catch (checkError) {
         if (!isCurrent()) return;
         if (profileRef.current) return;
+        if (isNetworkFailure(checkError) && useCachedProfile()) return;
         profileRef.current = null;
         setProfile(null);
         setAccessError(checkError instanceof Error
@@ -167,6 +249,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        clearCachedProfile();
         authEventVersion += 1;
         queuedAuthCheck = false;
         profileRef.current = null;
