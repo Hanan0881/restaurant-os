@@ -616,7 +616,7 @@ export default function POSPage() {
   return (
     <main className="pos-page min-h-screen bg-transparent text-[var(--foreground)]">
       {cartFlyLayer}
-      <OfflineBills client={supabase} />
+      {!isWaiter && <OfflineBills client={supabase} />}
       {isWaiter && <OfflineDineInOrders client={supabase} />}
       <header className={`shrink-0 bg-transparent px-4 py-3 sm:px-6`}>
         <div className="w-full">
